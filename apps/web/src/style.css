@@ -41,7 +41,15 @@ h1,h2,p{margin:0}
 .exchange{font-size:11px;color:#dec68d;background:#29251e;border-radius:4px;padding:3px 5px}
 .evidence{display:block;padding:0 12px 9px;text-align:left;border:0;background:none;color:#ffd588;font-size:12px}
 .evidence:hover,.ticker:hover{background:none;text-decoration:underline}
-.chart{height:228px;min-width:0}
+.chart{height:228px;min-width:0;position:relative}
+.chart-surface{height:100%;width:100%}
+.chart-ruler{position:absolute;inset:0;z-index:1;pointer-events:none;color:#e8dbab}
+.chart-ruler.up{color:#79e5c1}
+.chart-ruler.down{color:#ff9ba6}
+.chart-ruler-line,.chart-ruler-point,.chart-ruler output{position:absolute}
+.chart-ruler-line{height:1px;background:currentColor;transform-origin:0 0}
+.chart-ruler-point{width:6px;height:6px;border-radius:50%;background:currentColor;transform:translate(-50%,-50%)}
+.chart-ruler output{padding:3px 6px;border:1px solid currentColor;border-radius:4px;background:#18212a;font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .grid-4 .chart{height:290px}
 .signal-card footer{display:flex;justify-content:space-between;padding:8px 12px;border-top:1px solid #26313c}
 .empty,.journal{color:var(--muted);border:1px solid var(--border);border-radius:11px;background:var(--panel)}

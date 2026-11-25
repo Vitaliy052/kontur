@@ -14,6 +14,7 @@ import {registerListings} from './listings/index.ts';
 import {bucket} from '../../../packages/contracts/src/market.ts';
 import {runReplay} from '../../../tools/replay/run.ts';
 import {createTrace} from '../../../tools/replay/session.ts';
+import {limitArchiveRequests} from './market/chart-history.ts';
 
 const host=process.env.HOST??'127.0.0.1';
 const port=Number(process.env.PORT??4178);
@@ -44,8 +45,20 @@ const {rows:[lock]}=await lease.query('SELECT pg_try_advisory_lock(38482058) AS 
 if(!lock.locked) throw Error('Другой сканер уже использует БД');
 let engine:Engine;
 const stop=new AbortController();
+const adapters={
+  binance:binanceAdapter({...binanceTransport,rest:process.env.BINANCE_REST??binanceTransport.rest,ws:process.env.BINANCE_WS??binanceTransport.ws}),
+  bybit:bybitAdapter({...bybitTransport,rest:process.env.BYBIT_REST??bybitTransport.rest,ws:process.env.BYBIT_WS??bybitTransport.ws}),
+};
+const archive=mode==='live'?limitArchiveRequests((id,before,limit)=>{
+  const [exchange,,symbol]=id.split(':');
+  const adapter=exchange==='binance'?adapters.binance:adapters.bybit;
+  return adapter.loadHistory(symbol,before,limit,AbortSignal.any([stop.signal,AbortSignal.timeout(12_000)]));
+}):undefined;
 const app=createApp({origin,ownerHash,secureCookie,sessions:store,ready:async()=>{await pool.query('SELECT 1');},data:{
-  bootstrap:()=>engine.bootstrap(), chart:(...args)=>engine.chart(...args), feed:(...args)=>store.feed(...args),feedCursor:()=>store.feedCursor(),
+  bootstrap:()=>engine.bootstrap(),
+  chart:(...args)=>engine.chart(...args),
+  chartArchive:(id,before,limit)=>engine.chart(id,before,limit,{days:30,load:archive}),
+  feed:(...args)=>store.feed(...args),feedCursor:()=>store.feedCursor(),
 }});
 engine=new Engine(store,await store.currentSettings(),app);
 await engine.recover();
@@ -68,10 +81,8 @@ const background=mode==='replay' ? (async()=>{
   await runReplay(engine,{startAt:process.env.REPLAY_START_AT?Number(process.env.REPLAY_START_AT):bucket(Date.now()),
     speed:Number(process.env.REPLAY_SPEED??1),path:process.env.REPLAY_FILE,signal:stop.signal});
 })() : Promise.allSettled([
-  supervise(binanceAdapter({...binanceTransport,rest:process.env.BINANCE_REST??binanceTransport.rest,ws:process.env.BINANCE_WS??binanceTransport.ws}),
-    engine,stop.signal,cap||symbol?{cap,symbol}:undefined),
-  supervise(bybitAdapter({...bybitTransport,rest:process.env.BYBIT_REST??bybitTransport.rest,ws:process.env.BYBIT_WS??bybitTransport.ws}),
-    engine,stop.signal),
+  supervise(adapters.binance,engine,stop.signal,cap||symbol?{cap,symbol}:undefined),
+  supervise(adapters.bybit,engine,stop.signal),
 ]);
 void background.catch(error=>{if(!stop.signal.aborted) console.error('Сканер:',error.message);});
 let maintenance=Promise.resolve();

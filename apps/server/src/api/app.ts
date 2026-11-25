@@ -17,6 +17,7 @@ export type SessionStore = {
 export type AppData = {
   bootstrap():Promise<Bootstrap>;
   chart(id:string,before?:number,limit?:number):Promise<Chart>;
+  chartArchive?(id:string,before?:number,limit?:number):Promise<Chart>;
   feed(afterSeq:number,limit:number):Promise<Signal[]>;
   feedCursor?():Promise<number>;
 };
@@ -114,9 +115,12 @@ export function createApp(options:{origin:string;ownerHash:string;secureCookie:b
     const data=options.data;
     app.get('/api/chart',async (request,reply) => {
       const q=z.object({instrumentId:z.string().regex(/^(binance|bybit):usdt-perp:[A-Z0-9]{2,40}$/),
-        before:z.coerce.number().int().positive().optional(),limit:z.coerce.number().int().min(1).max(500).optional()}).safeParse(request.query);
+        before:z.coerce.number().int().positive().optional(),limit:z.coerce.number().int().min(1).max(500).optional(),
+        archive:z.literal('1').optional()}).safeParse(request.query);
       if(!q.success) return reply.code(400).send({error:'Некорректные параметры графика'});
-      return data.chart(q.data.instrumentId,q.data.before,q.data.limit);
+      const {instrumentId,before,limit,archive}=q.data;
+      if(archive==='1'&&data.chartArchive) return data.chartArchive(instrumentId,before,limit);
+      return data.chart(instrumentId,before,limit);
     });
   }
   app.server.on('upgrade',(req,socket,head) => {

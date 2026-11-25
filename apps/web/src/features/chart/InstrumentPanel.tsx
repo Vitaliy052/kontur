@@ -1,9 +1,16 @@
-import {useEffect,useState} from 'react';
+import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import type {Chart,Signal} from '../../../../../packages/contracts/src/wire.ts';
 import {api,mutation} from '../../api.ts';
 import {ruleLabels} from '../settings/Settings.tsx';
 import {MarketChart} from './MarketChart.tsx';
 import type {Coordinate,Drawing} from './annotations.ts';
+import {fetchChartArchive,mergeChartBars} from './chart-data.ts';
+
+const windowBars=480;
+const gapTime=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+function mergePoints<T extends {time:number}>(older:T[]=[],current:T[]=[]) {
+  return [...new Map([...older,...current].map(point=>[point.time,point])).values()].sort((a,b)=>a.time-b.time);
+}
 
 export function InstrumentPanel({id,chart,signal,revision,csrf,onClose}:{id:string;chart:Chart|undefined;signal?:Signal;revision:number;csrf:string;onClose:()=>void}) {
   const [drawings,setDrawings]=useState<Drawing[]>([]);
@@ -11,11 +18,52 @@ export function InstrumentPanel({id,chart,signal,revision,csrf,onClose}:{id:stri
   const [pending,setPending]=useState<Coordinate|null>(null);
   const [price,setPrice]=useState('');
   const [context,setContext]=useState<Chart>();
-  const [older,setOlder]=useState<Chart>();
+  const [archive,setArchive]=useState<Chart>();
+  const [archiveReady,setArchiveReady]=useState(false);
+  const [loadingHistory,setLoadingHistory]=useState(false);
+  const [retry,setRetry]=useState<{before?:number}>();
+  const historyRequest=useRef<AbortController|null>(null);
+  const firstRequest=useRef(false);
   const [historical,setHistorical]=useState(Boolean(signal));
   const [error,setError]=useState('');
   const [summary,setSummary]=useState<Record<string,unknown>|null>(null);
   const [focus,setFocus]=useState(0);
+  const loadHistory=useCallback(async(before?:number)=>{
+    if(historyRequest.current) return;
+    const request=new AbortController();
+    historyRequest.current=request;
+    setLoadingHistory(true);
+    setError('');
+    try{
+      const data=await fetchChartArchive(id,before,request.signal);
+      if(request.signal.aborted) return;
+      setArchive(prev=>prev&&before!==undefined?{...data,bars:mergeChartBars(data.bars,prev.bars),signals:[...data.signals,...prev.signals],
+        oi:mergePoints(data.oi,prev.oi),liq:mergePoints(data.liq,prev.liq),
+        gaps:[...(data.gaps??[]),...(prev.gaps??[])]}:data);
+      if(data.history?.unavailable) {
+        setRetry({before});
+        setError('Биржа временно не отдала часть истории. Можно повторить запрос.');
+      } else {
+        setRetry(undefined);
+        if(before===undefined) setArchiveReady(true);
+      }
+    }catch(e){
+      if(!request.signal.aborted) {
+        setRetry({before});
+        setError((e as Error).message);
+      }
+    }finally{
+      historyRequest.current=null;
+      if(!request.signal.aborted) setLoadingHistory(false);
+    }
+  },[id]);
+  useEffect(()=>{
+    if(!historical&&!firstRequest.current) {
+      firstRequest.current=true;
+      void loadHistory();
+    }
+  },[historical,loadHistory]);
+  useEffect(()=>()=>historyRequest.current?.abort(),[]);
   useEffect(()=>{
     let stopped=false;
     void api<Drawing[]>('drawings?instrumentId='+encodeURIComponent(id)).then(data=>{if(!stopped)setDrawings(data);}).catch(e=>setError(e.message));
@@ -32,8 +80,14 @@ export function InstrumentPanel({id,chart,signal,revision,csrf,onClose}:{id:stri
     return ()=>{stopped=true;};
   },[signal,id,revision]);
 
-  const current=historical&&context?context:chart;
-  const bars=[...new Map([...(historical?[]:older?.bars??[]),...current?.bars??[]].map(x=>[x.openAt,x])).values()].sort((a,b)=>a.openAt-b.openAt);
+  const current=historical?context:chart;
+  const pages=historical?undefined:archive;
+  const bars=useMemo(()=>mergeChartBars(pages?.bars,current?.bars),[pages?.bars,current?.bars]);
+  const oi=useMemo(()=>mergePoints(pages?.oi,current?.oi),[pages?.oi,current?.oi]);
+  const liq=useMemo(()=>mergePoints(pages?.liq,current?.liq),[pages?.liq,current?.liq]);
+  const gaps=[...new Map([...(pages?.gaps??[]),...(current?.gaps??[])].map(gap=>[gap.startAt+':'+gap.endAt,gap])).values()];
+  const nextBefore=pages?.history?.nextBefore;
+  const earlier=nextBefore==null||retry?undefined:()=>void loadHistory(nextBefore);
   async function add(value:Drawing['value']) {
     try{
       const saved=await api<Drawing>('drawings',mutation(csrf,'POST',{instrumentId:id,value}));
@@ -44,15 +98,6 @@ export function InstrumentPanel({id,chart,signal,revision,csrf,onClose}:{id:stri
     try{
       await api('drawings/'+d.id,mutation(csrf,'DELETE',{expectedVersion:d.version}));
       setDrawings(ds=>ds.filter(x=>x.id!==d.id));
-    }catch(e){setError((e as Error).message);}
-  }
-  async function loadOlder() {
-    if(!bars.length) return;
-    try{
-      const data=await api<Chart>('chart?instrumentId='+encodeURIComponent(id)+'&before='+bars[0].openAt);
-      if(!data.bars.length){setError('Более ранних свечей нет');return;}
-      setOlder(prev=>({...data,bars:[...data.bars,...prev?.bars??[]],signals:[...data.signals,...prev?.signals??[]],
-        oi:[...data.oi,...prev?.oi??[]],liq:[...data.liq,...prev?.liq??[]]}));
     }catch(e){setError((e as Error).message);}
   }
   const ticker=id.split(':')[2];
@@ -70,7 +115,9 @@ export function InstrumentPanel({id,chart,signal,revision,csrf,onClose}:{id:stri
     </div>}
     <div className="inspector-actions">
       {signal&&<><button aria-pressed={historical} onClick={()=>setHistorical(true)}>На момент события</button><button aria-pressed={!historical} onClick={()=>setHistorical(false)}>Сейчас</button></>}
-      {!historical&&<button onClick={()=>void loadOlder()}>Ранее</button>}<button onClick={()=>{setHistorical(false);setFocus(x=>x+1);}}>К текущей свече</button>
+      {!historical&&<button disabled={loadingHistory||(!earlier&&!retry)} onClick={()=>retry?void loadHistory(retry.before):earlier?.()}>
+        {loadingHistory?'Загрузка…':retry?'Повторить загрузку':earlier?'Ранее':'Начало доступной истории'}</button>}
+      <button onClick={()=>{setHistorical(false);setFocus(x=>x+1);}}>К текущей свече</button>
       <button aria-pressed={mode==='level'} onClick={()=>{setMode(mode==='level'?null:'level');setPending(null);}}>Уровень</button>
       <button aria-pressed={mode==='trend'} onClick={()=>{setMode(mode==='trend'?null:'trend');setPending(null);}}>Трендовая линия</button>
     </div>
@@ -79,18 +126,20 @@ export function InstrumentPanel({id,chart,signal,revision,csrf,onClose}:{id:stri
       <button type="submit">Сохранить уровень</button><span>Или выбери цену на графике</span>
     </form>}
     {mode==='trend'&&<p className="chart-help">{pending?'Выбери вторую точку линии':'Выбери первую точку на графике'}</p>}
-    <MarketChart bars={bars} signals={[...current?.signals??[],...older?.signals??[]]} drawings={drawings} focus={focus} expanded
-      oi={[...older?.oi??[],...current?.oi??[]]} liq={[...older?.liq??[],...current?.liq??[]]}
+    <MarketChart key={historical?'event':'live'} bars={bars} signals={[...current?.signals??[],...pages?.signals??[]]}
+      drawings={drawings} focus={focus} expanded tickSize={chart?.tickSize??pages?.tickSize}
+      windowBars={historical?60:windowBars} windowRevision={archiveReady?1:0} onEarlier={!historical?earlier:undefined}
+      oi={oi} liq={liq}
       onPoint={mode?(coord=>{
         if(mode==='level') void add({kind:'level',price:coord.price});
         else if(!pending) setPending(coord);
         else if(pending.time!==coord.time) void add({kind:'trend',from:pending,to:coord});
       }):undefined}/>
-    <div className="panel-legend"><span>Объём · USDT</span><span>OI · базовый актив {current?.oi.length?'':'· нет замеров'}</span>
+    <div className="panel-legend"><span>Объём · USDT</span><span>OI · {oi.length?'последний замер свечи':'нет замеров'}</span>
       <span>Ликвидации · USDT {id.startsWith('binance:')?'· крупнейший снимок за секунду':'· цена банкротства'}</span></div>
-    {current?.gaps?.length ? <details className="chart-help"><summary>Пробелы в данных · {current.gaps.length}</summary>
-      <ul>{current.gaps.map(gap=><li key={gap.startAt+':'+gap.endAt}>
-        {new Date(gap.startAt).toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow'})}–{new Date(gap.endAt).toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow'})} МСК · {gap.reason}
+    {gaps.length ? <details className="chart-help"><summary>Пробелы в данных · {gaps.length}</summary>
+      <ul>{gaps.map(gap=><li key={gap.startAt+':'+gap.endAt}>
+        {gapTime.format(gap.startAt)}–{gapTime.format(gap.endAt)} МСК · {gap.reason}
       </li>)}</ul>
     </details>:null}
     {drawings.length>0&&<div className="drawings">{drawings.map(draw=><button key={draw.id} onClick={()=>void remove(draw)} title="Удалить с графика">

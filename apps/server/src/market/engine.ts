@@ -11,6 +11,8 @@ import {createPump,trackPump} from '../rules/pump.ts';
 import type {PumpEpisode} from '../rules/pump.ts';
 import {MarketMetrics} from '../ops/metrics.ts';
 import type {Trace} from '../../../../tools/replay/session.ts';
+import {loadChartPage} from './chart-history.ts';
+import type {ArchiveSource} from './chart-history.ts';
 
 type InstrumentState = {
   candles:CandleSeries; episode:number|null; baseline:ReturnType<typeof volumeBaseline>; baselineAt:number;
@@ -142,18 +144,25 @@ export class Engine {
     const [recent,workspace]=await Promise.all([this.store.latest(),this.store.workspace()]);
     return {...recent,workspace,settings:this.settings,sources:this.sources};
   }
-  async chart(id:string,before?:number,limit=this.settings.value.chartDepth):Promise<Chart> {
+  async chart(id:string,before?:number,limit=this.settings.value.chartDepth,archive?:{days:number;load?:ArchiveSource}):Promise<Chart> {
     const until=before??Number.MAX_SAFE_INTEGER;
-    const saved=await this.store.bars(id,until,limit);
+    const [saved,instrument]=await Promise.all([this.store.bars(id,until,limit),this.store.chartInstrument(id)]);
     const state=this.states.get(id);
     const live=state?.candles.chart(limit,until)??[];
-    const byTime=new Map([...saved,...live].map(bar=>[bar.openAt,bar]));
-    const bars=[...byTime.values()].sort((a,b)=>a.openAt-b.openAt).slice(-limit);
+    const byTime=new Map(saved.map(bar=>[bar.openAt,bar]));
+    for(const bar of live) {
+      const stored=byTime.get(bar.openAt);
+      if(bar.quality!=='partial'||!stored?.final||stored.quality==='partial') byTime.set(bar.openAt,bar);
+    }
+    const page=archive?await loadChartPage([...byTime.values()],{now:Date.now(),before,limit,days:archive.days,
+      page:instrument?.status==='trading'&&archive.load?(until,amount)=>archive.load!(id,until,amount):undefined}):undefined;
+    const bars=page?.bars??[...byTime.values()].sort((a,b)=>a.openAt-b.openAt).slice(-limit);
     const from=bars[0]?.openAt??until;
     const [signals,panels,gaps]=await Promise.all([this.store.markers(id,from,until),this.store.loadPanels(id,from,until),this.store.gaps(id,from,until)]);
     const livePanels=state?.rules.panels(from,until);
     const merged=<T extends {time:number}>(a:T[],b:T[]=[])=>[...new Map([...a,...b].map(p=>[p.time,p])).values()].sort((a,b)=>a.time-b.time);
     return {instrumentId:id,bars,signals,oi:merged(panels.oi,livePanels?.oi),liq:merged(panels.liq,livePanels?.liq),gaps,
+      tickSize:instrument?.tickSize,history:page?.history,
       status:state?(state.scanning?'Наблюдение':'Вне отбора'):'История'};
   }
   private serial<T>(action:()=>Promise<T>) {

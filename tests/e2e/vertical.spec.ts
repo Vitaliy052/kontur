@@ -1,5 +1,26 @@
 import {test,expect} from '@playwright/test';
+import type {Locator,Page} from '@playwright/test';
 test.skip(Boolean(process.env.TEST_LIVE),'Requires a separate replay instance');
+
+async function checkPriceRuler(page:Page,chart:Locator) {
+  const area=await chart.boundingBox();
+  expect(area).toBeTruthy();
+  const {x,y,width,height}=area!;
+  const startX=x+width*.42;
+  const startY=y+height*.39;
+  const ruler=chart.getByTestId('price-ruler');
+  await page.mouse.move(startX,startY);
+  await page.mouse.down({button:'middle'});
+  await expect(ruler).toContainText('0,00');
+  await page.mouse.move(startX+width*.13,startY-height*.15,{steps:4});
+  await expect(ruler).toHaveText(/^\+/);
+  if(process.env.TEST_RULER_SCREENSHOT) await page.screenshot({path:process.env.TEST_RULER_SCREENSHOT});
+  await page.mouse.move(startX-width*.13,startY+height*.15,{steps:4});
+  await expect(ruler).toHaveText(/^-/);
+  await page.mouse.move(x-4,startY);
+  await page.mouse.up({button:'middle'});
+  await expect(ruler).toHaveCount(0);
+}
 
 test('private dashboard renders the replayed Binance signal and candlestick chart',async({page})=>{
   await page.goto('/');
@@ -11,6 +32,11 @@ test('private dashboard renders the replayed Binance signal and candlestick char
   await expect(card).toContainText('400 000',{ignoreCase:true});
   await expect(card.locator('canvas').first()).toBeVisible();
   await expect(card).toContainText('Binance');
+  await checkPriceRuler(page,card.locator('.chart'));
+  const earlier=page.waitForResponse(response=>response.url().includes('archive=1')&&response.url().includes('before='));
+  await card.locator('.chart').hover({position:{x:35,y:35}});
+  await page.mouse.wheel(0,5000);
+  expect((await earlier).ok()).toBe(true);
   await card.getByRole('button',{name:'Закрепить SOLUSDT'}).click();
   await expect(card.getByRole('button',{name:'Открепить SOLUSDT'})).toBeVisible();
   await page.getByRole('button',{name:'2×2'}).click();
@@ -18,6 +44,7 @@ test('private dashboard renders the replayed Binance signal and candlestick char
   await card.getByRole('button',{name:'Развернуть график SOLUSDT'}).click();
   const panel=page.getByRole('complementary',{name:'График инструмента'});
   await expect(panel.locator('canvas').first()).toBeVisible();
+  await checkPriceRuler(page,panel.locator('.chart'));
   await panel.getByRole('button',{name:'Уровень',exact:true}).click();
   await panel.getByRole('textbox',{name:'Цена уровня'}).fill('101.25');
   await panel.getByRole('button',{name:'Сохранить уровень'}).click();

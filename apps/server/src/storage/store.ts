@@ -106,6 +106,10 @@ export class Store {
     const {rows}=await this.pool.query('SELECT value FROM bars WHERE instrument_id=$1 AND open_at<$2 ORDER BY open_at DESC LIMIT $3',[instrumentId,before,limit]);
     return rows.reverse().map(row=>row.value);
   }
+  async chartInstrument(id:string):Promise<{tickSize:string;status:string}|undefined> {
+    const {rows:[row]}=await this.pool.query(`SELECT value->>'tickSize' AS "tickSize",status FROM instruments WHERE id=$1`,[id]);
+    return row;
+  }
   async saveBars(instrumentId:string,bars:Bar[]) {
     if(!bars.length) return;
     await this.pool.query(`INSERT INTO bars(instrument_id,open_at,value)

@@ -4,7 +4,7 @@ import {createRoot} from 'react-dom/client';
 import type {Bootstrap,Chart,ServerMessage,Signal} from '../../../packages/contracts/src/wire.ts';
 import type {Bar,Instrument,Exchange} from '../../../packages/contracts/src/market.ts';
 import type {Workspace} from '../../../packages/contracts/src/settings.ts';
-import {MarketChart} from './features/chart/MarketChart.tsx';
+import {ScreenerChart} from './features/chart/ScreenerChart.tsx';
 import {InstrumentPanel} from './features/chart/InstrumentPanel.tsx';
 import {ruleLabels as labels,Settings} from './features/settings/Settings.tsx';
 import {visibleOrder} from './features/screener/order.ts';
@@ -14,7 +14,6 @@ import './style.css';
 
 const number=(value:unknown)=>new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(Number(value)).replace(/\s/g,' ');
 const timestamp=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit',second:'2-digit'});
-const emptyBars:Bar[]=[];
 function exchangeName(id:string){return id.startsWith('binance:')?'Binance':'Bybit';}
 function symbol(id:string){return id.split(':')[2];}
 function Brand(){return <div className="brand"><span className="brand-mark" aria-hidden="true">К</span><span>Контур</span></div>;}
@@ -301,7 +300,7 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
               </div></div>
             {s&&<button className="evidence" onClick={()=>setDetail({id,signal:s})}>{labels[s.ruleId]}{s.ruleId==='volume'?' ×'+number(s.evidence.multiple)+' · '+number(s.evidence.turnover)+' USDT':
               s.ruleId==='liq'?' · '+number(s.evidence.total)+' USDT':' · '+number(s.evidence.percent)+'%'}</button>}
-            <MarketChart bars={chart?.bars??emptyBars} signals={unique}/>
+            <ScreenerChart id={id} chart={chart} signals={unique}/>
             <footer><span>3 мин · USDT</span><span>{s?'За 24 ч: '+s.count24h:chart?.status}</span></footer>
           </article>;
         })}</section>:<section className="empty"><div className="waiting-icon" aria-hidden="true">⌁</div><h2>{data?'Сигналов пока нет':'Загружаю скринер'}</h2><p>{data?'Карточки появятся, когда инструмент пересечёт порог.':'Получаю последние события и состояние источников.'}</p></section>)}
