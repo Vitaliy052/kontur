@@ -1,0 +1,191 @@
+import {randomUUID} from 'node:crypto';
+import type {Pool,PoolClient} from 'pg';
+import type {Session} from '../api/app.ts';
+import type {Bar,Exchange,Instrument} from '../../../../packages/contracts/src/market.ts';
+import type {RuleId,Settings,SettingsVersion,Workspace} from '../../../../packages/contracts/src/settings.ts';
+import type {Candidate,LiqPoint,OiPoint,Signal} from '../../../../packages/contracts/src/wire.ts';
+import {createPump} from '../rules/pump.ts';
+import type {PumpEpisode} from '../rules/pump.ts';
+
+export class Store {
+  readonly pool:Pool;
+  constructor(pool:Pool) {this.pool=pool;}
+
+  async transaction<T>(run:(client:PoolClient)=>Promise<T>):Promise<T> {
+    const client=await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const result=await run(client);
+      await client.query('COMMIT');
+      return result;
+    } catch(error) {
+      await client.query('ROLLBACK').catch(()=>{});
+      throw error;
+    } finally {client.release();}
+  }
+  async getSession(token:string):Promise<Session|null> {
+    const {rows}=await this.pool.query('SELECT expires_at,csrf FROM sessions WHERE token_hash=$1 AND expires_at>$2',[token,Date.now()]);
+    return rows.length?{expiresAt:Number(rows[0].expires_at),csrf:rows[0].csrf}:null;
+  }
+  async saveSession(token:string, session:Session) {
+    await this.pool.query('DELETE FROM sessions WHERE expires_at<=$1',[Date.now()]);
+    await this.pool.query('INSERT INTO sessions(token_hash,expires_at,csrf) VALUES($1,$2,$3)',[token,session.expiresAt,session.csrf]);
+  }
+  async deleteSession(token:string) {
+    await this.pool.query('DELETE FROM sessions WHERE token_hash=$1',[token]);
+  }
+  async currentSettings():Promise<SettingsVersion> {
+    const {rows:[row]}=await this.pool.query('SELECT * FROM settings_versions ORDER BY version DESC LIMIT 1');
+    return {version:row.version,effectiveAt:Number(row.effective_at),value:row.value};
+  }
+  async updateSettings(expected:number,value:Settings,effectiveAt:number,baselines:{id:string;rule:RuleId;active:boolean}[]=[]):Promise<SettingsVersion|null> {
+    return this.transaction(async client=>{
+      await client.query('SELECT pg_advisory_xact_lock(38482057)');
+      const {rows:[row]}=await client.query('SELECT version FROM settings_versions ORDER BY version DESC LIMIT 1');
+      if(row.version!==expected) return null;
+      const version=expected+1;
+      await client.query('INSERT INTO settings_versions VALUES($1,$2,$3)',[version,effectiveAt,value]);
+      if(baselines.length) await client.query(`INSERT INTO detector_state(instrument_id,rule_id,active)
+        SELECT id,rule,active FROM jsonb_to_recordset($1::jsonb) AS states(id text,rule text,active boolean)
+        ON CONFLICT(instrument_id,rule_id) DO UPDATE SET active=excluded.active`,[JSON.stringify(baselines)]);
+      return {version,effectiveAt,value};
+    });
+  }
+  async workspace():Promise<{version:number;value:Workspace}> {
+    const {rows:[row]}=await this.pool.query('SELECT version,value FROM workspace');
+    return row;
+  }
+  async updateWorkspace(expected:number,value:Workspace) {
+    const {rows}=await this.pool.query('UPDATE workspace SET value=$2,version=version+1 WHERE version=$1 RETURNING version,value',[expected,value]);
+    return rows[0]??null;
+  }
+  async commit(candidate:Candidate,ctx:Bar[],cooldownSec:number,panels:{oi:OiPoint[];liq:LiqPoint[]}={oi:[],liq:[]},
+      pump?:{p0:string;price:string;config:Settings['pump']}):Promise<Signal|null> {
+    return this.transaction(async client=>{
+      const c=candidate;
+      await client.query('INSERT INTO detector_state(instrument_id,rule_id) VALUES($1,$2) ON CONFLICT DO NOTHING',[c.instrumentId,c.ruleId]);
+      const {rows:[state]}=await client.query('SELECT last_at,last_episode FROM detector_state WHERE instrument_id=$1 AND rule_id=$2 FOR UPDATE',[c.instrumentId,c.ruleId]);
+      const previousAt=state.last_at===null?null:Number(state.last_at);
+      if(state.last_episode===c.episodeKey || (previousAt!==null && c.marketAt<previousAt+cooldownSec*1000)) return null;
+      if(pump) {
+        const {rows:[episode]}=await client.query('SELECT closed_at,value FROM pump_episodes WHERE instrument_id=$1 ORDER BY opened_at DESC LIMIT 1',[c.instrumentId]);
+        if(episode && (episode.closed_at===null||episode.value.coolUntil>c.marketAt)) return null;
+      }
+      const duplicate=await client.query('SELECT 1 FROM signals WHERE instrument_id=$1 AND rule_id=$2 AND episode_key=$3',[c.instrumentId,c.ruleId,c.episodeKey]);
+      if(duplicate.rowCount) return null;
+      const {rows:[counter]}=await client.query('UPDATE feed_counter SET seq=seq+1 RETURNING seq');
+      const {rows:[count]}=await client.query('SELECT count(*) FROM signals WHERE instrument_id=$1 AND rule_id=$2 AND market_at BETWEEN $3 AND $4',
+        [c.instrumentId,c.ruleId,c.marketAt-86400000,c.marketAt]);
+      const signal:Signal={...c,id:randomUUID(),seq:Number(counter.seq),createdAt:Date.now(),previousAt,count24h:Number(count.count)+1};
+      await client.query('INSERT INTO signals(id,seq,instrument_id,rule_id,episode_key,market_at,settings_version,value,context,panel_context) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
+        [signal.id,signal.seq,c.instrumentId,c.ruleId,c.episodeKey,c.marketAt,c.settingsVersion,signal,JSON.stringify(ctx),panels]);
+      if(pump) {
+        const episode=createPump(signal.id,c.instrumentId,c.marketAt,pump.p0,pump.price,pump.config);
+        await client.query('INSERT INTO pump_episodes(id,instrument_id,opened_at,value) VALUES($1,$2,$3,$4)',[signal.id,c.instrumentId,c.marketAt,episode]);
+      }
+      await client.query('UPDATE detector_state SET last_at=$3,last_episode=$4,active=true WHERE instrument_id=$1 AND rule_id=$2',
+        [c.instrumentId,c.ruleId,c.marketAt,c.episodeKey]);
+      return signal;
+    });
+  }
+  async feed(afterSeq:number,limit:number):Promise<Signal[]> {
+    const {rows}=await this.pool.query('SELECT value FROM signals WHERE seq>$1 ORDER BY seq LIMIT $2',[afterSeq,limit]);
+    return rows.map(row=>row.value);
+  }
+  async feedCursor() {
+    const {rows:[row]}=await this.pool.query('SELECT seq FROM feed_counter');
+    return Number(row.seq);
+  }
+  async latest():Promise<{cursor:number;signals:Signal[]}> {
+    const {rows:[row]}=await this.pool.query(`SELECT (SELECT seq FROM feed_counter) AS seq,
+      COALESCE((SELECT jsonb_agg(value ORDER BY seq DESC) FROM
+        (SELECT DISTINCT ON(instrument_id) value,seq FROM signals ORDER BY instrument_id,seq DESC) picked),'[]') AS signals`);
+    return {cursor:Number(row.seq),signals:row.signals};
+  }
+  async bars(instrumentId:string,before:number,limit:number):Promise<Bar[]> {
+    const {rows}=await this.pool.query('SELECT value FROM bars WHERE instrument_id=$1 AND open_at<$2 ORDER BY open_at DESC LIMIT $3',[instrumentId,before,limit]);
+    return rows.reverse().map(row=>row.value);
+  }
+  async saveBars(instrumentId:string,bars:Bar[]) {
+    if(!bars.length) return;
+    await this.pool.query(`INSERT INTO bars(instrument_id,open_at,value)
+      SELECT $1,(value->>'openAt')::bigint,value FROM jsonb_array_elements($2::jsonb) AS elements(value)
+      ON CONFLICT(instrument_id,open_at) DO UPDATE SET value=excluded.value
+      WHERE excluded.value->>'quality'='complete' OR bars.value->>'quality'='partial' OR
+      (excluded.value->>'quality'='corrected' AND (excluded.value->>'revision')::integer>(bars.value->>'revision')::integer)`,[instrumentId,JSON.stringify(bars)]);
+  }
+  async markers(instrumentId:string,since:number,until:number):Promise<Signal[]> {
+    const {rows}=await this.pool.query('SELECT value FROM signals WHERE instrument_id=$1 AND market_at >= $2 AND market_at < $3 ORDER BY seq',
+      [instrumentId,since,until]);
+    return rows.map(row=>row.value);
+  }
+  async gap(exchange:Exchange,startAt:number,endAt:number,reason:string,instrumentId?:string) {
+    await this.pool.query('INSERT INTO coverage_gaps(exchange,start_at,end_at,reason,instrument_id) VALUES($1,$2,$3,$4,$5)',
+      [exchange,startAt,endAt,reason,instrumentId]);
+  }
+  async gaps(id:string,from:number,to:number) {
+    const {rows}=await this.pool.query(`SELECT start_at,end_at,reason FROM coverage_gaps WHERE exchange=split_part($1,':',1)
+      AND (instrument_id IS NULL OR instrument_id=$1) AND end_at>=$2 AND start_at<$3 ORDER BY start_at DESC LIMIT 30`,[id,from,to]);
+    return rows.map(row=>({startAt:Number(row.start_at),endAt:Number(row.end_at),reason:String(row.reason)}));
+  }
+  async saveInstruments(exchange:Exchange, instruments:Instrument[]) {
+    await this.transaction(async client=>{
+      const data=JSON.stringify(instruments);
+      await client.query(`UPDATE instruments SET status='inactive' WHERE split_part(id,':',1)=$1 AND status='trading'
+        AND id NOT IN (SELECT value->>'id' FROM jsonb_array_elements($2::jsonb) AS elements(value))`,[exchange,data]);
+      await client.query(`INSERT INTO instruments(id,value,first_seen,last_seen)
+        SELECT value->>'id',value,(value->>'updatedAt')::bigint,(value->>'updatedAt')::bigint
+        FROM jsonb_array_elements($1::jsonb) AS elements(value)
+        ON CONFLICT(id) DO UPDATE SET value=excluded.value,status='trading',last_seen=excluded.last_seen`,[data]);
+    });
+  }
+  async listInstruments(query:string) {
+    const {rows}=await this.pool.query("SELECT value,status FROM instruments WHERE value->>'symbol' LIKE $1 ORDER BY status DESC,(value->>'symbol'=$2) DESC,value->>'symbol' LIMIT 50",
+      [query+'%',query]);
+    return rows;
+  }
+  async activeRules(id:string):Promise<RuleId[]> {
+    const {rows}=await this.pool.query("SELECT rule_id FROM detector_state WHERE instrument_id=$1 AND active AND rule_id NOT IN ('volume','pump')",[id]);
+    return rows.map(row=>row.rule_id);
+  }
+  async setActive(id:string,rule:RuleId,value:boolean) {
+    await this.pool.query(`INSERT INTO detector_state(instrument_id,rule_id,active) VALUES($1,$2,$3)
+      ON CONFLICT(instrument_id,rule_id) DO UPDATE SET active=excluded.active`,[id,rule,value]);
+  }
+  async loadPanels(id:string,from:number,before:number):Promise<{oi:OiPoint[];liq:LiqPoint[]}> {
+    const [oi,liq]=await Promise.all([
+      this.pool.query('SELECT value FROM oi_samples WHERE instrument_id=$1 AND at>=$2 AND at<$3 ORDER BY at LIMIT 20000',[id,from,before]),
+      this.pool.query('SELECT value FROM liquidation_buckets WHERE instrument_id=$1 AND at>=$2 AND at<$3 ORDER BY at LIMIT 20000',[id,from,before]),
+    ]);
+    return {oi:oi.rows.map(x=>x.value),liq:liq.rows.map(x=>x.value)};
+  }
+  async savePanels(oi:Map<string,OiPoint>,liq:Map<string,LiqPoint>) {
+    const queries=[];
+    if(oi.size) queries.push(this.pool.query(`INSERT INTO oi_samples SELECT value->>'id',(value->'point'->>'time')::bigint,value->'point'
+      FROM jsonb_array_elements($1::jsonb) AS elements(value)
+      ON CONFLICT(instrument_id,at) DO UPDATE SET value=excluded.value`,
+      [JSON.stringify([...oi].map(([key,point])=>({id:key.split('|')[0],point})))]));
+    if(liq.size) queries.push(this.pool.query(`INSERT INTO liquidation_buckets SELECT value->>'id',(value->'point'->>'time')::bigint,value->'point'
+      FROM jsonb_array_elements($1::jsonb) AS elements(value)
+      ON CONFLICT(instrument_id,at) DO UPDATE SET value=excluded.value`,
+      [JSON.stringify([...liq].map(([key,point])=>({id:key.split('|')[0],point})))]));
+    await Promise.all(queries);
+  }
+  async openPumps():Promise<PumpEpisode[]> {
+    const {rows}=await this.pool.query('SELECT value FROM pump_episodes WHERE closed_at IS NULL');
+    return rows.map(x=>x.value);
+  }
+  async savePump(episode:PumpEpisode) {
+    await this.pool.query('UPDATE pump_episodes SET value=$2,closed_at=$3 WHERE id=$1 AND closed_at IS NULL',[episode.id,episode,episode.closedAt]);
+  }
+  async pumpCooldown(id:string) {
+    const {rows:[row]}=await this.pool.query('SELECT value FROM pump_episodes WHERE instrument_id=$1 ORDER BY opened_at DESC LIMIT 1',[id]);
+    return (row?.value?.coolUntil??0) as number;
+  }
+  async prune(now:number,barDays:number,panelDays:number) {
+    const day=86400_000;
+    await this.pool.query('DELETE FROM bars WHERE open_at<$1',[now-barDays*day]);
+    await this.pool.query('DELETE FROM oi_samples WHERE at<$1',[now-panelDays*day]);
+    await this.pool.query('DELETE FROM liquidation_buckets WHERE at<$1',[now-panelDays*day]);
+  }
+}

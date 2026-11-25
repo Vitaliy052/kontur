@@ -1,0 +1,74 @@
+import WebSocket from 'ws';
+import type {RawData} from 'ws';
+import type {Stream} from './adapter.ts';
+
+type Subscription = {
+  url:string; commands:object[]; heartbeat?:object; freshMs:number; rotationMs:number;
+  process(raw:string,at:number):'ack'|'error'|'market'|'other';
+};
+export function openSocket(options:Subscription, signal:AbortSignal):Stream {
+  let start!:()=>void;
+  let reject!: (error:Error)=>void;
+  let end!:(reason:string)=>void;
+  const ready=new Promise<void>((resolve,fail)=>{start=resolve;reject=fail;});
+  void ready.catch(()=>{});
+  const done=new Promise<string>(resolve=>{end=resolve;});
+  const socket=new WebSocket(options.url,{handshakeTimeout:12_000,maxPayload:2*1024*1024});
+  let stopped=false;
+  let healthAt=Date.now();
+  let acks=0;
+  let commands:NodeJS.Timeout|undefined;
+  let index=0;
+  function finish(reason:string) {
+    if(stopped) return;
+    stopped=true;
+    clearTimeout(deadline);
+    clearTimeout(rotation);
+    clearInterval(liveness);
+    clearInterval(ping);
+    clearTimeout(commands);
+    signal.removeEventListener('abort',abort);
+    reject(Error(reason));
+    end(reason);
+    socket.terminate();
+  }
+  const abort=()=>finish('Остановка потока');
+  const deadline=setTimeout(()=>finish('Таймаут подтверждения подписки'),18_000);
+  const rotation=setTimeout(()=>finish('Плановое переподключение'),options.rotationMs);
+  const liveness=setInterval(()=>{
+    if(Date.now()-healthAt>options.freshMs) finish('Поток не присылает рыночные сообщения');
+  },5000);
+  const ping=options.heartbeat?setInterval(()=>{
+    if(socket.readyState===WebSocket.OPEN) socket.send(JSON.stringify(options.heartbeat));
+  },20_000):undefined;
+  socket.on('open',()=>{
+    function sendNext() {
+      if(stopped) return;
+      socket.send(JSON.stringify(options.commands[index++]));
+      if(index<options.commands.length) commands=setTimeout(sendNext,300);
+    }
+    sendNext();
+  });
+  socket.on('message',(raw:RawData)=>{
+    try {
+      const at=Date.now();
+      const result=options.process(raw.toString(),at);
+      if(result==='error') return finish('Биржа отклонила подписку');
+      if(result==='market') healthAt=at;
+      if(result==='ack' && ++acks===options.commands.length) {
+        clearTimeout(deadline);
+        start();
+      }
+    } catch {finish('Некорректный ответ биржи');}
+  });
+  socket.on('error',err=>finish('Ошибка WS: '+err.message));
+  socket.on('close',code=>finish('Разрыв WS '+code));
+  signal.addEventListener('abort',abort,{once:true});
+  if(signal.aborted) abort();
+  return {ready,done,close:abort};
+}
+export function batches<T>(items:T[],size:number) {
+  const result:T[][]=[];
+  for(let i=0;i<items.length;i+=size) result.push(items.slice(i,i+size));
+  return result;
+}

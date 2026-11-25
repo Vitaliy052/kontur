@@ -1,0 +1,8 @@
+{
+  "compilerOptions":{
+    "target":"ES2024","module":"NodeNext","moduleResolution":"NodeNext","lib":["ES2024","DOM","DOM.Iterable"],
+    "strict":true,"noEmit":true,"allowImportingTsExtensions":true,"verbatimModuleSyntax":true,
+    "jsx":"react-jsx","skipLibCheck":true,"types":["node","vite/client"]
+  },
+  "include":["apps/**/*.ts","apps/**/*.tsx","packages/**/*.ts","tests/**/*.ts","tools/**/*.ts","playwright.config.ts"]
+}

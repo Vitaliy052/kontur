@@ -1,0 +1,320 @@
+import {useEffect,useRef,useState} from 'react';
+import type {FormEvent} from 'react';
+import {createRoot} from 'react-dom/client';
+import type {Bootstrap,Chart,ServerMessage,Signal} from '../../../packages/contracts/src/wire.ts';
+import type {Bar,Instrument,Exchange} from '../../../packages/contracts/src/market.ts';
+import type {Workspace} from '../../../packages/contracts/src/settings.ts';
+import {MarketChart} from './features/chart/MarketChart.tsx';
+import {InstrumentPanel} from './features/chart/InstrumentPanel.tsx';
+import {ruleLabels as labels,Settings} from './features/settings/Settings.tsx';
+import {visibleOrder} from './features/screener/order.ts';
+import {Listings} from './features/listings/Listings.tsx';
+import {api,mutation} from './api.ts';
+import './style.css';
+
+const number=(value:unknown)=>new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(Number(value)).replace(/\s/g,' ');
+const timestamp=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+const emptyBars:Bar[]=[];
+function exchangeName(id:string){return id.startsWith('binance:')?'Binance':'Bybit';}
+function symbol(id:string){return id.split(':')[2];}
+function Brand(){return <div className="brand"><span className="brand-mark" aria-hidden="true">К</span><span>Контур</span></div>;}
+function Login({onLogin}:{onLogin:(csrf:string)=>void}) {
+  const [error,setError]=useState('');
+  const [waiting,setWaiting]=useState(false);
+  async function submit(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const password=String(new FormData(event.currentTarget).get('password'));
+    setWaiting(true);setError('');
+    try{
+      const session=await api<{csrf:string}>('login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password})});
+      onLogin(session.csrf);
+    } catch(e){setError((e as Error).message);}
+    finally{setWaiting(false);}
+  }
+  return <main className="login-page"><form className="login" onSubmit={submit}>
+    <span className="brand-mark" aria-hidden="true">К</span><h1>Контур</h1>
+    <label>Пароль владельца<input autoFocus name="password" required autoComplete="current-password" type="password"/></label>
+    {error&&<p className="error" role="alert">{error}</p>}
+    <button type="submit" className="primary" disabled={waiting}>{waiting?'Вход…':'Войти'}</button>
+  </form></main>;
+}
+function mergeBars(existing:Bar[],incoming:Bar[]) {
+  const map=new Map(existing.map(bar=>[bar.openAt,bar]));
+  for(const bar of incoming) {
+    const old=map.get(bar.openAt);
+    if(!old||bar.revision>old.revision||(bar.revision===old.revision&&bar.final&&!old.final)) map.set(bar.openAt,bar);
+  }
+  return [...map.values()].sort((a,b)=>a.openAt-b.openAt).slice(-1000);
+}
+const mergePoints=<T extends {time:number}>(a:T[],b:T[])=>[...new Map([...a,...b].map(x=>[x.time,x])).values()]
+  .sort((x,y)=>x.time-y.time).slice(-20_000);
+const blankChart=(id:string):Chart=>({instrumentId:id,bars:[],signals:[],oi:[],liq:[],status:'Наблюдение'});
+type Tab='screener'|'history'|'listings'|'settings';
+type Detail={id:string;signal?:Signal};
+function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
+  const [data,setData]=useState<Bootstrap>();
+  const [charts,setCharts]=useState<Record<string,Chart>>({});
+  const [connection,setConnection]=useState('Подключение');
+  const [error,setError]=useState('');
+  const [grid,setGrid]=useState<4|9>(9);
+  const [paused,setPaused]=useState(false);
+  const [frozen,setFrozen]=useState<string[]>([]);
+  const [filter,setFilter]=useState('all');
+  const [detail,setDetail]=useState<Detail>();
+  const [tab,setTab]=useState<Tab>('screener');
+  const [recent,setRecent]=useState<Signal[]>([]);
+  const [pumpRevisions,setPumpRevisions]=useState<Record<string,number>>({});
+  const [ticker,setTicker]=useState('');
+  const [showPins,setShowPins]=useState(false);
+  const [matches,setMatches]=useState<{value:Instrument;status:string}[]>([]);
+  const [unseen,setUnseen]=useState(0);
+  const [history,setHistory]=useState<Signal[]>([]);
+  const [nextPage,setNextPage]=useState<number|null>(null);
+  const [historyFilter,setHistoryFilter]=useState({symbol:'',rule:'',from:'',to:''});
+  const [online,setOnline]=useState(0);
+  const socket=useRef<WebSocket|null>(null);
+  const generation=useRef(0);
+  const activeIds=useRef<string[]>([]);
+  const cursor=useRef(0);
+  const chartKey=useRef('');
+  const chartDeltas=useRef(new Map<string,Chart>());
+  const pins=data?.workspace.value.pins??[];
+  const ranked=data?.signals.map(s=>s.instrumentId)??[];
+  const visible=visibleOrder(pins,ranked,filter,grid,paused?frozen:null);
+  const subscribed=detail?[detail.id,...visible.filter(id=>id!==detail.id)].slice(0,9):visible;
+  const idsKey=subscribed.join(',');
+  activeIds.current=subscribed;
+
+  useEffect(()=>{
+    let stopped=false;
+    let retry:ReturnType<typeof setTimeout>|undefined;
+    let chartRefresh:ReturnType<typeof setTimeout>|undefined;
+    const load=async()=>{
+      try {
+        const snapshot=await api<Bootstrap>('bootstrap');
+        if(stopped) return;
+        cursor.current=snapshot.cursor;
+        setData(snapshot);
+        setGrid(snapshot.workspace.value.size);
+        setFilter(snapshot.workspace.value.exchanges.length===1?snapshot.workspace.value.exchanges[0]:'all');
+        setRecent(snapshot.signals);
+        connect();
+      } catch(e) {if(!stopped) setError((e as Error).message);}
+    };
+    const connect=()=>{
+      if(stopped) return;
+      const ws=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws');
+      socket.current=ws;
+      ws.onopen=()=>{
+        setConnection('В эфире');
+        setOnline(x=>x+1);
+        ws.send(JSON.stringify({type:'feed.subscribe',afterSeq:cursor.current}));
+      };
+      ws.onmessage=event=>{
+        if(stopped||socket.current!==ws) return;
+        const message=JSON.parse(event.data) as ServerMessage;
+        switch(message.type) {
+          case 'signal.created': {
+            const s=message.signal;
+            if(s.seq<=cursor.current) break;
+            cursor.current=s.seq;
+            setData(old=>old&&({...old,signals:[s,...old.signals.filter(i=>i.instrumentId!==s.instrumentId)]}));
+            setRecent(old=>[s,...old.filter(i=>i.id!==s.id)].slice(0,200));
+            setUnseen(x=>x+1);
+            break;
+          }
+          case 'source.status':
+            setData(old=>old&&({...old,sources:{...old.sources,[message.exchange]:message.status}}));
+            break;
+          case 'chart.snapshot':
+            if(message.generation!==generation.current) break;
+            setCharts(old=>{
+              const incoming=message.chart;
+              const pending=chartDeltas.current.get(incoming.instrumentId);
+              return {...old,[incoming.instrumentId]:{...incoming,bars:mergeBars(incoming.bars,pending?.bars??[]),
+                oi:mergePoints(incoming.oi,pending?.oi??[]),liq:mergePoints(incoming.liq,pending?.liq??[])}};
+            });
+            break;
+          case 'chart.invalidate':
+            if(message.generation!==generation.current) break;
+            clearTimeout(chartRefresh);
+            chartRefresh=setTimeout(()=>{if(!stopped&&socket.current===ws)setOnline(x=>x+1);},180);
+            break;
+          case 'chart.patch':
+            if(message.generation!==generation.current) break;
+            {
+              const prior=chartDeltas.current.get(message.instrumentId)??blankChart(message.instrumentId);
+              chartDeltas.current.set(message.instrumentId,{...prior,bars:mergeBars(prior.bars,[message.bar]).slice(-30)});
+            }
+            setCharts(old=>{
+              const chart=old[message.instrumentId]??blankChart(message.instrumentId);
+              return {...old,[message.instrumentId]:{...chart,bars:mergeBars(chart.bars,[message.bar])}};
+            });
+            break;
+          case 'chart.panels': {
+            if(message.generation!==generation.current) break;
+            const patch=(chart:Chart)=>({...chart,oi:message.oi?mergePoints(chart.oi,[message.oi]):chart.oi,
+              liq:message.liq?mergePoints(chart.liq,[message.liq]):chart.liq});
+            chartDeltas.current.set(message.instrumentId,patch(chartDeltas.current.get(message.instrumentId)??blankChart(message.instrumentId)));
+            setCharts(old=>({...old,[message.instrumentId]:patch(old[message.instrumentId]??blankChart(message.instrumentId))}));
+            break;
+          }
+          case 'pump.updated':
+            setPumpRevisions(old=>({...old,[message.id]:(old[message.id]??0)+1}));
+            break;
+          case 'resync.required':
+            ws.onclose=()=>{retry=setTimeout(()=>void load(),1000);};
+            ws.close();
+            break;
+        }
+      };
+      ws.onclose=event=>{
+        if(stopped||socket.current!==ws) return;
+        setConnection('Связь прервана');
+        chartKey.current='';
+        if(event.code===1008) {
+          void api('session').then(()=>{retry=setTimeout(connect,1500);}).catch(onLogout);
+        } else retry=setTimeout(connect,1500);
+      };
+    };
+    void load();
+    return ()=>{stopped=true;clearTimeout(retry);clearTimeout(chartRefresh);socket.current?.close();};
+  },[onLogout]);
+  useEffect(()=>{
+    const ws=socket.current;
+    if(!ws||ws.readyState!==WebSocket.OPEN) return;
+    const next=online+'|'+idsKey;
+    if(chartKey.current===next) return;
+    chartKey.current=next;
+    chartDeltas.current=new Map();
+    ws.send(JSON.stringify({type:'chart.subscribe',ids:activeIds.current,generation:++generation.current}));
+  },[idsKey,online]);
+
+  async function saveWorkspace(update:Partial<Workspace>) {
+    if(!data) return;
+    try{
+      const workspace=await api<Bootstrap['workspace']>('workspace',mutation(csrf,'PUT',{
+        expectedVersion:data.workspace.version,value:{...data.workspace.value,...update},
+      }));
+      setData(prev=>prev&&({...prev,workspace}));
+      return workspace;
+    }catch(e){setError((e as Error).message);}
+  }
+  function pin(id:string) {
+    void saveWorkspace({pins:pins.includes(id)?pins.filter(x=>x!==id):[...pins,id]});
+  }
+  function movePin(id:string) {
+    const i=pins.indexOf(id);
+    if(i<1) return;
+    const next=[...pins];
+    [next[i-1],next[i]]=[next[i],next[i-1]];
+    void saveWorkspace({pins:next});
+  }
+  useEffect(()=>{
+    if(!showPins) return;
+    let stopped=false;
+    const timer=setTimeout(()=>{void api<typeof matches>('instruments?q='+encodeURIComponent(ticker)).then(rows=>{if(!stopped)setMatches(rows);}).catch(e=>{if(!stopped)setError(e.message);});},150);
+    return ()=>{stopped=true;clearTimeout(timer);};
+  },[showPins,ticker]);
+  async function loadHistory(beforeSeq?:number) {
+    const query=new URLSearchParams({limit:'60'});
+    if(filter!=='all') query.set('exchange',filter);
+    if(historyFilter.symbol) query.set('symbol',historyFilter.symbol);
+    if(historyFilter.rule) query.set('rule',historyFilter.rule);
+    if(historyFilter.from) query.set('from',String(Date.parse(historyFilter.from+'T00:00:00+03:00')));
+    if(historyFilter.to) query.set('to',String(Date.parse(historyFilter.to+'T23:59:59.999+03:00')));
+    if(beforeSeq) query.set('beforeSeq',String(beforeSeq));
+    try{
+      const page=await api<{signals:Signal[];cursor:number|null}>('signals?'+query);
+      setHistory(prev=>beforeSeq?[...prev,...page.signals]:page.signals);
+      setNextPage(page.signals.length===60?page.cursor:null);
+    }catch(e){setError((e as Error).message);}
+  }
+  useEffect(()=>{if(tab==='history') void loadHistory();},[tab,filter,historyFilter]);
+
+  async function logout(){
+    try{await api('logout',{method:'POST',headers:{'x-csrf-token':csrf}});onLogout();}
+    catch(e){setError((e as Error).message);}
+  }
+  return <div className="shell">
+    <header className="top"><Brand/><nav aria-label="Разделы">{([
+      ['screener','Скринер'],['history','Журнал'],['listings','Листинги'],['settings','Настройки'],
+    ] as const).map(([key,label])=><button key={key} className={tab===key?'active':''} onClick={()=>{setTab(key);setDetail(undefined);if(key==='history')setUnseen(0);}}>
+      {label}{key==='history'&&unseen>0&&tab!=='history'?' · '+Math.min(unseen,99):''}</button>)}</nav>
+      <div className="top-end"><span className={'live '+(connection==='В эфире'?'connected':'')}>{connection}</span><button onClick={()=>void logout()}>Выйти</button></div>
+    </header>
+    <main className="content">
+      {tab!=='listings'&&<div className="toolbar"><div><h1>{{screener:'Скринер',history:'Журнал сигналов',settings:'Настройки'}[tab]}</h1>
+        {tab==='screener'&&<p>Бессрочные контракты USDT</p>}</div>
+        {(tab==='screener'||tab==='history')&&<div className="segment" aria-label="Биржа">{['all','binance','bybit'].map(id=><button key={id} aria-pressed={filter===id} onClick={()=>{
+          setFilter(id);if(tab==='screener') void saveWorkspace({exchanges:id==='all'?['binance','bybit']:[id as Exchange]});
+        }}>{id==='all'?'Все биржи':id==='binance'?'Binance':'Bybit'}</button>)}</div>}
+        {tab==='screener'&&<div className="actions"><div className="segment" aria-label="Сетка">
+          {([4,9] as const).map(size=><button key={size} aria-pressed={grid===size}
+            onClick={()=>void saveWorkspace({size}).then(next=>{if(next)setGrid(size);})}>{size===4?'2×2':'3×3'}</button>)}</div>
+          <button aria-expanded={showPins} onClick={()=>setShowPins(!showPins)}>Закрепления {pins.length>grid?'· +'+(pins.length-grid):''}</button>
+          <button aria-pressed={paused} onClick={()=>{if(!paused)setFrozen(visibleOrder(pins,ranked,'all',9,null));setPaused(!paused);}}>{paused?'Возобновить':'Пауза'}</button></div>}
+      </div>}
+      {tab==='screener'&&<div className="status-row">{Object.entries(data?.sources??{}).map(([exchange,status])=><details key={exchange}>
+        <summary title={status.reason}><i className={status.state==='live'&&(status.lagMs??0)<15_000?'green':''}/>{exchange==='binance'?'Binance':'Bybit'} · {({live:'Поток',off:'Выключено',warming:'Прогрев',subscribing:'Подписка',connecting:'Подключение',recovering:'Восстановление'})[status.state]} · {status.selected} в отборе
+          {status.reason?' · '+status.reason:''}{status.lagMs!==undefined&&status.lagMs>=5000?' · рынок отстаёт на '+Math.round(status.lagMs/1000)+' с':''}</summary>
+        <div className="source-detail"><span>{status.active} активных контрактов</span>{Object.entries(status.readyByRule??{}).map(([rule,ready])=><span key={rule}>
+          {labels[rule as Signal['ruleId']]} · {ready}/{status.selected} готово</span>)}</div>
+      </details>)}</div>}
+      {error&&<p className="error" role="alert">{error}</p>}
+      {tab==='screener'&&showPins&&<section className="pin-panel" aria-label="Закреплённые инструменты">
+        <label>Найти инструмент<input value={ticker} onChange={e=>setTicker(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,40))} placeholder="Например, BTCUSDT"/></label>
+        <div className="pin-list">{pins.map((id,i)=><div key={id}><button onClick={()=>pin(id)}>Убрать {symbol(id)} · {exchangeName(id)}</button>
+          {i>0&&<button onClick={()=>movePin(id)} aria-label={'Переместить выше '+symbol(id)}>↑</button>}</div>)}</div>
+        <div className="pin-list">{matches.filter(({value})=>!pins.includes(value.id)).slice(0,12).map(({value,status})=><button key={value.id}
+          onClick={()=>pin(value.id)}>+ {value.symbol} · {exchangeName(value.id)}{status==='trading'?'':' · архив'}</button>)}</div>
+      </section>}
+      {tab==='settings'&&data&&<Settings initial={data.settings} csrf={csrf} onSaved={settings=>setData(prev=>prev&&({...prev,settings}))}/>}
+      {tab==='listings'&&<Listings csrf={csrf}/>}
+      {tab==='history'&&<section className="journal">
+        <div className="history-filters">
+          <label>Тикер<input value={historyFilter.symbol} onChange={e=>setHistoryFilter({...historyFilter,symbol:e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'')})}/></label>
+          <label>Правило<select value={historyFilter.rule} onChange={e=>setHistoryFilter({...historyFilter,rule:e.target.value})}><option value="">Все правила</option>
+            {Object.entries(labels).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
+          <label>С даты<input type="date" value={historyFilter.from} onChange={e=>setHistoryFilter({...historyFilter,from:e.target.value})}/></label>
+          <label>По дату<input type="date" value={historyFilter.to} onChange={e=>setHistoryFilter({...historyFilter,to:e.target.value})}/></label>
+        </div>
+        {history.map(s=><button key={s.id} className="history-row" onClick={()=>setDetail({id:s.instrumentId,signal:s})}>
+          <strong>{symbol(s.instrumentId)}</strong><span>{exchangeName(s.instrumentId)}</span><span>{labels[s.ruleId]}</span>
+          <time>{new Date(s.marketAt).toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow'})} · {timestamp.format(s.marketAt)} МСК</time>
+        </button>)}{!history.length&&<p>Сигналов по этим фильтрам нет</p>}
+        {nextPage&&<button onClick={()=>void loadHistory(nextPage)}>Показать ранее</button>}
+      </section>}
+      {tab==='screener'&&(
+        visible.length?<section className={'tiles grid-'+grid} aria-label="Графики инструментов">{visible.map(id=>{
+          const s=data?.signals.find(item=>item.instrumentId===id);
+          const chart=charts[id];
+          const markers=[...(chart?.signals??[]),...recent.filter(x=>x.instrumentId===id)];
+          const unique=[...new Map(markers.map(x=>[x.id,x])).values()];
+          return <article className="signal-card" data-testid="signal-card" key={id}>
+            <div className="card-head"><div className="identity"><button className="ticker" onClick={()=>void navigator.clipboard?.writeText(symbol(id))} title="Копировать тикер">{symbol(id)}</button>
+              <span className="exchange">{exchangeName(id)}</span></div>
+              <div className="card-actions">{s&&<time>{timestamp.format(s.marketAt)}</time>}
+                <button onClick={()=>pin(id)} title={pins.includes(id)?'Открепить':'Закрепить'} aria-label={pins.includes(id)?'Открепить '+symbol(id):'Закрепить '+symbol(id)}>
+                  {pins.includes(id)?'◆':'◇'}</button>
+                <button onClick={()=>setDetail({id})} aria-label={'Развернуть график '+symbol(id)} title="Развернуть график">↗</button>
+              </div></div>
+            {s&&<button className="evidence" onClick={()=>setDetail({id,signal:s})}>{labels[s.ruleId]}{s.ruleId==='volume'?' ×'+number(s.evidence.multiple)+' · '+number(s.evidence.turnover)+' USDT':
+              s.ruleId==='liq'?' · '+number(s.evidence.total)+' USDT':' · '+number(s.evidence.percent)+'%'}</button>}
+            <MarketChart bars={chart?.bars??emptyBars} signals={unique}/>
+            <footer><span>3 мин · USDT</span><span>{s?'За 24 ч: '+s.count24h:chart?.status}</span></footer>
+          </article>;
+        })}</section>:<section className="empty"><div className="waiting-icon" aria-hidden="true">⌁</div><h2>{data?'Сигналов пока нет':'Загружаю скринер'}</h2><p>{data?'Карточки появятся, когда инструмент пересечёт порог.':'Получаю последние события и состояние источников.'}</p></section>)}
+    </main>
+    {detail&&<InstrumentPanel key={detail.id+'|'+(detail.signal?.id??'live')} id={detail.id} signal={detail.signal} chart={charts[detail.id]} csrf={csrf}
+      revision={detail.signal?pumpRevisions[detail.signal.id]??0:0} onClose={()=>setDetail(undefined)}/>}
+  </div>;
+}
+function App() {
+  const [session,setSession]=useState<string|null|undefined>(undefined);
+  const logout=useRef(()=>setSession(null));
+  useEffect(()=>{void api<{csrf:string}>('session').then(x=>setSession(x.csrf)).catch(()=>setSession(null));},[]);
+  if(session===undefined) return <main className="login-page"><Brand/></main>;
+  return session?<Dashboard csrf={session} onLogout={logout.current}/>:<Login onLogin={setSession}/>;
+}
+createRoot(document.getElementById('root')!).render(<App/>);

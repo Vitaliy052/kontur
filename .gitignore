@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+.pg/
+.pnpm-store/
+playwright-report/
+test-results/
+recordings/
+.superpowers/

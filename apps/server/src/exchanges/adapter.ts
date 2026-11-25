@@ -1,0 +1,16 @@
+import type {Bar,Exchange,Instrument,Trade} from '../../../../packages/contracts/src/market.ts';
+import type {OiPoint,LiqPoint} from '../../../../packages/contracts/src/wire.ts';
+
+export type MarketObservation = (Trade |
+  {kind:'oi';instrumentId:string;eventAt:number;receivedAt:number;point:OiPoint} |
+  {kind:'liquidation';instrumentId:string;eventAt:number;receivedAt:number;point:LiqPoint;priceBasis?:'execution'|'bankruptcy';referencePrice?:string;qtyBase?:string} |
+  {kind:'mark';instrumentId:string;eventAt:number;receivedAt:number;price:string}) & {receivedMono?:number};
+export type Stream = {ready:Promise<void>; done:Promise<string>; close():void};
+export interface Adapter {
+  readonly exchange:Exchange;
+  loadUniverse(signal:AbortSignal):Promise<Instrument[]>;
+  loadHistory(symbol:string,before:number,limit:number,signal:AbortSignal):Promise<Bar[]>;
+  loadOiHistory?(symbol:string,before:number,limit:number,signal:AbortSignal):Promise<OiPoint[]>;
+  pollOi?(symbols:()=>string[],onEvent:(event:MarketObservation)=>void,signal:AbortSignal):Promise<void>;
+  subscribe(symbols:string[],onEvent:(event:MarketObservation)=>void, signal:AbortSignal):Stream;
+}

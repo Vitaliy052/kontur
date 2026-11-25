@@ -1,0 +1,248 @@
+{
+  "recordedAt": "2026-11-25T11:16:54.179Z",
+  "symbol": "BTCUSDT",
+  "rest": {
+    "candle": {
+      "receivedAt": 1795605414738,
+      "body": [
+        [
+          1795605120000,
+          "58773.90",
+          "58812.80",
+          "58715.40",
+          "58767.00",
+          "372.917",
+          1795605299999,
+          "21912968.28330",
+          8594,
+          "203.981",
+          "11985876.82270",
+          "0"
+        ],
+        [
+          1795605300000,
+          "58767.10",
+          "58786.00",
+          "58700.00",
+          "58737.20",
+          "207.208",
+          1795605479999,
+          "12171778.86070",
+          5751,
+          "110.147",
+          "6471182.90070",
+          "0"
+        ]
+      ]
+    },
+    "oi": {
+      "receivedAt": 1795605414738,
+      "body": {
+        "symbol": "BTCUSDT",
+        "openInterest": "97943.638",
+        "time": 1795605408262
+      }
+    },
+    "catalog": {
+      "receivedAt": 1795605414766,
+      "body": {
+        "timezone": "UTC",
+        "serverTime": 1795602962990,
+        "futuresType": "U_MARGINED",
+        "rateLimits": [
+          {
+            "rateLimitType": "REQUEST_WEIGHT",
+            "interval": "MINUTE",
+            "intervalNum": 1,
+            "limit": 2400
+          },
+          {
+            "rateLimitType": "ORDERS",
+            "interval": "MINUTE",
+            "intervalNum": 1,
+            "limit": 1200
+          },
+          {
+            "rateLimitType": "ORDERS",
+            "interval": "SECOND",
+            "intervalNum": 10,
+            "limit": 300
+          }
+        ],
+        "exchangeFilters": [],
+        "assets": [
+          {
+            "asset": "USDT",
+            "marginAvailable": true,
+            "autoAssetExchange": "-10000"
+          },
+          {
+            "asset": "BTC",
+            "marginAvailable": true,
+            "autoAssetExchange": "-0.10000000"
+          },
+          {
+            "asset": "BNB",
+            "marginAvailable": true,
+            "autoAssetExchange": "0"
+          },
+          {
+            "asset": "ETH",
+            "marginAvailable": true,
+            "autoAssetExchange": "0"
+          },
+          {
+            "asset": "USDC",
+            "marginAvailable": true,
+            "autoAssetExchange": "-10000"
+          },
+          {
+            "asset": "FDUSD",
+            "marginAvailable": true,
+            "autoAssetExchange": "0"
+          },
+          {
+            "asset": "BNFCR",
+            "marginAvailable": true,
+            "autoAssetExchange": "-5000"
+          },
+          {
+            "asset": "BFUSD",
+            "marginAvailable": true,
+            "autoAssetExchange": "0"
+          },
+          {
+            "asset": "LDUSDT",
+            "marginAvailable": true,
+            "autoAssetExchange": "0"
+          },
+          {
+            "asset": "RWUSD",
+            "marginAvailable": true,
+            "autoAssetExchange": "0"
+          },
+          {
+            "asset": "USD1",
+            "marginAvailable": true,
+            "autoAssetExchange": "-5000"
+          },
+          {
+            "asset": "U",
+            "marginAvailable": true,
+            "autoAssetExchange": "-5000"
+          }
+        ],
+        "symbols": [
+          {
+            "symbol": "BTCUSDT",
+            "pair": "BTCUSDT",
+            "contractType": "PERPETUAL",
+            "deliveryDate": 4133404800000,
+            "onboardDate": 1567965300000,
+            "status": "TRADING",
+            "maintMarginPercent": "2.5000",
+            "requiredMarginPercent": "5.0000",
+            "baseAsset": "BTC",
+            "quoteAsset": "USDT",
+            "marginAsset": "USDT",
+            "pricePrecision": 2,
+            "quantityPrecision": 3,
+            "baseAssetPrecision": 8,
+            "quotePrecision": 8,
+            "underlyingType": "COIN",
+            "underlyingSubType": [
+              "PoW",
+              "Crypto"
+            ],
+            "triggerProtect": "0.0300",
+            "liquidationFee": "0.012500",
+            "marketTakeBound": "0.03",
+            "maxMoveOrderLimit": 10000,
+            "filters": [
+              {
+                "filterType": "PRICE_FILTER",
+                "maxPrice": "4529764",
+                "minPrice": "556.80",
+                "tickSize": "0.10"
+              },
+              {
+                "minQty": "0.001",
+                "maxQty": "1000",
+                "filterType": "LOT_SIZE",
+                "stepSize": "0.001"
+              },
+              {
+                "minQty": "0.001",
+                "filterType": "MARKET_LOT_SIZE",
+                "maxQty": "120",
+                "stepSize": "0.001"
+              },
+              {
+                "limit": 200,
+                "filterType": "MAX_NUM_ORDERS"
+              },
+              {
+                "filterType": "MIN_NOTIONAL",
+                "notional": "50"
+              },
+              {
+                "filterType": "PERCENT_PRICE",
+                "multiplierUp": "1.0300",
+                "multiplierDecimal": "4",
+                "multiplierDown": "0.9700"
+              },
+              {
+                "positionControlSide": "NONE",
+                "filterType": "POSITION_RISK_CONTROL"
+              }
+            ],
+            "orderTypes": [
+              "LIMIT",
+              "MARKET",
+              "STOP",
+              "STOP_MARKET",
+              "TAKE_PROFIT",
+              "TAKE_PROFIT_MARKET",
+              "TRAILING_STOP_MARKET"
+            ],
+            "timeInForce": [
+              "GTC",
+              "IOC",
+              "FOK",
+              "GTX",
+              "GTD"
+            ],
+            "permissionSets": [
+              "GRID",
+              "COPY",
+              "DCA",
+              "PSB"
+            ]
+          }
+        ]
+      }
+    },
+    "clock": {
+      "receivedAt": 1795605414707,
+      "body": {
+        "serverTime": 1795605414353
+      }
+    }
+  },
+  "ws": {
+    "frames": {
+      "ack": {
+        "receivedAt": 1795605416397,
+        "raw": "{\"result\":null,\"id\":1}"
+      },
+      "trade": {
+        "receivedAt": 1795605416624,
+        "raw": "{\"stream\":\"btcusdt@aggTrade\",\"data\":{\"e\":\"aggTrade\",\"E\":1795605416304,\"a\":3549403545,\"s\":\"BTCUSDT\",\"p\":\"58762.80\",\"q\":\"0.127\",\"nq\":\"0.127\",\"f\":8337417929,\"l\":8337417929,\"T\":1795605416153,\"m\":false,\"st\":1}}"
+      },
+      "mark": {
+        "receivedAt": 1795605417366,
+        "raw": "{\"stream\":\"btcusdt@markPrice\",\"data\":{\"e\":\"markPriceUpdate\",\"E\":1795605417001,\"s\":\"BTCUSDT\",\"p\":\"58762.80000000\",\"ap\":\"58762.80000000\",\"P\":\"58852.71228237\",\"i\":\"58772.62152174\",\"r\":\"0.00008362\",\"T\":1795622400000,\"st\":1}}"
+      }
+    }
+  }
+}

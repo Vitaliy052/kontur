@@ -1,0 +1,162 @@
+{
+  "recordedAt": "2026-11-25T11:16:54.179Z",
+  "symbol": "BTCUSDT",
+  "rest": {
+    "candle": {
+      "receivedAt": 1795605414767,
+      "body": {
+        "retCode": 0,
+        "retMsg": "OK",
+        "result": {
+          "symbol": "BTCUSDT",
+          "category": "linear",
+          "list": [
+            [
+              "1795605300000",
+              "58766.2",
+              "58784.1",
+              "58693.1",
+              "58759.8",
+              "116.925",
+              "6866988.7699"
+            ],
+            [
+              "1795605120000",
+              "58771.6",
+              "58813",
+              "58710.4",
+              "58766.2",
+              "148.641",
+              "8732277.9575"
+            ]
+          ]
+        },
+        "retExtInfo": {},
+        "time": 1795605414465
+      }
+    },
+    "oi": {
+      "receivedAt": 1795605414732,
+      "body": {
+        "retCode": 0,
+        "retMsg": "OK",
+        "result": {
+          "symbol": "BTCUSDT",
+          "category": "linear",
+          "list": [
+            {
+              "openInterest": "69618.09299999",
+              "singleOpenInterest": "34809.047",
+              "timestamp": "1795605300000"
+            },
+            {
+              "openInterest": "69604.53900000",
+              "singleOpenInterest": "34802.27",
+              "timestamp": "1795605000000"
+            }
+          ],
+          "nextPageCursor": "lastid%3D24560105%26lasttime%3D1795605000"
+        },
+        "retExtInfo": {},
+        "time": 1795605414425
+      }
+    },
+    "catalog": {
+      "receivedAt": 1795605414815,
+      "body": {
+        "retCode": 0,
+        "retMsg": "OK",
+        "result": {
+          "category": "linear",
+          "list": [
+            {
+              "symbol": "BTCUSDT",
+              "contractType": "LinearPerpetual",
+              "status": "Trading",
+              "baseCoin": "BTC",
+              "quoteCoin": "USDT",
+              "launchTime": "1584230400000",
+              "deliveryTime": "0",
+              "deliveryFeeRate": "",
+              "priceScale": "2",
+              "leverageFilter": {
+                "minLeverage": "1",
+                "maxLeverage": "150.00",
+                "leverageStep": "0.01"
+              },
+              "priceFilter": {
+                "minPrice": "0.10",
+                "maxPrice": "1999999.80",
+                "tickSize": "0.10"
+              },
+              "lotSizeFilter": {
+                "maxOrderQty": "1500.000",
+                "minOrderQty": "0.001",
+                "qtyStep": "0.001",
+                "postOnlyMaxOrderQty": "1500.000",
+                "maxMktOrderQty": "150.000",
+                "minNotionalValue": "5"
+              },
+              "unifiedMarginTrade": true,
+              "fundingInterval": 480,
+              "settleCoin": "USDT",
+              "copyTrading": "both",
+              "upperFundingRate": "0.00333",
+              "lowerFundingRate": "-0.00333",
+              "isPreListing": false,
+              "preListingInfo": null,
+              "riskParameters": {
+                "priceLimitRatioX": "0.01",
+                "priceLimitRatioY": "0.02"
+              },
+              "displayName": "BTCUSDT",
+              "symbolType": "",
+              "forbidUplWithdrawal": false,
+              "symbolId": 5,
+              "fullName": "Bitcoin",
+              "marketRegion": "",
+              "underlyingTicker": "",
+              "tags": []
+            }
+          ],
+          "nextPageCursor": ""
+        },
+        "retExtInfo": {},
+        "time": 1795605414425
+      }
+    },
+    "clock": {
+      "receivedAt": 1795605414768,
+      "body": {
+        "retCode": 0,
+        "retMsg": "OK",
+        "result": {
+          "timeSecond": "1795605414",
+          "timeNano": "1795605414444565398"
+        },
+        "retExtInfo": {},
+        "time": 1795605414444
+      }
+    }
+  },
+  "ws": {
+    "frames": {
+      "ticker": {
+        "receivedAt": 1795605415964,
+        "raw": "{\"topic\":\"tickers.BTCUSDT\",\"type\":\"snapshot\",\"data\":{\"symbol\":\"BTCUSDT\",\"tickDirection\":\"ZeroPlusTick\",\"price24hPcnt\":\"-0.012171\",\"lastPrice\":\"58766.40\",\"prevPrice24h\":\"59490.50\",\"highPrice24h\":\"60666.50\",\"lowPrice24h\":\"58571.80\",\"prevPrice1h\":\"58978.70\",\"markPrice\":\"58766.40\",\"indexPrice\":\"58784.93\",\"openInterest\":\"69555.906\",\"openInterestValue\":\"4087550194.36\",\"turnover24h\":\"5268751723.3314\",\"volume24h\":\"88406.9640\",\"fundingIntervalHour\":\"8\",\"fundingCap\":\"0.00333\",\"singleOpenInterest\":\"34777.953\",\"singleOpenInterestValue\":\"2043775097.18\",\"nextFundingTime\":\"1795622400000\",\"fundingRate\":\"0.00004253\",\"bid1Price\":\"58766.30\",\"bid1Size\":\"0.067\",\"ask1Price\":\"58766.40\",\"ask1Size\":\"7.622\",\"preOpenPrice\":\"\",\"preQty\":\"\",\"curPreListingPhase\":\"\"},\"cs\":855122080311,\"ts\":1795605415459}"
+      },
+      "kline": {
+        "receivedAt": 1795605415965,
+        "raw": "{\"topic\":\"kline.3.BTCUSDT\",\"data\":[{\"start\":1795605300000,\"end\":1795605479999,\"interval\":\"3\",\"open\":\"58766.2\",\"close\":\"58766.4\",\"high\":\"58784.1\",\"low\":\"58693.1\",\"volume\":\"117.334\",\"turnover\":\"6891023.5381\",\"confirm\":false,\"timestamp\":1795605415200}],\"ts\":1795605415200,\"type\":\"snapshot\"}"
+      },
+      "ack": {
+        "receivedAt": 1795605415965,
+        "raw": "{\"success\":true,\"ret_msg\":\"\",\"conn_id\":\"dbqqnnqhlvl6gobvml1g-59jfb\",\"req_id\":\"\",\"op\":\"subscribe\"}"
+      },
+      "trade": {
+        "receivedAt": 1795605416271,
+        "raw": "{\"topic\":\"publicTrade.BTCUSDT\",\"type\":\"snapshot\",\"ts\":1795605415952,\"data\":[{\"T\":1795605415950,\"s\":\"BTCUSDT\",\"S\":\"Buy\",\"v\":\"0.026\",\"p\":\"58766.40\",\"L\":\"ZeroPlusTick\",\"i\":\"5e48da12-0481-58e3-af0d-42b76771cf64\",\"BT\":false,\"RPI\":false,\"seq\":855122086954}]}"
+      }
+    }
+  }
+}

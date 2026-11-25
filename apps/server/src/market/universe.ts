@@ -1,0 +1,10 @@
+import {Decimal} from './decimal.ts';
+import type {Instrument} from '../../../../packages/contracts/src/market.ts';
+import type {Settings} from '../../../../packages/contracts/src/settings.ts';
+
+export function eligible(instrument:Instrument,settings:Settings):boolean {
+  return settings.exchanges.includes(instrument.exchange) && instrument.turnover24h!==null &&
+    new Decimal(instrument.turnover24h).gte(settings.turnover24h) &&
+    (settings.priceCap===null || settings.exceptions.includes(instrument.symbol) ||
+      (instrument.price!==null && new Decimal(instrument.price).lte(settings.priceCap)));
+}

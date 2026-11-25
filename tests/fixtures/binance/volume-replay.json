@@ -1,0 +1,13 @@
+{
+  "provenance": "Synthetic boundary scenario using the captured aggTrade wire format",
+  "symbol": "SOLUSDT",
+  "bars": 199,
+  "baseline": "20000",
+  "outlier": "2000000",
+  "frames": [
+    {"offset": 1000, "id": "3000", "price": "99", "quantity": "1"},
+    {"offset": 9500, "id": "3001", "price": "100", "quantity": "3999"},
+    {"offset": 14000, "id": "3002", "price": "100", "quantity": "0.01"},
+    {"offset": 23000, "id": "3003", "price": "100", "quantity": "900"}
+  ]
+}

@@ -1,0 +1,57 @@
+import {afterAll,afterEach,beforeAll,expect,it} from 'vitest';
+import {once} from 'node:events';
+import {randomBytes} from 'node:crypto';
+import {Pool} from 'pg';
+import WebSocket from 'ws';
+import {Store} from '../../apps/server/src/storage/store.ts';
+import {migrate} from '../../apps/server/src/storage/migrate.ts';
+import {createApp} from '../../apps/server/src/api/app.ts';
+import {hashPassword} from '../../apps/server/src/auth/hash.ts';
+import {Engine} from '../../apps/server/src/market/engine.ts';
+import {runReplay} from '../../tools/replay/run.ts';
+import type {ServerMessage} from '../../packages/contracts/src/wire.ts';
+
+const pool=new Pool({connectionString:process.env.TEST_DATABASE_URL});
+let app:ReturnType<typeof createApp>|undefined;
+const origin='http://127.0.0.1';
+beforeAll(async()=>{if(!process.env.TEST_DATABASE_URL) throw Error('Set TEST_DATABASE_URL'); await migrate(pool);});
+afterEach(async()=>{await app?.close();});
+afterAll(async()=>{await pool.end();});
+it('commits a replayed Binance trade before live delivery and fills the snapshot-to-subscribe gap',async()=>{
+  const db=new Store(pool);
+  const ownerHash=await hashPassword('private-owner-test');
+  const settings=await db.currentSettings();
+  let engine:Engine;
+  app=createApp({origin,ownerHash,secureCookie:false,sessions:db,data:{
+    bootstrap:()=>engine.bootstrap(),chart:(...args)=>engine.chart(...args),feed:(...args)=>db.feed(...args)}});
+  engine=new Engine(db,settings,app);
+  const url=await app.listen({host:'127.0.0.1',port:0});
+  const login=await app.inject({method:'POST',url:'/api/login',headers:{origin},payload:{password:'private-owner-test'}});
+  expect(login.statusCode).toBe(200);
+  const cookies=String(login.headers['set-cookie']).split(';')[0];
+  const snapshot=(await app.inject({url:'/api/bootstrap',headers:{cookie:cookies}})).json();
+  const symbol='SOL'+randomBytes(6).toString('hex').toUpperCase()+'USDT';
+  const instrument='binance:usdt-perp:'+symbol;
+  await runReplay(engine,{symbol,startAt:Math.floor(Date.now()/180000)*180000+86400000, speed:Infinity});
+  const ws=new WebSocket(url.replace('http:','ws:')+'/ws',{origin,headers:{cookie:cookies}});
+  const messages:ServerMessage[]=[];
+  const found=new Promise<void>(resolve=>ws.on('message',raw=>{
+    messages.push(JSON.parse(raw.toString()));
+    if(messages.some(x=>x.type==='feed.ready')&&messages.some(x=>x.type==='chart.snapshot')) resolve();
+  }));
+  await once(ws,'open');
+  ws.send(JSON.stringify({type:'feed.subscribe',afterSeq:snapshot.cursor}));
+  ws.send(JSON.stringify({type:'chart.subscribe',ids:[instrument],generation:0}));
+  await found;
+  const signals=messages.flatMap(x=>x.type==='signal.created'?[x.signal]:[]).filter(x=>x.instrumentId===instrument);
+  expect(signals).toHaveLength(1);
+  expect(signals[0].evidence).toMatchObject({turnover:'400000',base:'20000'});
+  expect((await db.feed(snapshot.cursor,100)).find(s=>s.id===signals[0].id)).toEqual(signals[0]);
+  const chart=messages.find(x=>x.type==='chart.snapshot');
+  expect(chart?.chart.bars.at(-1)).toMatchObject({turnover:'490000',final:false});
+  expect(chart?.chart.signals.some(x=>x.id===signals[0].id)).toBe(true);
+  const closed=once(ws,'close');
+  await app.inject({method:'POST',url:'/api/logout',headers:{origin,cookie:cookies,'x-csrf-token':login.json().csrf}});
+  expect((await closed)[0]).toBe(1008);
+  engine.clearOutput();
+});

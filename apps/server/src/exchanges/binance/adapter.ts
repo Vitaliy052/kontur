@@ -1,0 +1,87 @@
+import {binanceBars,binanceCatalog,binanceTrade} from './normalize.ts';
+import {binanceLiquidation,binanceMark,binanceOi,binanceOiHistory} from './auxiliary.ts';
+import {setTimeout as sleep} from 'node:timers/promises';
+import {RestClient} from '../rest.ts';
+import {batches,openSocket} from '../socket.ts';
+import type {Adapter} from '../adapter.ts';
+
+export const binanceTransport = {
+  rest:'https://fapi.binance.com', ws:'wss://fstream.binance.com/market/stream',
+  weightPerMin:1000, historicalOiPerMinute:150, targetOiPeriodSec:30,
+  subscriptionBatch:100, streamsPerConnection:300, rotationMs:23.75*60*60*1000, freshMs:45_000,
+};
+export function binanceAdapter(config=binanceTransport):Adapter {
+  const rest=new RestClient(config.rest,config.weightPerMin);
+  const oiHistory=new RestClient(config.rest,config.historicalOiPerMinute);
+  return {
+    exchange:'binance',
+    async loadUniverse(signal) {
+      const info=await rest.get<{symbols:unknown[]}>('/fapi/v1/exchangeInfo',1,signal);
+      const tickers=await rest.get<unknown[]>('/fapi/v1/ticker/24hr',40,signal);
+      return binanceCatalog(info.symbols,tickers,Date.now());
+    },
+    async loadHistory(symbol,before,limit,signal) {
+      const rows=await rest.get<unknown[]>('/fapi/v1/klines?'+new URLSearchParams({symbol,interval:'3m',endTime:String(before-1),limit:String(limit)}),
+        limit<100?1:limit<500?2:5,signal);
+      return binanceBars(rows,before);
+    },
+    async loadOiHistory(symbol,before,limit,signal) {
+      const rows=await oiHistory.get<unknown[]>('/futures/data/openInterestHist?'+new URLSearchParams({
+        symbol,period:'5m',limit:String(limit),endTime:String(before-1),
+      }),1,signal);
+      return binanceOiHistory(rows,symbol,before);
+    },
+    async pollOi(symbols,onEvent,signal) {
+      let i=0;
+      const inFlight=new Set<Promise<void>>();
+      while(!signal.aborted) {
+        const ids=symbols();
+        if(!ids.length) {await sleep(1000,undefined,{signal});continue;}
+        const symbol=ids[i++%ids.length];
+        const delay=Math.max(60_000/(config.weightPerMin*0.7),config.targetOiPeriodSec*1000/ids.length);
+        if(inFlight.size>=4) await Promise.race(inFlight);
+        const work=rest.get<unknown>('/fapi/v1/openInterest?symbol='+symbol,1,signal).then(body=>{
+          const event=binanceOi(body,symbol,Date.now());
+          if(event) onEvent(event);
+        }).catch(error=>{
+          if(!signal.aborted) console.warn('Binance OI:',error instanceof Error?error.message:String(error));
+        }).finally(()=>inFlight.delete(work));
+        inFlight.add(work);
+        await sleep(delay,undefined,{signal}).catch(()=>{});
+      }
+      await Promise.allSettled(inFlight);
+    },
+    subscribe(symbols,onEvent,signal) {
+      const allowed=new Set(symbols);
+      const streams=batches(symbols,config.streamsPerConnection).map((group,index)=>{
+        const topics=group.map(s=>s.toLowerCase()+'@aggTrade');
+        if(index===0) topics.push('!forceOrder@arr','!markPrice@arr@1s');
+        const commands=batches(topics,config.subscriptionBatch).map((params,i)=>({method:'SUBSCRIBE',params,id:i+1}));
+        const waiting=new Set(commands.map(x=>x.id));
+        return openSocket({url:config.ws,commands,freshMs:config.freshMs,rotationMs:config.rotationMs,
+          process(raw,at) {
+            const frame=JSON.parse(raw) as {id?:number;result?:unknown;code?:number;data?:unknown};
+            if(frame.code!==undefined) return 'error';
+            if(frame.id!==undefined && frame.result===null && waiting.delete(frame.id)) return 'ack';
+            const data=frame.data??frame;
+            if(Array.isArray(data)) {
+              for(const mark of data) if(allowed.has(mark?.s)) {
+                const event=binanceMark(mark,at);
+                if(event) onEvent(event);
+              }
+              return 'other';
+            }
+            const market=data as {s?:string;e?:string;o?:{s?:string}};
+            const symbol=market?.s??market?.o?.s;
+            if(!symbol||!allowed.has(symbol)) return 'other';
+            const event=market.e==='aggTrade'?binanceTrade(raw,at):market.e==='forceOrder'?binanceLiquidation(market,at):binanceMark(market,at);
+            if(event) onEvent(event);
+            return event?.kind==='trade'?'market':'other';
+          }},signal);
+      });
+      const close=()=>{for(const stream of streams) stream.close();};
+      return {ready:Promise.all(streams.map(stream=>stream.ready)).then(()=>{}),
+        done:Promise.race(streams.map(stream=>stream.done)).then(reason=>{close();return reason;}),close};
+    },
+  };
+}

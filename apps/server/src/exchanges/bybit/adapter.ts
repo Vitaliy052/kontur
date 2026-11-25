@@ -1,0 +1,97 @@
+import {z} from 'zod';
+import {bucket} from '../../../../../packages/contracts/src/market.ts';
+import type {OiPoint} from '../../../../../packages/contracts/src/wire.ts';
+import type {Adapter,Stream} from '../adapter.ts';
+import {RestClient} from '../rest.ts';
+import {batches,openSocket} from '../socket.ts';
+import {bybitBars,bybitCatalog,bybitMessages,bybitOiHistory} from './normalize.ts';
+
+export const bybitTransport={
+  rest:'https://api.bybit.com',ws:'wss://stream.bybit.com/v5/public/linear',
+  weightPerMin:600,subscriptionBatch:100,symbolsPerSocket:100,rotationMs:23.75*60*60*1000,freshMs:45_000,
+};
+const envelope=z.object({retCode:z.number(),retMsg:z.string(),result:z.unknown(),time:z.number().optional()});
+const linearList=z.object({category:z.literal('linear'),list:z.array(z.unknown()),nextPageCursor:z.string().optional(),
+  symbol:z.string().optional()});
+
+// Bybit returns escaped cursor tokens. URLSearchParams escapes their decoded value for the next request.
+function cursorValue(cursor:string) {return decodeURIComponent(cursor);}
+
+export function bybitAdapter(config=bybitTransport):Adapter & {
+  loadOiHistory(symbol:string,before:number,limit:number,signal:AbortSignal):Promise<OiPoint[]>;
+} {
+  const rest=new RestClient(config.rest,config.weightPerMin);
+  async function market(path:string,query:Record<string,string>,signal:AbortSignal) {
+    const params=new URLSearchParams({category:'linear',...query});
+    const raw=await rest.get<unknown>('/v5/market/'+path+'?'+params,1,signal);
+    const response=envelope.parse(raw);
+    if(response.retCode!==0) throw Error('Bybit REST '+response.retCode+' · '+path+' · '+response.retMsg);
+    return {...linearList.parse(response.result),time:response.time};
+  }
+  return {
+    exchange:'bybit',
+    async loadUniverse(signal) {
+      const rows:unknown[]=[];
+      const cursors=new Set<string>();
+      const query:Record<string,string>={limit:'500'};
+      while(true) {
+        const page=await market('instruments-info',query,signal);
+        rows.push(...page.list);
+        if(!page.nextPageCursor) break;
+        query.cursor=cursorValue(page.nextPageCursor);
+        if(cursors.has(query.cursor)) throw Error('Bybit возвращает повторяющийся курсор инструментов');
+        cursors.add(query.cursor);
+      }
+      const tickers=await market('tickers',{},signal);
+      return bybitCatalog(rows,tickers.list,Date.now());
+    },
+    async loadHistory(symbol,before,limit,signal) {
+      const end=bucket(before)-1;
+      if(end<0||limit<1) return [];
+      const page=await market('kline',{symbol,interval:'3',end:String(end),limit:String(Math.min(1000,limit))},signal);
+      if(page.symbol!==symbol) throw Error('Bybit вернул свечи другого инструмента');
+      return bybitBars(page.list,Math.min(before,page.time??before)).slice(-limit);
+    },
+    async loadOiHistory(symbol,before,limit,signal) {
+      const points=new Map<number,OiPoint>();
+      const cursors=new Set<string>();
+      const query:Record<string,string>={symbol,intervalTime:'5min',endTime:String(before-1)};
+      while(points.size<limit&&before>0) {
+        query.limit=String(Math.min(200,limit-points.size));
+        const page=await market('open-interest',query,signal);
+        if(page.symbol!==symbol) throw Error('Bybit вернул OI другого инструмента');
+        for(const point of bybitOiHistory(page.list,before)) points.set(point.time,point);
+        if(!page.nextPageCursor) break;
+        query.cursor=cursorValue(page.nextPageCursor);
+        if(cursors.has(query.cursor)) throw Error('Bybit возвращает повторяющийся курсор OI');
+        cursors.add(query.cursor);
+      }
+      return [...points.values()].sort((a,b)=>a.time-b.time).slice(-limit);
+    },
+    subscribe(symbols,onEvent,signal) {
+      if(!symbols.length) throw Error('У Bybit нет инструментов для подписки');
+      const streams=batches([...new Set(symbols)],config.symbolsPerSocket).map(symbolBatch=>{
+        // Keep all topics on each socket within Bybit's total args length limit.
+        const topics=symbolBatch.flatMap(symbol=>['publicTrade.'+symbol,'tickers.'+symbol,'allLiquidation.'+symbol]);
+        const commands=batches(topics,config.subscriptionBatch).map((args,i)=>({op:'subscribe',req_id:String(i+1),args}));
+        const waiting=new Set(commands.map(command=>command.req_id));
+        return openSocket({
+          url:config.ws,commands,heartbeat:{op:'ping'},rotationMs:config.rotationMs,freshMs:config.freshMs,
+          process:bybitMessages(new Set(symbolBatch),waiting,onEvent),
+        },signal);
+      });
+      return aggregateStreams(streams);
+    },
+  };
+}
+
+function aggregateStreams(streams:Stream[]):Stream {
+  const close=()=>{for(const stream of streams) stream.close();};
+  const ready=Promise.all(streams.map(stream=>stream.ready)).then(()=>{});
+  void ready.catch(()=>{});
+  const done=Promise.race(streams.map(stream=>stream.done)).then(reason=>{
+    close();
+    return reason;
+  });
+  return {ready,done,close};
+}

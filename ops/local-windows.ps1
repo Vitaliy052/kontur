@@ -1,0 +1,147 @@
+[CmdletBinding()]
+param(
+    [ValidateSet('Start', 'Status', 'Stop')]
+    [string]$Action = 'Start'
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+$local = Join-Path $root '.pg'
+$envFile = Join-Path $root '.env'
+$cluster = Join-Path $local 'kontur-local-data'
+$ownerFile = Join-Path $local 'owner-password.txt'
+$appMarker = Join-Path $local 'kontur-app.json'
+$dbPort = 55439
+$origin = 'http://127.0.0.1:4178'
+
+function Get-LocalApp {
+    if (-not (Test-Path -LiteralPath $appMarker)) { return $null }
+    $saved = Get-Content -LiteralPath $appMarker -Raw | ConvertFrom-Json
+    $process = Get-Process -Id $saved.id -ErrorAction SilentlyContinue
+    if ($process -and $process.ProcessName -eq 'node' -and $process.StartTime.ToUniversalTime().Ticks.ToString() -eq $saved.started) {
+        return $process
+    }
+    return $null
+}
+
+function Test-LocalHealth {
+    try {
+        return (Invoke-RestMethod -Uri ($origin + '/health') -TimeoutSec 2).status -eq 'ok'
+    } catch { return $false }
+}
+
+function Test-LocalDatabase {
+    $connection = [Net.Sockets.TcpClient]::new()
+    try {
+        $connection.Connect('127.0.0.1', $dbPort)
+        return $true
+    } catch { return $false }
+    finally { $connection.Dispose() }
+}
+
+Push-Location $root
+try {
+    if ($Action -eq 'Status') {
+        Write-Output ("Контур: {0}" -f $(if (Test-LocalHealth) { $origin } else { 'не запущен' }))
+        return
+    }
+
+    $bundledServer = Get-ChildItem -LiteralPath (Join-Path $local 'node_modules/.pnpm') -Directory -Filter '@embedded-postgres+windows-x64@*' -ErrorAction SilentlyContinue |
+        Sort-Object Name -Descending | Select-Object -First 1
+    if (-not $bundledServer) { throw 'Не найдены локальные бинарники PostgreSQL. Для другого окружения см. README.' }
+    $pgBin = Join-Path $bundledServer.FullName 'node_modules/@embedded-postgres/windows-x64/native/bin'
+    $pgCtl = Join-Path $pgBin 'pg_ctl.exe'
+    $postgres = Join-Path $pgBin 'postgres.exe'
+    $node = (Get-Command node.exe -ErrorAction Stop).Source
+
+    if ($Action -eq 'Stop') {
+        $app = Get-LocalApp
+        if ($app) { Stop-Process -Id $app.Id }
+        if (Test-Path -LiteralPath (Join-Path $cluster 'postmaster.pid')) {
+            & $pgCtl -D '.pg/kontur-local-data' stop -m fast -w -t 20
+            if ($LASTEXITCODE -ne 0) { throw 'Не удалось остановить локальную PostgreSQL' }
+        }
+        Write-Output 'Локальный стенд остановлен.'
+        return
+    }
+
+    if (Get-LocalApp) {
+        if (Test-LocalHealth) { Write-Output "Контур уже работает. $origin"; return }
+        throw 'Процесс «Контур» запущен, но /health не отвечает. См. .pg/kontur-app.err.log.'
+    }
+    if (Test-LocalHealth) { throw "Адрес $origin уже занят другим экземпляром." }
+    if (-not (Test-Path -LiteralPath 'apps/web/dist/index.html')) { throw 'Собери интерфейс командой pnpm build.' }
+
+    if (-not (Test-Path -LiteralPath $envFile)) {
+        if (Test-Path -LiteralPath (Join-Path $cluster 'PG_VERSION')) {
+            throw 'Для существующей локальной БД нужен прежний .env. Проверь конфигурацию перед запуском.'
+        }
+        $dbSecret = & $node -p "require('node:crypto').randomBytes(24).toString('hex')"
+        $ownerSecret = & $node -p "require('node:crypto').randomBytes(24).toString('base64url')"
+        $ownerHash = $ownerSecret | & $node 'apps/server/src/auth/hash.ts'
+        if ($LASTEXITCODE -ne 0 -or $ownerHash -notmatch '^argon2id-v1\$') { throw 'Не удалось создать пароль владельца' }
+
+        $passwordInput = Join-Path $local 'kontur-local-init-password.txt'
+        [IO.File]::WriteAllText($passwordInput, $dbSecret + [Environment]::NewLine)
+        try {
+            & (Join-Path $pgBin 'initdb.exe') -D '.pg/kontur-local-data' -U kontur -A scram-sha-256 --pwfile=.pg/kontur-local-init-password.txt --encoding=UTF8 --locale=C
+            if ($LASTEXITCODE -ne 0) { throw 'Не удалось инициализировать локальную PostgreSQL' }
+            [IO.File]::WriteAllLines($envFile, @(
+                'HOST=127.0.0.1'
+                'PORT=4178'
+                "PUBLIC_ORIGIN=$origin"
+                'KONTUR_MODE=live'
+                ('DATABASE_URL=postgresql://kontur:{0}@127.0.0.1:{1}/postgres' -f $dbSecret, $dbPort)
+                ("OWNER_PASSWORD_HASH='{0}'" -f $ownerHash)
+            ))
+            [IO.File]::WriteAllText($ownerFile, $ownerSecret)
+        } finally {
+            Remove-Item -LiteralPath $passwordInput -Force -ErrorAction SilentlyContinue
+        }
+    }
+
+    $config = Get-Content -LiteralPath $envFile
+    if ('HOST=127.0.0.1' -notin $config -or "PUBLIC_ORIGIN=$origin" -notin $config -or 'KONTUR_MODE=live' -notin $config -or
+        -not ($config -match '^DATABASE_URL=postgresql://kontur:[a-f0-9]{48}@127\.0\.0\.1:55439/postgres$')) {
+        throw 'Существующий .env не совпадает с конфигурацией локального Windows-стенда.'
+    }
+
+    if (-not (Test-Path -LiteralPath (Join-Path $cluster 'postmaster.pid'))) {
+        if (Test-LocalDatabase) { throw "Порт $dbPort уже занят другим экземпляром PostgreSQL." }
+        $dbStart = @{
+            FilePath=$postgres; ArgumentList=@('-D', '.pg/kontur-local-data', '-h', '127.0.0.1', '-p', "$dbPort", '-c', 'shared_buffers=64MB', '-c', 'max_connections=25')
+            WorkingDirectory=$root; WindowStyle='Hidden'; PassThru=$true
+            RedirectStandardOutput=(Join-Path $local 'kontur-db.out.log'); RedirectStandardError=(Join-Path $local 'kontur-db.err.log')
+        }
+        $db = Start-Process @dbStart
+        if ($db.HasExited) { throw 'PostgreSQL завершилась при запуске. См. .pg/kontur-db.err.log.' }
+    }
+
+    $dbReady = $false
+    for ($attempt = 0; $attempt -lt 30; $attempt++) {
+        if (Test-LocalDatabase) { $dbReady = $true; break }
+        Start-Sleep -Milliseconds 250
+    }
+    if (-not $dbReady) { throw 'PostgreSQL не отвечает. См. .pg/kontur-db.err.log.' }
+
+    & $node --env-file=.env apps/server/src/storage/migrate.ts
+    if ($LASTEXITCODE -ne 0) { throw 'Миграции не применены' }
+    $appStart = @{
+        FilePath=$node; ArgumentList=@('--env-file=.env', 'apps/server/src/main.ts'); WorkingDirectory=$root; WindowStyle='Hidden'; PassThru=$true
+        RedirectStandardOutput=(Join-Path $local 'kontur-app.out.log'); RedirectStandardError=(Join-Path $local 'kontur-app.err.log')
+    }
+    $app = Start-Process @appStart
+    @{id=$app.Id; started=$app.StartTime.ToUniversalTime().Ticks.ToString()} | ConvertTo-Json -Compress | Set-Content -LiteralPath $appMarker -Encoding utf8
+    for ($attempt = 0; $attempt -lt 25; $attempt++) {
+        if ($app.HasExited) { throw 'Контур завершился при запуске. См. .pg/kontur-app.err.log.' }
+        if (Test-LocalHealth) {
+            Write-Output "Контур запущен. $origin"
+            return
+        }
+        Start-Sleep -Milliseconds 300
+    }
+    throw 'Контур не отвечает на /health. См. .pg/kontur-app.err.log.'
+} finally {
+    Pop-Location
+}
