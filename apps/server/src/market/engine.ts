@@ -11,8 +11,10 @@ import {createPump,trackPump} from '../rules/pump.ts';
 import type {PumpEpisode} from '../rules/pump.ts';
 import {MarketMetrics} from '../ops/metrics.ts';
 import type {Trace} from '../../../../tools/replay/session.ts';
-import {loadChartPage} from './chart-history.ts';
-import type {ArchiveSource} from './chart-history.ts';
+import {loadChartPage,loadNativeChartPage} from './chart-history.ts';
+import type {ArchiveSource,NativeChartSource} from './chart-history.ts';
+import {frameBucket,frameMs} from '../../../../packages/contracts/src/time.ts';
+import type {ChartFrame} from '../../../../packages/contracts/src/time.ts';
 
 type InstrumentState = {
   candles:CandleSeries; episode:number|null; baseline:ReturnType<typeof volumeBaseline>; baselineAt:number;
@@ -144,24 +146,39 @@ export class Engine {
     const [recent,workspace]=await Promise.all([this.store.latest(),this.store.workspace()]);
     return {...recent,workspace,settings:this.settings,sources:this.sources};
   }
-  async chart(id:string,before?:number,limit=this.settings.value.chartDepth,archive?:{days:number;load?:ArchiveSource}):Promise<Chart> {
+  async chart(id:string,before?:number,limit=this.settings.value.chartDepth,archive?:{
+    days:number;load?:ArchiveSource;native?:NativeChartSource;frame?:ChartFrame;at?:number;panels?:boolean;
+  }):Promise<Chart> {
+    const frame=archive?.frame??'3m';
+    const now=Math.min(Date.now(),archive?.at??Infinity);
+    const cutoff=archive?.at!==undefined?frameBucket(now,frame):undefined;
+    before=cutoff===undefined?before:Math.min(before??Infinity,cutoff);
     const until=before??Number.MAX_SAFE_INTEGER;
-    const [saved,instrument]=await Promise.all([this.store.bars(id,until,limit),this.store.chartInstrument(id)]);
+    const [saved,instrument]=await Promise.all([frame==='3m'?this.store.bars(id,until,limit):[],this.store.chartInstrument(id)]);
     const state=this.states.get(id);
-    const live=state?.candles.chart(limit,until)??[];
+    const live=frame==='3m'?state?.candles.chart(limit,until)??[]:[];
     const byTime=new Map(saved.map(bar=>[bar.openAt,bar]));
     for(const bar of live) {
       const stored=byTime.get(bar.openAt);
       if(bar.quality!=='partial'||!stored?.final||stored.quality==='partial') byTime.set(bar.openAt,bar);
     }
-    const page=archive?await loadChartPage([...byTime.values()],{now:Date.now(),before,limit,days:archive.days,
-      page:instrument?.status==='trading'&&archive.load?(until,amount)=>archive.load!(id,until,amount):undefined}):undefined;
+    const eligible=instrument?.status==='trading';
+    const page=archive?(frame==='3m'
+      ?await loadChartPage([...byTime.values()],{now,before,limit:Math.min(limit,500),days:archive.days,
+        page:eligible&&archive.load?(until,amount)=>archive.load!(id,until,amount):undefined})
+      :await loadNativeChartPage({now,before,limit,days:archive.days,frame,
+        page:eligible&&archive.native?(until,amount)=>archive.native!(id,until,amount,frame):undefined})):undefined;
     const bars=page?.bars??[...byTime.values()].sort((a,b)=>a.openAt-b.openAt).slice(-limit);
     const from=bars[0]?.openAt??until;
-    const [signals,panels,gaps]=await Promise.all([this.store.markers(id,from,until),this.store.loadPanels(id,from,until),this.store.gaps(id,from,until)]);
-    const livePanels=state?.rules.panels(from,until);
+    const wantPanels=archive?.panels!==false;
+    const livePanels=wantPanels?state?.rules.panels(from,until):undefined;
+    const panelsTask=wantPanels?(frame==='3m'?this.store.loadPanels(id,from,until)
+      :this.store.loadChartPanels(id,from,until,frameMs(frame),livePanels??{oi:[],liq:[]})):{oi:[],liq:[]};
+    const [signals,panels,gaps]=await Promise.all([this.store.markers(id,from,until),
+      panelsTask,wantPanels?this.store.gaps(id,from,until):[]]);
     const merged=<T extends {time:number}>(a:T[],b:T[]=[])=>[...new Map([...a,...b].map(p=>[p.time,p])).values()].sort((a,b)=>a.time-b.time);
-    return {instrumentId:id,bars,signals,oi:merged(panels.oi,livePanels?.oi),liq:merged(panels.liq,livePanels?.liq),gaps,
+    return {instrumentId:id,bars,signals,
+      oi:frame==='3m'?merged(panels.oi,livePanels?.oi):panels.oi,liq:frame==='3m'?merged(panels.liq,livePanels?.liq):panels.liq,gaps,
       tickSize:instrument?.tickSize,history:page?.history,
       status:state?(state.scanning?'Наблюдение':'Вне отбора'):'История'};
   }

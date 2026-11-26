@@ -1,5 +1,6 @@
 import {z} from 'zod';
 import {bucket} from '../../../../../packages/contracts/src/market.ts';
+import {frameBucket,type ChartFrame} from '../../../../../packages/contracts/src/time.ts';
 import type {OiPoint} from '../../../../../packages/contracts/src/wire.ts';
 import type {Adapter,Stream} from '../adapter.ts';
 import {RestClient} from '../rest.ts';
@@ -13,6 +14,7 @@ export const bybitTransport={
 const envelope=z.object({retCode:z.number(),retMsg:z.string(),result:z.unknown(),time:z.number().optional()});
 const linearList=z.object({category:z.literal('linear'),list:z.array(z.unknown()),nextPageCursor:z.string().optional(),
   symbol:z.string().optional()});
+const klineIntervals:Record<ChartFrame,string>={'1m':'1','3m':'3','5m':'5','15m':'15','1h':'60','4h':'240','1d':'D'};
 
 // Bybit returns escaped cursor tokens. URLSearchParams escapes their decoded value for the next request.
 function cursorValue(cursor:string) {return decodeURIComponent(cursor);}
@@ -27,6 +29,13 @@ export function bybitAdapter(config=bybitTransport):Adapter & {
     const response=envelope.parse(raw);
     if(response.retCode!==0) throw Error('Bybit REST '+response.retCode+' · '+path+' · '+response.retMsg);
     return {...linearList.parse(response.result),time:response.time};
+  }
+  async function loadKlines(symbol:string,before:number,limit:number,signal:AbortSignal,frame:ChartFrame) {
+    const page=await market('kline',{
+      symbol,interval:klineIntervals[frame],end:String(before-1),limit:String(Math.min(1000,limit)),
+    },signal);
+    if(page.symbol!==symbol) throw Error('Bybit вернул свечи другого инструмента');
+    return page;
   }
   return {
     exchange:'bybit',
@@ -46,11 +55,17 @@ export function bybitAdapter(config=bybitTransport):Adapter & {
       return bybitCatalog(rows,tickers.list,Date.now());
     },
     async loadHistory(symbol,before,limit,signal) {
-      const end=bucket(before)-1;
-      if(end<0||limit<1) return [];
-      const page=await market('kline',{symbol,interval:'3',end:String(end),limit:String(Math.min(1000,limit))},signal);
-      if(page.symbol!==symbol) throw Error('Bybit вернул свечи другого инструмента');
+      const cutoff=bucket(before);
+      if(cutoff<=0||limit<1) return [];
+      const page=await loadKlines(symbol,cutoff,limit,signal,'3m');
       return bybitBars(page.list,Math.min(before,page.time??before)).slice(-limit);
+    },
+    async loadChartBars(symbol,before,limit,signal,frame) {
+      const cutoff=frameBucket(before,frame);
+      if(cutoff<=0||limit<1) return [];
+      const observedAt=Date.now();
+      const page=await loadKlines(symbol,cutoff,limit,signal,frame);
+      return bybitBars(page.list,cutoff,frame,page.time??observedAt).slice(-limit);
     },
     async loadOiHistory(symbol,before,limit,signal) {
       const points=new Map<number,OiPoint>();

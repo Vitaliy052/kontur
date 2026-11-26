@@ -1,0 +1,34 @@
+.chart-surface{position:relative}
+.chart-crosshair-active,.chart-crosshair-active canvas{cursor:none}
+.chart-crosshair{
+  position:absolute;
+  z-index:1;
+  overflow:hidden;
+  pointer-events:none;
+  --crosshair-guide:#76808c;
+}
+.chart-crosshair-vertical,.chart-crosshair-horizontal,.chart-crosshair-center{
+  position:absolute;
+}
+.chart-crosshair-vertical{
+  inset-block:0;
+  left:var(--crosshair-x);
+  width:1px;
+  background:repeating-linear-gradient(to bottom,var(--crosshair-guide) 0 4px,transparent 4px 8px);
+}
+.chart-crosshair-horizontal{
+  inset-inline:0;
+  top:var(--crosshair-y);
+  height:1px;
+  background:repeating-linear-gradient(to right,var(--crosshair-guide) 0 4px,transparent 4px 8px);
+}
+.chart-crosshair-center{
+  left:var(--crosshair-x);
+  top:var(--crosshair-y);
+  width:11px;
+  height:11px;
+  transform:translate(-5px,-5px);
+  background:
+    linear-gradient(#fff,#fff) center / 1px 100% no-repeat,
+    linear-gradient(#fff,#fff) center / 100% 1px no-repeat;
+}

@@ -4,6 +4,8 @@ import {createHash,randomBytes,timingSafeEqual} from 'node:crypto';
 import {WebSocketServer,WebSocket} from 'ws';
 import {z} from 'zod';
 import {clientMessage} from '../../../../packages/contracts/src/wire.ts';
+import {chartFrames} from '../../../../packages/contracts/src/time.ts';
+import type {ChartFrame} from '../../../../packages/contracts/src/time.ts';
 import type {Bar,Exchange,SourceState} from '../../../../packages/contracts/src/market.ts';
 import type {Bootstrap,Chart,LiqPoint,OiPoint,ServerMessage,Signal} from '../../../../packages/contracts/src/wire.ts';
 import {checkPassword, hashFormat} from '../auth/hash.ts';
@@ -17,7 +19,7 @@ export type SessionStore = {
 export type AppData = {
   bootstrap():Promise<Bootstrap>;
   chart(id:string,before?:number,limit?:number):Promise<Chart>;
-  chartArchive?(id:string,before?:number,limit?:number):Promise<Chart>;
+  chartArchive?(id:string,before:number|undefined,limit:number|undefined,view:{frame:ChartFrame;at?:number;panels:boolean}):Promise<Chart>;
   feed(afterSeq:number,limit:number):Promise<Signal[]>;
   feedCursor?():Promise<number>;
 };
@@ -115,11 +117,13 @@ export function createApp(options:{origin:string;ownerHash:string;secureCookie:b
     const data=options.data;
     app.get('/api/chart',async (request,reply) => {
       const q=z.object({instrumentId:z.string().regex(/^(binance|bybit):usdt-perp:[A-Z0-9]{2,40}$/),
-        before:z.coerce.number().int().positive().optional(),limit:z.coerce.number().int().min(1).max(500).optional(),
-        archive:z.literal('1').optional()}).safeParse(request.query);
+        before:z.coerce.number().int().positive().optional(),limit:z.coerce.number().int().min(1).max(1500).optional(),
+        archive:z.literal('1').optional(),frame:z.enum(chartFrames).default('3m'),
+        at:z.coerce.number().int().positive().max(8_640_000_000_000_000).optional(),panels:z.enum(['0','1']).default('1')}).safeParse(request.query);
       if(!q.success) return reply.code(400).send({error:'Некорректные параметры графика'});
-      const {instrumentId,before,limit,archive}=q.data;
-      if(archive==='1'&&data.chartArchive) return data.chartArchive(instrumentId,before,limit);
+      const {instrumentId,before,limit,archive,frame,at,panels}=q.data;
+      if(archive==='1'&&data.chartArchive) return data.chartArchive(instrumentId,before,limit,{frame,at,panels:panels==='1'});
+      if(frame!=='3m'||at!==undefined||(limit??0)>500) return reply.code(400).send({error:'Выбери архивный режим для этого запроса'});
       return data.chart(instrumentId,before,limit);
     });
   }

@@ -163,6 +163,25 @@ export class Store {
     ]);
     return {oi:oi.rows.map(x=>x.value),liq:liq.rows.map(x=>x.value)};
   }
+  async loadChartPanels(id:string,from:number,before:number,step:number,live:{oi:OiPoint[];liq:LiqPoint[]}):Promise<{oi:OiPoint[];liq:LiqPoint[]}> {
+    const [oi,liq]=await Promise.all([
+      this.pool.query(`WITH samples AS (
+        SELECT at,value,false AS live FROM oi_samples WHERE instrument_id=$1 AND at>=$2 AND at<$3
+        UNION ALL SELECT (point->>'time')::bigint,point,true FROM jsonb_array_elements($5::jsonb) AS rows(point)
+      )
+      SELECT DISTINCT ON (at/$4::bigint) value FROM samples ORDER BY at/$4::bigint,at DESC,live DESC`,[id,from,before,step,JSON.stringify(live.oi)]),
+      this.pool.query(`WITH samples AS (
+        SELECT at,value,false AS live FROM liquidation_buckets WHERE instrument_id=$1 AND at>=$2 AND at<$3
+        UNION ALL SELECT (point->>'time')::bigint,point,true FROM jsonb_array_elements($5::jsonb) AS rows(point)
+      ), minutes AS (
+        SELECT DISTINCT ON (at) at,value FROM samples ORDER BY at,live DESC
+      )
+      SELECT (at/$4::bigint)*$4::bigint AS time,
+        sum((value->>'long')::numeric)::text AS long,sum((value->>'short')::numeric)::text AS short
+      FROM minutes GROUP BY at/$4::bigint ORDER BY time`,[id,from,before,step,JSON.stringify(live.liq)]),
+    ]);
+    return {oi:oi.rows.map(row=>row.value),liq:liq.rows.map(row=>({time:Number(row.time),long:row.long,short:row.short}))};
+  }
   async savePanels(oi:Map<string,OiPoint>,liq:Map<string,LiqPoint>) {
     const queries=[];
     if(oi.size) queries.push(this.pool.query(`INSERT INTO oi_samples SELECT value->>'id',(value->'point'->>'time')::bigint,value->'point'

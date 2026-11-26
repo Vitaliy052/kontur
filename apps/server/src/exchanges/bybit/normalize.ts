@@ -1,7 +1,8 @@
 import {Decimal} from '../../market/decimal.ts';
 import {z} from 'zod';
-import {barSchema,decimalText,instrumentId,intervalMs,symbolSchema,timeSchema,tradeSchema} from '../../../../../packages/contracts/src/market.ts';
+import {chartBarSchema,decimalText,instrumentId,symbolSchema,timeSchema,tradeSchema} from '../../../../../packages/contracts/src/market.ts';
 import type {Bar,Instrument} from '../../../../../packages/contracts/src/market.ts';
+import {frameBucket,frameMs,type ChartFrame} from '../../../../../packages/contracts/src/time.ts';
 import type {OiPoint} from '../../../../../packages/contracts/src/wire.ts';
 import type {MarketObservation} from '../adapter.ts';
 
@@ -38,14 +39,17 @@ export function bybitCatalog(rows:unknown[],tickers:unknown[],updatedAt:number):
 }
 
 const kline=z.tuple([timeText,positiveDecimal,positiveDecimal,positiveDecimal,positiveDecimal,decimalText,decimalText]);
-export function bybitBars(rows:unknown[],before:number):Bar[] {
+export function bybitBars(rows:unknown[],before:number,frame:ChartFrame='3m',observedAt=before):Bar[] {
+  const duration=frameMs(frame);
+  const cutoff=frameBucket(before,frame);
+  const schema=chartBarSchema(frame);
   const bars=new Map<number,Bar>();
   for(const raw of rows) {
     const parsed=kline.safeParse(raw);
     if(!parsed.success) continue;
     const [openAt,open,high,low,close,,turnover]=parsed.data;
-    if(openAt+intervalMs>before) continue;
-    const bar=barSchema.safeParse({openAt,open,high,low,close,turnover,quality:'complete',final:true,revision:0});
+    if(openAt>=cutoff) continue;
+    const bar=schema.safeParse({openAt,open,high,low,close,turnover,quality:'complete',final:openAt+duration<=observedAt,revision:0});
     if(bar.success) bars.set(openAt,bar.data);
   }
   return [...bars.values()].sort((a,b)=>a.openAt-b.openAt);

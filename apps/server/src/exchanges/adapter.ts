@@ -1,4 +1,5 @@
 import type {Bar,Exchange,Instrument,Trade} from '../../../../packages/contracts/src/market.ts';
+import type {ChartFrame} from '../../../../packages/contracts/src/time.ts';
 import type {OiPoint,LiqPoint} from '../../../../packages/contracts/src/wire.ts';
 
 export type MarketObservation = (Trade |
@@ -10,6 +11,7 @@ export interface Adapter {
   readonly exchange:Exchange;
   loadUniverse(signal:AbortSignal):Promise<Instrument[]>;
   loadHistory(symbol:string,before:number,limit:number,signal:AbortSignal):Promise<Bar[]>;
+  loadChartBars?(symbol:string,before:number,limit:number,signal:AbortSignal,frame:ChartFrame):Promise<Bar[]>;
   loadOiHistory?(symbol:string,before:number,limit:number,signal:AbortSignal):Promise<OiPoint[]>;
   pollOi?(symbols:()=>string[],onEvent:(event:MarketObservation)=>void,signal:AbortSignal):Promise<void>;
   subscribe(symbols:string[],onEvent:(event:MarketObservation)=>void, signal:AbortSignal):Stream;

@@ -1,13 +1,23 @@
 import type {PriceFormatBuiltIn,UTCTimestamp} from 'lightweight-charts';
 import type {Bar} from '../../../../../packages/contracts/src/market.ts';
 import type {Chart,LiqPoint,OiPoint} from '../../../../../packages/contracts/src/wire.ts';
-import {bucket} from '../../../../../packages/contracts/src/time.ts';
+import {frameBucket,frameMs} from '../../../../../packages/contracts/src/time.ts';
+import type {ChartFrame} from '../../../../../packages/contracts/src/time.ts';
 import {api} from '../../api.ts';
 
-export function fetchChartArchive(id:string,before?:number,signal?:AbortSignal) {
-  const params=new URLSearchParams({instrumentId:id,archive:'1',limit:'500'});
+export function fetchChartArchive(id:string,before?:number,signal?:AbortSignal,frame:ChartFrame='3m',at?:number,limit=500,panels=true) {
+  const params=new URLSearchParams({instrumentId:id,archive:'1',limit:String(limit),frame});
   if(before!==undefined) params.set('before',String(before));
+  if(at!==undefined) params.set('at',String(at));
+  if(!panels) params.set('panels','0');
   return api<Chart>('chart?'+params,{signal});
+}
+
+export function signalBars(history:Bar[],snapshot:Bar[],at:number,frame:ChartFrame) {
+  const closedAtSignal=(bar:Bar)=>bar.final&&bar.openAt+frameMs(frame)<=at;
+  const closed=history.filter(closedAtSignal);
+  // Stored signal snapshots do not timestamp each trade in the open candle.
+  return frame==='3m'?mergeChartBars(closed,snapshot.filter(closedAtSignal)):closed;
 }
 
 export function mergeChartBars(older:Bar[]=[],current:Bar[]=[]) {
@@ -32,15 +42,15 @@ export function chartPriceFormat(bars:Bar[],tickSize?:string):PriceFormatBuiltIn
 }
 
 const seconds=(ms:number)=>Math.floor(ms/1000) as UTCTimestamp;
-export function chartPanels(bars:Bar[],oi:OiPoint[],liq:LiqPoint[]) {
+export function chartPanels(bars:Bar[],oi:OiPoint[],liq:LiqPoint[],frame:ChartFrame='3m') {
   const lastOi=new Map<number,OiPoint>();
   for(const point of oi) {
-    const at=bucket(point.time);
+    const at=frameBucket(point.time,frame);
     if((lastOi.get(at)?.time??-1)<=point.time) lastOi.set(at,point);
   }
   const amounts=new Map<number,{long:number;short:number}>();
   for(const point of liq) {
-    const at=bucket(point.time);
+    const at=frameBucket(point.time,frame);
     const previous=amounts.get(at);
     amounts.set(at,{long:(previous?.long??0)+Number(point.long),short:(previous?.short??0)+Number(point.short)});
   }

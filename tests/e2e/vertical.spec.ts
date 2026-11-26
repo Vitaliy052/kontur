@@ -37,6 +37,14 @@ test('private dashboard renders the replayed Binance signal and candlestick char
   await card.locator('.chart').hover({position:{x:35,y:35}});
   await page.mouse.wheel(0,5000);
   expect((await earlier).ok()).toBe(true);
+  const snapshot=page.waitForResponse(response=>response.url().includes('archive=1')&&response.url().includes('at='));
+  await card.getByRole('button',{name:/Всплеск объёма/}).click();
+  expect((await snapshot).ok()).toBe(true);
+  const inspector=page.getByRole('complementary',{name:'График инструмента'});
+  await expect(inspector.getByRole('button',{name:'На момент события'})).toHaveAttribute('aria-pressed','true');
+  await expect(inspector.getByRole('group',{name:'Таймфрейм раскрытого графика'}).getByRole('button')).toHaveCount(7);
+  await expect(inspector.locator('.chart-event-guide')).toBeVisible();
+  await inspector.getByRole('button',{name:'Закрыть',exact:true}).click();
   await card.getByRole('button',{name:'Закрепить SOLUSDT'}).click();
   await expect(card.getByRole('button',{name:'Открепить SOLUSDT'})).toBeVisible();
   await page.getByRole('button',{name:'2×2'}).click();

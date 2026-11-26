@@ -43,6 +43,12 @@ h1,h2,p{margin:0}
 .evidence:hover,.ticker:hover{background:none;text-decoration:underline}
 .chart{height:228px;min-width:0;position:relative}
 .chart-surface{height:100%;width:100%}
+.chart-event-guide{position:absolute;top:0;border-left:1px dashed #ffd281;pointer-events:none}
+.chart-event-guide::before{content:"";position:absolute;top:5px;left:-4px;width:7px;height:7px;border-radius:50%;background:#ffd281}
+.chart-placeholder{display:grid;place-items:center;color:var(--muted);font-size:12px;text-align:center}
+.dashboard-timeframes{margin-top:10px;display:flex}
+.timeframe-selector{flex-wrap:wrap;max-width:100%}
+.timeframe-selector button{white-space:nowrap}
 .chart-ruler{position:absolute;inset:0;z-index:1;pointer-events:none;color:#e8dbab}
 .chart-ruler.up{color:#79e5c1}
 .chart-ruler.down{color:#ff9ba6}
@@ -100,8 +106,8 @@ h1,h2,p{margin:0}
 .inspector-head span,.inspector-signal>span,.inspector-signal time{color:var(--muted);font-size:12px;margin-top:3px}
 .inspector-signal{padding:10px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .inspector-signal dl{display:flex;flex-wrap:wrap;gap:5px 14px;width:100%;margin:0;color:#bfcbd6}
-.inspector-signal dl div{display:flex;gap:4px;font-size:12px}
-.inspector-signal dd{color:#ffd588;margin:0}
+.inspector-signal dl div{display:flex;gap:4px;font-size:12px;min-width:0;max-width:100%}
+.inspector-signal dd{color:#ffd588;margin:0;overflow-wrap:anywhere;min-width:0}
 .inspector-actions{padding:7px 16px;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
 .inspector-actions button{font-size:12px}
 .inspector input{width:105px}

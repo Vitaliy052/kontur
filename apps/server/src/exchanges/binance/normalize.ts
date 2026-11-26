@@ -1,8 +1,9 @@
 import {Decimal} from '../../market/decimal.ts';
 import {parse,isLosslessNumber} from 'lossless-json';
 import {z} from 'zod';
-import {barSchema,decimalText,instrumentId,intervalMs,symbolSchema,tradeSchema} from '../../../../../packages/contracts/src/market.ts';
+import {chartBarSchema,decimalText,instrumentId,symbolSchema,tradeSchema} from '../../../../../packages/contracts/src/market.ts';
 import type {Bar,Instrument,Trade} from '../../../../../packages/contracts/src/market.ts';
+import {frameBucket,frameMs,type ChartFrame} from '../../../../../packages/contracts/src/time.ts';
 
 const catalogRow=z.object({symbol:symbolSchema,baseAsset:z.string(),marginAsset:z.literal('USDT'),quoteAsset:z.literal('USDT'),
   contractType:z.literal('PERPETUAL'),status:z.literal('TRADING'),underlyingType:z.literal('COIN'),
@@ -43,10 +44,14 @@ export function binanceTrade(raw:string,receivedAt:number):Trade|null {
   return tradeSchema.parse({kind:'trade',instrumentId:instrumentId('binance',t.s),eventAt:t.T,receivedAt,
     tradeId:t.a,source:'aggTrade',quality:'complete',price:t.p,qtyBase:t.q,quoteTurnover:price.times(qty).toFixed()});
 }
-export function binanceBars(rows:unknown[],before:number):Bar[] {
+export function binanceBars(rows:unknown[],before:number,frame:ChartFrame='3m',observedAt=before):Bar[] {
+  const duration=frameMs(frame);
+  const cutoff=frameBucket(before,frame);
+  const schema=chartBarSchema(frame);
   return rows.flatMap(row=>{
-    if(!Array.isArray(row) || typeof row[0]!=='number' || row[6]!==row[0]+intervalMs-1 || row[0]+intervalMs>before) return [];
-    const bar=barSchema.safeParse({openAt:row[0],open:row[1],high:row[2],low:row[3],close:row[4],turnover:row[7],quality:'complete',final:true,revision:0});
+    if(!Array.isArray(row)||typeof row[0]!=='number'||row[0]>=cutoff||row[6]!==row[0]+duration-1) return [];
+    const bar=schema.safeParse({openAt:row[0],open:row[1],high:row[2],low:row[3],close:row[4],turnover:row[7],
+      quality:'complete',final:row[0]+duration<=observedAt,revision:0});
     return bar.success?[bar.data]:[];
   }).sort((a,b)=>a.openAt-b.openAt);
 }

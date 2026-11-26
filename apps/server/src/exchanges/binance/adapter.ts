@@ -1,6 +1,7 @@
 import {binanceBars,binanceCatalog,binanceTrade} from './normalize.ts';
 import {binanceLiquidation,binanceMark,binanceOi,binanceOiHistory} from './auxiliary.ts';
 import {setTimeout as sleep} from 'node:timers/promises';
+import {frameBucket,type ChartFrame} from '../../../../../packages/contracts/src/time.ts';
 import {RestClient} from '../rest.ts';
 import {batches,openSocket} from '../socket.ts';
 import type {Adapter} from '../adapter.ts';
@@ -13,6 +14,11 @@ export const binanceTransport = {
 export function binanceAdapter(config=binanceTransport):Adapter {
   const rest=new RestClient(config.rest,config.weightPerMin);
   const oiHistory=new RestClient(config.rest,config.historicalOiPerMinute);
+  function loadKlines(symbol:string,before:number,limit:number,signal:AbortSignal,frame:ChartFrame) {
+    return rest.get<unknown[]>('/fapi/v1/klines?'+new URLSearchParams({
+      symbol,interval:frame,endTime:String(before-1),limit:String(limit),
+    }),limit<100?1:limit<500?2:limit<=1000?5:10,signal);
+  }
   return {
     exchange:'binance',
     async loadUniverse(signal) {
@@ -21,9 +27,15 @@ export function binanceAdapter(config=binanceTransport):Adapter {
       return binanceCatalog(info.symbols,tickers,Date.now());
     },
     async loadHistory(symbol,before,limit,signal) {
-      const rows=await rest.get<unknown[]>('/fapi/v1/klines?'+new URLSearchParams({symbol,interval:'3m',endTime:String(before-1),limit:String(limit)}),
-        limit<100?1:limit<500?2:5,signal);
+      const rows=await loadKlines(symbol,before,limit,signal,'3m');
       return binanceBars(rows,before);
+    },
+    async loadChartBars(symbol,before,limit,signal,frame) {
+      const cutoff=frameBucket(before,frame);
+      if(cutoff<=0||limit<1) return [];
+      const observedAt=Date.now();
+      const rows=await loadKlines(symbol,cutoff,Math.min(1500,limit),signal,frame);
+      return binanceBars(rows,cutoff,frame,observedAt).slice(-limit);
     },
     async loadOiHistory(symbol,before,limit,signal) {
       const rows=await oiHistory.get<unknown[]>('/futures/data/openInterestHist?'+new URLSearchParams({

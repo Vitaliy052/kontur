@@ -5,6 +5,9 @@ import type {Bootstrap,Chart,ServerMessage,Signal} from '../../../packages/contr
 import type {Bar,Instrument,Exchange} from '../../../packages/contracts/src/market.ts';
 import type {Workspace} from '../../../packages/contracts/src/settings.ts';
 import {ScreenerChart} from './features/chart/ScreenerChart.tsx';
+import {Timeframes,frameLabels} from './features/chart/Timeframes.tsx';
+import {chartFrames} from '../../../packages/contracts/src/time.ts';
+import type {ChartFrame} from '../../../packages/contracts/src/time.ts';
 import {InstrumentPanel} from './features/chart/InstrumentPanel.tsx';
 import {ruleLabels as labels,Settings} from './features/settings/Settings.tsx';
 import {visibleOrder} from './features/screener/order.ts';
@@ -49,13 +52,17 @@ const mergePoints=<T extends {time:number}>(a:T[],b:T[])=>[...new Map([...a,...b
   .sort((x,y)=>x.time-y.time).slice(-20_000);
 const blankChart=(id:string):Chart=>({instrumentId:id,bars:[],signals:[],oi:[],liq:[],status:'Наблюдение'});
 type Tab='screener'|'history'|'listings'|'settings';
-type Detail={id:string;signal?:Signal};
+type Detail={id:string;signal?:Signal;frame:ChartFrame};
 function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
   const [data,setData]=useState<Bootstrap>();
   const [charts,setCharts]=useState<Record<string,Chart>>({});
   const [connection,setConnection]=useState('Подключение');
   const [error,setError]=useState('');
   const [grid,setGrid]=useState<4|9>(9);
+  const [frame,setFrame]=useState<ChartFrame>(()=>{
+    const saved=localStorage.getItem('kontur.chartFrame');
+    return chartFrames.find(frame=>frame===saved)??'3m';
+  });
   const [paused,setPaused]=useState(false);
   const [frozen,setFrozen]=useState<string[]>([]);
   const [filter,setFilter]=useState('all');
@@ -254,6 +261,9 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
           <button aria-expanded={showPins} onClick={()=>setShowPins(!showPins)}>Закрепления {pins.length>grid?'· +'+(pins.length-grid):''}</button>
           <button aria-pressed={paused} onClick={()=>{if(!paused)setFrozen(visibleOrder(pins,ranked,'all',9,null));setPaused(!paused);}}>{paused?'Возобновить':'Пауза'}</button></div>}
       </div>}
+      {tab==='screener'&&<div className="dashboard-timeframes">
+        <Timeframes value={frame} label="Таймфрейм скринера" onChange={next=>{setFrame(next);localStorage.setItem('kontur.chartFrame',next);}}/>
+      </div>}
       {tab==='screener'&&<div className="status-row">{Object.entries(data?.sources??{}).map(([exchange,status])=><details key={exchange}>
         <summary title={status.reason}><i className={status.state==='live'&&(status.lagMs??0)<15_000?'green':''}/>{exchange==='binance'?'Binance':'Bybit'} · {({live:'Поток',off:'Выключено',warming:'Прогрев',subscribing:'Подписка',connecting:'Подключение',recovering:'Восстановление'})[status.state]} · {status.selected} в отборе
           {status.reason?' · '+status.reason:''}{status.lagMs!==undefined&&status.lagMs>=5000?' · рынок отстаёт на '+Math.round(status.lagMs/1000)+' с':''}</summary>
@@ -278,7 +288,7 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
           <label>С даты<input type="date" value={historyFilter.from} onChange={e=>setHistoryFilter({...historyFilter,from:e.target.value})}/></label>
           <label>По дату<input type="date" value={historyFilter.to} onChange={e=>setHistoryFilter({...historyFilter,to:e.target.value})}/></label>
         </div>
-        {history.map(s=><button key={s.id} className="history-row" onClick={()=>setDetail({id:s.instrumentId,signal:s})}>
+        {history.map(s=><button key={s.id} className="history-row" onClick={()=>setDetail({id:s.instrumentId,signal:s,frame})}>
           <strong>{symbol(s.instrumentId)}</strong><span>{exchangeName(s.instrumentId)}</span><span>{labels[s.ruleId]}</span>
           <time>{new Date(s.marketAt).toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow'})} · {timestamp.format(s.marketAt)} МСК</time>
         </button>)}{!history.length&&<p>Сигналов по этим фильтрам нет</p>}
@@ -296,16 +306,16 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
               <div className="card-actions">{s&&<time>{timestamp.format(s.marketAt)}</time>}
                 <button onClick={()=>pin(id)} title={pins.includes(id)?'Открепить':'Закрепить'} aria-label={pins.includes(id)?'Открепить '+symbol(id):'Закрепить '+symbol(id)}>
                   {pins.includes(id)?'◆':'◇'}</button>
-                <button onClick={()=>setDetail({id})} aria-label={'Развернуть график '+symbol(id)} title="Развернуть график">↗</button>
+                <button onClick={()=>setDetail({id,frame})} aria-label={'Развернуть график '+symbol(id)} title="Развернуть график">↗</button>
               </div></div>
-            {s&&<button className="evidence" onClick={()=>setDetail({id,signal:s})}>{labels[s.ruleId]}{s.ruleId==='volume'?' ×'+number(s.evidence.multiple)+' · '+number(s.evidence.turnover)+' USDT':
+            {s&&<button className="evidence" onClick={()=>setDetail({id,signal:s,frame})}>{labels[s.ruleId]}{s.ruleId==='volume'?' ×'+number(s.evidence.multiple)+' · '+number(s.evidence.turnover)+' USDT':
               s.ruleId==='liq'?' · '+number(s.evidence.total)+' USDT':' · '+number(s.evidence.percent)+'%'}</button>}
-            <ScreenerChart id={id} chart={chart} signals={unique}/>
-            <footer><span>3 мин · USDT</span><span>{s?'За 24 ч: '+s.count24h:chart?.status}</span></footer>
+            <ScreenerChart key={frame} id={id} chart={chart} signals={unique} frame={frame}/>
+            <footer><span>{frameLabels[frame]} · USDT</span><span>{s?'За 24 ч: '+s.count24h:chart?.status}</span></footer>
           </article>;
         })}</section>:<section className="empty"><div className="waiting-icon" aria-hidden="true">⌁</div><h2>{data?'Сигналов пока нет':'Загружаю скринер'}</h2><p>{data?'Карточки появятся, когда инструмент пересечёт порог.':'Получаю последние события и состояние источников.'}</p></section>)}
     </main>
-    {detail&&<InstrumentPanel key={detail.id+'|'+(detail.signal?.id??'live')} id={detail.id} signal={detail.signal} chart={charts[detail.id]} csrf={csrf}
+    {detail&&<InstrumentPanel key={detail.id+'|'+(detail.signal?.id??'live')} id={detail.id} signal={detail.signal} chart={charts[detail.id]} csrf={csrf} initialFrame={detail.frame}
       revision={detail.signal?pumpRevisions[detail.signal.id]??0:0} onClose={()=>setDetail(undefined)}/>}
   </div>;
 }

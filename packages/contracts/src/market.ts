@@ -1,5 +1,6 @@
 import {z} from 'zod';
-import {intervalMs} from './time.ts';
+import {frameMs} from './time.ts';
+import type {ChartFrame} from './time.ts';
 import type {RuleId} from './settings.ts';
 export {bucket,intervalMs} from './time.ts';
 
@@ -10,12 +11,14 @@ export const symbolSchema = z.string().regex(/^[A-Z0-9]{2,40}$/);
 export const instrumentSchema = z.string().regex(/^(binance|bybit):usdt-perp:[A-Z0-9]{2,40}$/);
 export const timeSchema = z.number().int().nonnegative().max(8_640_000_000_000_000);
 export const qualitySchema = z.enum(['complete','partial','corrected']);
-export const barSchema = z.object({
-  openAt: timeSchema.refine(t => t % intervalMs === 0),
+const baseBarSchema = z.object({
+  openAt: timeSchema,
   open: decimalText, high: decimalText, low: decimalText, close: decimalText,
   turnover: decimalText, final: z.boolean(), revision: z.number().int().nonnegative(),
   quality: qualitySchema,
 });
+export const chartBarSchema=(frame:ChartFrame)=>baseBarSchema.extend({openAt:timeSchema.refine(t=>t%frameMs(frame)===0)});
+export const barSchema=chartBarSchema('3m');
 export type Bar = z.infer<typeof barSchema>;
 export const tradeSchema = z.object({
   kind: z.literal('trade'), instrumentId: instrumentSchema, eventAt: timeSchema, receivedAt: timeSchema,

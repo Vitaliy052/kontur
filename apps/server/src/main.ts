@@ -14,7 +14,8 @@ import {registerListings} from './listings/index.ts';
 import {bucket} from '../../../packages/contracts/src/market.ts';
 import {runReplay} from '../../../tools/replay/run.ts';
 import {createTrace} from '../../../tools/replay/session.ts';
-import {limitArchiveRequests} from './market/chart-history.ts';
+import {limitArchiveRequests,queueNativeRequests} from './market/chart-history.ts';
+import type {Adapter} from './exchanges/adapter.ts';
 
 const host=process.env.HOST??'127.0.0.1';
 const port=Number(process.env.PORT??4178);
@@ -54,10 +55,15 @@ const archive=mode==='live'?limitArchiveRequests((id,before,limit)=>{
   const adapter=exchange==='binance'?adapters.binance:adapters.bybit;
   return adapter.loadHistory(symbol,before,limit,AbortSignal.any([stop.signal,AbortSignal.timeout(12_000)]));
 }):undefined;
+const native=mode==='live'?queueNativeRequests((id,before,limit,frame)=>{
+  const [exchange,,symbol]=id.split(':');
+  const adapter:Adapter=exchange==='binance'?adapters.binance:adapters.bybit;
+  return adapter.loadChartBars?.(symbol,before,limit,AbortSignal.any([stop.signal,AbortSignal.timeout(12_000)]),frame)??Promise.resolve([]);
+}):undefined;
 const app=createApp({origin,ownerHash,secureCookie,sessions:store,ready:async()=>{await pool.query('SELECT 1');},data:{
   bootstrap:()=>engine.bootstrap(),
   chart:(...args)=>engine.chart(...args),
-  chartArchive:(id,before,limit)=>engine.chart(id,before,limit,{days:30,load:archive}),
+  chartArchive:(id,before,limit,view)=>engine.chart(id,before,limit,{days:30,load:archive,native,...view}),
   feed:(...args)=>store.feed(...args),feedCursor:()=>store.feedCursor(),
 }});
 engine=new Engine(store,await store.currentSettings(),app);
