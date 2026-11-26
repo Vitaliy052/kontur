@@ -1,6 +1,6 @@
 import {expect,it} from 'vitest';
 import {chartFrames,frameMs,frameBucket} from '../../packages/contracts/src/time.ts';
-import {signalBars} from '../../apps/web/src/features/chart/chart-data.ts';
+import {projectLiveBars,signalBars} from '../../apps/web/src/features/chart/chart-data.ts';
 import {loadNativeChartPage} from '../../apps/server/src/market/chart-history.ts';
 import type {Bar} from '../../packages/contracts/src/market.ts';
 
@@ -33,4 +33,17 @@ it('keeps confirmed history and omits the open snapshot candle when its last tra
   expect(signalBars(history,snapshot,at,'3m').map(x=>x.close)).toEqual(['2']);
   expect(signalBars([bar(day,'2'),bar(day+5*60000,'19')],snapshot,at,'5m').map(x=>x.close)).toEqual(['2']);
   expect(signalBars([bar(day+4*60000,'2')],snapshot,at,'1m').map(x=>x.close)).toEqual(['2']);
+});
+it('projects the last trade into its native timeframe without copying 3m volume',()=>{
+  const from=day+5*60000;
+  const bars=[bar(day,'2'),bar(from,'3',false)];
+  const quote={...bar(day+3*60000,'4',false),lastTradeAt:from+1000};
+  expect(projectLiveBars(bars,quote,'5m')).toEqual([bars[0],{...bars[1],close:'4',high:'4'}]);
+  expect(projectLiveBars(bars,quote,'3m')).toBe(bars);
+  const next=projectLiveBars(bars,{...quote,lastTradeAt:from+5*60000},'5m');
+  expect(next.at(-1)).toMatchObject({openAt:from+5*60000,open:'4',close:'4',turnover:'0',quality:'partial'});
+  const moved=projectLiveBars(bars,{...quote,close:'2.5',lastTradeAt:from+5*60000+100},'5m',next.at(-1));
+  expect(moved.at(-1)).toMatchObject({open:'4',high:'4',low:'2.5',close:'2.5'});
+  expect(projectLiveBars(bars,{...quote,lastTradeAt:from-1},'5m')).toBe(bars);
+  expect(projectLiveBars(bars,quote,'5m',undefined,from+2000)).toBe(bars);
 });

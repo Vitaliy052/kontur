@@ -3,17 +3,14 @@ import {z} from 'zod';
 import type {FastifyInstance} from 'fastify';
 import type {Store} from '../storage/store.ts';
 import type {Engine} from '../market/engine.ts';
-import {decimalText,exchangeSchema,instrumentSchema,symbolSchema,timeSchema} from '../../../../packages/contracts/src/market.ts';
+import type {InstrumentMetrics} from '../../../../packages/contracts/src/market.ts';
+import {exchangeSchema,instrumentSchema,symbolSchema} from '../../../../packages/contracts/src/market.ts';
+import {drawingSchema} from '../../../../packages/contracts/src/drawings.ts';
 import {ruleSchema,settingsSchema,workspaceSchema} from '../../../../packages/contracts/src/settings.ts';
 
 const expectedVersion=z.number().int().positive();
 const idParam=z.object({id:z.uuid()});
-const point=z.object({time:timeSchema,price:decimalText.refine(p=>Number(p)>0)});
-const drawing=z.discriminatedUnion('kind',[
-  z.object({kind:z.literal('level'),price:point.shape.price}),
-  z.object({kind:z.literal('trend'),from:point,to:point}).refine(x=>x.from.time!==x.to.time),
-]);
-export function registerOwnerRoutes(app:FastifyInstance,store:Store,engine:Engine) {
+export function registerOwnerRoutes(app:FastifyInstance,store:Store,engine:Engine,instrumentMetrics?:(id:string)=>Promise<InstrumentMetrics>) {
   app.get('/api/ops',async()=>({sources:engine.sources,settingsVersion:engine.settings.version,...engine.metrics.snapshot()}));
   app.get('/api/settings',async()=>engine.settings);
   app.put('/api/settings',async (request,reply)=>{
@@ -36,6 +33,11 @@ export function registerOwnerRoutes(app:FastifyInstance,store:Store,engine:Engin
     const q=z.object({q:z.string().regex(/^[A-Z0-9]{0,40}$/).default('')}).safeParse(request.query);
     if(!q.success) return reply.code(400).send({error:'Некорректный тикер'});
     return store.listInstruments(q.data.q);
+  });
+  if(instrumentMetrics) app.get('/api/instrument-metrics',async(request,reply)=>{
+    const q=z.object({instrumentId:instrumentSchema}).safeParse(request.query);
+    if(!q.success) return reply.code(400).send({error:'Неизвестный инструмент'});
+    return instrumentMetrics(q.data.instrumentId);
   });
   app.get('/api/signals',async (request,reply)=>{
     const q=z.object({exchange:exchangeSchema.optional(),symbol:symbolSchema.optional(),rule:ruleSchema.optional(),
@@ -69,7 +71,7 @@ export function registerOwnerRoutes(app:FastifyInstance,store:Store,engine:Engin
     return rows;
   });
   app.post('/api/drawings',async(request,reply)=>{
-    const body=z.object({instrumentId:instrumentSchema,value:drawing}).safeParse(request.body);
+    const body=z.object({instrumentId:instrumentSchema,value:drawingSchema}).safeParse(request.body);
     if(!body.success) return reply.code(400).send({error:'Проверь координаты'});
     const {rows:[row]}=await store.pool.query('INSERT INTO drawings VALUES($1,$2,1,$3) RETURNING id,version,value',
       [randomUUID(),body.data.instrumentId,body.data.value]);
@@ -77,7 +79,7 @@ export function registerOwnerRoutes(app:FastifyInstance,store:Store,engine:Engin
   });
   app.patch('/api/drawings/:id',async(request,reply)=>{
     const p=idParam.safeParse(request.params);
-    const b=z.object({expectedVersion,value:drawing}).safeParse(request.body);
+    const b=z.object({expectedVersion,value:drawingSchema}).safeParse(request.body);
     if(!p.success||!b.success) return reply.code(400).send({error:'Некорректная разметка'});
     const {rows:[row]}=await store.pool.query('UPDATE drawings SET value=$3,version=version+1 WHERE id=$1 AND version=$2 RETURNING id,version,value',[p.data.id,b.data.expectedVersion,b.data.value]);
     return row??reply.code(409).send({error:'Разметка уже изменена'});

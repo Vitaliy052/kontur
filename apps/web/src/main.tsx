@@ -1,22 +1,25 @@
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import type {FormEvent} from 'react';
 import {createRoot} from 'react-dom/client';
 import type {Bootstrap,Chart,ServerMessage,Signal} from '../../../packages/contracts/src/wire.ts';
 import type {Bar,Instrument,Exchange} from '../../../packages/contracts/src/market.ts';
-import type {Workspace} from '../../../packages/contracts/src/settings.ts';
+import type {RuleId,Workspace} from '../../../packages/contracts/src/settings.ts';
 import {ScreenerChart} from './features/chart/ScreenerChart.tsx';
-import {Timeframes,frameLabels} from './features/chart/Timeframes.tsx';
+import {Timeframes} from './features/chart/Timeframes.tsx';
 import {chartFrames} from '../../../packages/contracts/src/time.ts';
 import type {ChartFrame} from '../../../packages/contracts/src/time.ts';
 import {InstrumentPanel} from './features/chart/InstrumentPanel.tsx';
+import {DrawingProvider} from './features/chart/DrawingTools.tsx';
 import {ruleLabels as labels,Settings} from './features/settings/Settings.tsx';
-import {visibleOrder} from './features/screener/order.ts';
+import {visibleOrder,visibleSignals} from './features/screener/order.ts';
+import {CardMetrics} from './features/screener/CardMetrics.tsx';
 import {Listings} from './features/listings/Listings.tsx';
 import {api,mutation} from './api.ts';
 import './style.css';
 
 const number=(value:unknown)=>new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(Number(value)).replace(/\s/g,' ');
 const timestamp=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+const signalRules=Object.keys(labels) as RuleId[];
 function exchangeName(id:string){return id.startsWith('binance:')?'Binance':'Bybit';}
 function symbol(id:string){return id.split(':')[2];}
 function Brand(){return <div className="brand"><span className="brand-mark" aria-hidden="true">К</span><span>Контур</span></div>;}
@@ -52,7 +55,7 @@ const mergePoints=<T extends {time:number}>(a:T[],b:T[])=>[...new Map([...a,...b
   .sort((x,y)=>x.time-y.time).slice(-20_000);
 const blankChart=(id:string):Chart=>({instrumentId:id,bars:[],signals:[],oi:[],liq:[],status:'Наблюдение'});
 type Tab='screener'|'history'|'listings'|'settings';
-type Detail={id:string;signal?:Signal;frame:ChartFrame};
+type Detail={id:string;signal?:Signal;frame:ChartFrame;startLive?:boolean};
 function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
   const [data,setData]=useState<Bootstrap>();
   const [charts,setCharts]=useState<Record<string,Chart>>({});
@@ -66,6 +69,11 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
   const [paused,setPaused]=useState(false);
   const [frozen,setFrozen]=useState<string[]>([]);
   const [filter,setFilter]=useState('all');
+  const [hiddenRules,setHiddenRules]=useState(()=>{
+    const saved=localStorage.getItem('kontur.hiddenRules')?.split(',')??[];
+    return new Set(signalRules.filter(rule=>saved.includes(rule)));
+  });
+  const [screenerSignals,setScreenerSignals]=useState<Signal[]>([]);
   const [detail,setDetail]=useState<Detail>();
   const [tab,setTab]=useState<Tab>('screener');
   const [recent,setRecent]=useState<Signal[]>([]);
@@ -85,8 +93,9 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
   const chartKey=useRef('');
   const chartDeltas=useRef(new Map<string,Chart>());
   const pins=data?.workspace.value.pins??[];
-  const ranked=data?.signals.map(s=>s.instrumentId)??[];
-  const visible=visibleOrder(pins,ranked,filter,grid,paused?frozen:null);
+  const signalsByInstrument=useMemo(()=>visibleSignals(screenerSignals,hiddenRules),[screenerSignals,hiddenRules]);
+  const ranked=[...signalsByInstrument.keys()];
+  const visible=visibleOrder(pins,ranked,filter,grid,paused?frozen.filter(id=>pins.includes(id)||signalsByInstrument.has(id)):null);
   const subscribed=detail?[detail.id,...visible.filter(id=>id!==detail.id)].slice(0,9):visible;
   const idsKey=subscribed.join(',');
   activeIds.current=subscribed;
@@ -104,6 +113,7 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
         setGrid(snapshot.workspace.value.size);
         setFilter(snapshot.workspace.value.exchanges.length===1?snapshot.workspace.value.exchanges[0]:'all');
         setRecent(snapshot.signals);
+        setScreenerSignals([...snapshot.signals,...snapshot.signalAlternatives??[]].sort((a,b)=>b.seq-a.seq));
         connect();
       } catch(e) {if(!stopped) setError((e as Error).message);}
     };
@@ -124,7 +134,7 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
             const s=message.signal;
             if(s.seq<=cursor.current) break;
             cursor.current=s.seq;
-            setData(old=>old&&({...old,signals:[s,...old.signals.filter(i=>i.instrumentId!==s.instrumentId)]}));
+            setScreenerSignals(old=>[s,...old.filter(i=>i.instrumentId!==s.instrumentId||i.ruleId!==s.ruleId)]);
             setRecent(old=>[s,...old.filter(i=>i.id!==s.id)].slice(0,200));
             setUnseen(x=>x+1);
             break;
@@ -242,7 +252,13 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
     try{await api('logout',{method:'POST',headers:{'x-csrf-token':csrf}});onLogout();}
     catch(e){setError((e as Error).message);}
   }
-  return <div className="shell">
+  function toggleRule(rule:RuleId) {
+    const next=new Set(hiddenRules);
+    if(!next.delete(rule)) next.add(rule);
+    setHiddenRules(next);
+    localStorage.setItem('kontur.hiddenRules',[...next].join(','));
+  }
+  return <DrawingProvider csrf={csrf}><div className="shell">
     <header className="top"><Brand/><nav aria-label="Разделы">{([
       ['screener','Скринер'],['history','Журнал'],['listings','Листинги'],['settings','Настройки'],
     ] as const).map(([key,label])=><button key={key} className={tab===key?'active':''} onClick={()=>{setTab(key);setDetail(undefined);if(key==='history')setUnseen(0);}}>
@@ -263,6 +279,10 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
       </div>}
       {tab==='screener'&&<div className="dashboard-timeframes">
         <Timeframes value={frame} label="Таймфрейм скринера" onChange={next=>{setFrame(next);localStorage.setItem('kontur.chartFrame',next);}}/>
+      </div>}
+      {tab==='screener'&&<div className="signal-filters" role="group" aria-label="Сигналы скринера">
+        <span>Сигналы</span>{signalRules.map(rule=><button key={rule} aria-pressed={!hiddenRules.has(rule)}
+          onClick={()=>toggleRule(rule)}>{labels[rule]}</button>)}
       </div>}
       {tab==='screener'&&<div className="status-row">{Object.entries(data?.sources??{}).map(([exchange,status])=><details key={exchange}>
         <summary title={status.reason}><i className={status.state==='live'&&(status.lagMs??0)<15_000?'green':''}/>{exchange==='binance'?'Binance':'Bybit'} · {({live:'Поток',off:'Выключено',warming:'Прогрев',subscribing:'Подписка',connecting:'Подключение',recovering:'Восстановление'})[status.state]} · {status.selected} в отборе
@@ -288,7 +308,7 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
           <label>С даты<input type="date" value={historyFilter.from} onChange={e=>setHistoryFilter({...historyFilter,from:e.target.value})}/></label>
           <label>По дату<input type="date" value={historyFilter.to} onChange={e=>setHistoryFilter({...historyFilter,to:e.target.value})}/></label>
         </div>
-        {history.map(s=><button key={s.id} className="history-row" onClick={()=>setDetail({id:s.instrumentId,signal:s,frame})}>
+        {history.map(s=><button key={s.id} className="history-row" onClick={()=>setDetail({id:s.instrumentId,signal:s,frame,startLive:true})}>
           <strong>{symbol(s.instrumentId)}</strong><span>{exchangeName(s.instrumentId)}</span><span>{labels[s.ruleId]}</span>
           <time>{new Date(s.marketAt).toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow'})} · {timestamp.format(s.marketAt)} МСК</time>
         </button>)}{!history.length&&<p>Сигналов по этим фильтрам нет</p>}
@@ -296,7 +316,7 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
       </section>}
       {tab==='screener'&&(
         visible.length?<section className={'tiles grid-'+grid} aria-label="Графики инструментов">{visible.map(id=>{
-          const s=data?.signals.find(item=>item.instrumentId===id);
+          const s=signalsByInstrument.get(id);
           const chart=charts[id];
           const markers=[...(chart?.signals??[]),...recent.filter(x=>x.instrumentId===id)];
           const unique=[...new Map(markers.map(x=>[x.id,x])).values()];
@@ -310,14 +330,17 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
               </div></div>
             {s&&<button className="evidence" onClick={()=>setDetail({id,signal:s,frame})}>{labels[s.ruleId]}{s.ruleId==='volume'?' ×'+number(s.evidence.multiple)+' · '+number(s.evidence.turnover)+' USDT':
               s.ruleId==='liq'?' · '+number(s.evidence.total)+' USDT':' · '+number(s.evidence.percent)+'%'}</button>}
-            <ScreenerChart key={frame} id={id} chart={chart} signals={unique} frame={frame}/>
-            <footer><span>{frameLabels[frame]} · USDT</span><span>{s?'За 24 ч: '+s.count24h:chart?.status}</span></footer>
+            <ScreenerChart key={frame} id={id} chart={chart} signals={unique} hiddenRules={hiddenRules} frame={frame}/>
+            <CardMetrics id={id} count={s?.count24h} status={chart?.status}/>
           </article>;
-        })}</section>:<section className="empty"><div className="waiting-icon" aria-hidden="true">⌁</div><h2>{data?'Сигналов пока нет':'Загружаю скринер'}</h2><p>{data?'Карточки появятся, когда инструмент пересечёт порог.':'Получаю последние события и состояние источников.'}</p></section>)}
+        })}</section>:<section className="empty"><div className="waiting-icon" aria-hidden="true">⌁</div>
+          <h2>{data?(hiddenRules.size?'Нет сигналов по выбранным правилам':'Сигналов пока нет'):'Загружаю скринер'}</h2>
+          <p>{data?(hiddenRules.size?'Включи нужные сигналы в верхней панели.':'Карточки появятся, когда инструмент пересечёт порог.'):'Получаю последние события и состояние источников.'}</p></section>)}
     </main>
-    {detail&&<InstrumentPanel key={detail.id+'|'+(detail.signal?.id??'live')} id={detail.id} signal={detail.signal} chart={charts[detail.id]} csrf={csrf} initialFrame={detail.frame}
+    {detail&&<InstrumentPanel key={detail.id+'|'+(detail.signal?.id??'live')} id={detail.id} signal={detail.signal} chart={charts[detail.id]} initialFrame={detail.frame}
+      startLive={detail.startLive} hiddenRules={tab==='screener'?hiddenRules:undefined}
       revision={detail.signal?pumpRevisions[detail.signal.id]??0:0} onClose={()=>setDetail(undefined)}/>}
-  </div>;
+  </div></DrawingProvider>;
 }
 function App() {
   const [session,setSession]=useState<string|null|undefined>(undefined);

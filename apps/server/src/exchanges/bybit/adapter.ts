@@ -5,7 +5,7 @@ import type {OiPoint} from '../../../../../packages/contracts/src/wire.ts';
 import type {Adapter,Stream} from '../adapter.ts';
 import {RestClient} from '../rest.ts';
 import {batches,openSocket} from '../socket.ts';
-import {bybitBars,bybitCatalog,bybitMessages,bybitOiHistory} from './normalize.ts';
+import {bybitBars,bybitCatalog,bybitFunding,bybitMessages,bybitOiHistory} from './normalize.ts';
 
 export const bybitTransport={
   rest:'https://api.bybit.com',ws:'wss://stream.bybit.com/v5/public/linear',
@@ -39,6 +39,9 @@ export function bybitAdapter(config=bybitTransport):Adapter & {
   }
   return {
     exchange:'bybit',
+    async loadFunding(signal) {
+      return bybitFunding((await market('tickers',{},signal)).list);
+    },
     async loadUniverse(signal) {
       const rows:unknown[]=[];
       const cursors=new Set<string>();

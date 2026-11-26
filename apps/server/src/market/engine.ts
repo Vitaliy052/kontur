@@ -143,7 +143,7 @@ export class Engine {
     this.barOutput.clear();
   }
   async bootstrap() {
-    const [recent,workspace]=await Promise.all([this.store.latest(),this.store.workspace()]);
+    const [recent,workspace]=await Promise.all([this.store.screenerSignals(),this.store.workspace()]);
     return {...recent,workspace,settings:this.settings,sources:this.sources};
   }
   async chart(id:string,before?:number,limit=this.settings.value.chartDepth,archive?:{

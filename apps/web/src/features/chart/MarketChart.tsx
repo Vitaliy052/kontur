@@ -1,11 +1,14 @@
 import {useEffect,useRef,useState} from 'react';
+import type {ReactNode} from 'react';
 import {CandlestickSeries,HistogramSeries,LineSeries,ColorType,CrosshairMode,TickMarkType,createChart,createSeriesMarkers} from 'lightweight-charts';
-import type {IChartApi,IPriceLine,ISeriesApi,ISeriesMarkersPluginApi,Logical,MouseEventParams,Time,UTCTimestamp} from 'lightweight-charts';
+import type {IChartApi,IPriceLine,ISeriesApi,ISeriesMarkersPluginApi,Logical,Time,UTCTimestamp} from 'lightweight-charts';
 import type {Bar} from '../../../../../packages/contracts/src/market.ts';
-import {frameBucket} from '../../../../../packages/contracts/src/time.ts';
+import {frameBucket,frameMs} from '../../../../../packages/contracts/src/time.ts';
 import type {ChartFrame} from '../../../../../packages/contracts/src/time.ts';
 import type {LiqPoint,OiPoint,Signal} from '../../../../../packages/contracts/src/wire.ts';
-import type {Coordinate,Drawing} from './annotations.ts';
+import type {Coordinate,Drawing,DrawingDraft} from './annotations.ts';
+import {drawingColors} from './annotations.ts';
+import {createDrawingLayer} from './drawing-layer.ts';
 import {chartPanels,chartPriceFormat} from './chart-data.ts';
 import {bindChartCrosshair} from './crosshair.ts';
 import {bindPriceRuler} from './price-ruler.ts';
@@ -19,29 +22,37 @@ const dateFormat=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:'
 const detailTimeFormat=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 type ChartHandles={
   api:IChartApi;candles:ISeriesApi<'Candlestick'>;volume:ISeriesApi<'Histogram'>;marks:ISeriesMarkersPluginApi<Time>;
+  drawingLayer:ReturnType<typeof createDrawingLayer>;
+  refreshDraft:()=>void;
   oi?:ISeriesApi<'Line'>;long?:ISeriesApi<'Histogram'>;short?:ISeriesApi<'Histogram'>;
 };
 const emptyDrawings:Drawing[]=[];
 const emptyOi:OiPoint[]=[];
 const emptyLiq:LiqPoint[]=[];
-type Props={bars:Bar[];signals:Signal[];expanded?:boolean;oi?:OiPoint[];liq?:LiqPoint[];drawings?:Drawing[];
+export type MarketChartProps={bars:Bar[];signals:Signal[];expanded?:boolean;oi?:OiPoint[];liq?:LiqPoint[];drawings?:Drawing[];draft?:DrawingDraft;
   focus?:number;tickSize?:string;frame?:ChartFrame;eventAt?:number;windowBars?:number;windowRevision?:number;
-  onEarlier?:()=>void;onZoomOut?:()=>void;onPoint?:(p:Coordinate)=>void};
+  onEarlier?:()=>void;onZoomOut?:()=>void;onPoint?:(p:Coordinate)=>void;onRemove?:(drawing:Drawing)=>void;tools?:ReactNode};
 
-export function MarketChart({bars,signals,expanded=false,oi=emptyOi,liq=emptyLiq,drawings=emptyDrawings,focus=0,
-  tickSize,frame='3m',eventAt,windowBars=60,windowRevision=0,onPoint,onEarlier,onZoomOut}:Props) {
+export function MarketChart({bars,signals,expanded=false,oi=emptyOi,liq=emptyLiq,drawings=emptyDrawings,draft,focus=0,
+  tickSize,frame='3m',eventAt,windowBars=60,windowRevision=0,onPoint,onRemove,onEarlier,onZoomOut,tools}:MarketChartProps) {
   const [measurement,setMeasurement]=useState<PriceMeasurement|null>(null);
   const host=useRef<HTMLDivElement>(null);
   const eventGuide=useRef<HTMLDivElement>(null);
   const handles=useRef<ChartHandles|null>(null);
   const previous=useRef<Bar[]>([]);
   const action=useRef(onPoint);
+  const pendingDraft=useRef(draft);
+  const remove=useRef(onRemove);
+  const cutoff=useRef(eventAt);
   const earlier=useRef(onEarlier);
   const zoomOut=useRef(onZoomOut);
   const viewportRevision=useRef(-1);
   const format=useRef<{tickSize:string|undefined;price:ReturnType<typeof chartPriceFormat>}|undefined>(undefined);
   const panelData=useRef<{bars:Bar[];oi:OiPoint[];liq:LiqPoint[]}|undefined>(undefined);
   action.current=onPoint;
+  pendingDraft.current=draft;
+  remove.current=onRemove;
+  cutoff.current=eventAt;
   earlier.current=onEarlier;
   zoomOut.current=onZoomOut;
   useEffect(()=>{
@@ -61,7 +72,43 @@ export function MarketChart({bars,signals,expanded=false,oi=emptyOi,liq=emptyLiq
     const volumes=api.addSeries(HistogramSeries,{priceScaleId:'volume',lastValueVisible:false,priceLineVisible:false,priceFormat:{type:'volume'}});
     volumes.priceScale().applyOptions({scaleMargins:{top:.79,bottom:0}});
     const marks=createSeriesMarkers(candles,[]);
-    const chart:ChartHandles={api,candles,volume:volumes,marks};
+    const scale=api.timeScale();
+    const step=frameMs(frame);
+    const axisSize=()=>previous.current.length+(cutoff.current===undefined?0:1);
+    const axisTime=(index:number)=>previous.current[index]?.openAt??frameBucket(cutoff.current!,frame);
+    function timeAt(x:number) {
+      const origin=scale.logicalToCoordinate(0 as Logical),second=scale.logicalToCoordinate(1 as Logical);
+      if(!previous.current.length||origin===null||second===null||origin===second) return null;
+      const logical=(x-origin)/(second-origin);
+      const index=Math.min(Math.max(0,Math.floor(logical)),axisSize()-1);
+      const before=axisTime(index);
+      const next=logical>=0&&index+1<axisSize()?axisTime(index+1):undefined;
+      return Math.round(before+(logical-index)*(next===undefined?step:next-before));
+    }
+    const xAt=(time:number)=>{
+      if(!previous.current.length) return null;
+      const size=axisSize();
+      let low=0,high=size;
+      while(low<high) {
+        const mid=(low+high)>>>1;
+        if(axisTime(mid)<=time) low=mid+1;
+        else high=mid;
+      }
+      const index=Math.max(0,low-1);
+      const before=axisTime(index),next=low>0&&low<size?axisTime(low):undefined;
+      const startX=scale.logicalToCoordinate(index as Logical),endX=scale.logicalToCoordinate((index+1) as Logical);
+      if(startX===null||endX===null) return null;
+      return startX+(endX-startX)*(time-before)/(next===undefined?step:next-before);
+    };
+    const priceY=(price:string)=>candles.priceToCoordinate(Number(price));
+    const layer=createDrawingLayer(point=>{
+      const x=xAt(point.time),y=priceY(point.price);
+      return x===null||y===null?null:{x,y};
+    },priceY,()=>cutoff.current===undefined?scale.width():scale.timeToCoordinate(seconds(frameBucket(cutoff.current,frame)))??scale.width());
+    candles.attachPrimitive(layer.primitive);
+    let cursor:{x:number;y:number}|null=null;
+    const refreshDraft=()=>layer.preview(pendingDraft.current,cursor);
+    const chart:ChartHandles={api,candles,volume:volumes,marks,drawingLayer:layer,refreshDraft};
     if(expanded) {
       chart.oi=api.addSeries(LineSeries,{color:'#c49df6',lineWidth:1,priceLineVisible:false,crosshairMarkerVisible:false,priceFormat:{type:'volume'}},1);
       chart.long=api.addSeries(HistogramSeries,{color:'#ef9279',priceLineVisible:false,priceFormat:{type:'volume'}},2);
@@ -71,13 +118,39 @@ export function MarketChart({bars,signals,expanded=false,oi=emptyOi,liq=emptyLiq
       openInterest?.setStretchFactor(1.3);
       liquidations?.setStretchFactor(1.3);
     }
-    const point=(event:MouseEventParams<Time>)=>{
-      if(typeof event.time!=='number'||!event.point||event.paneIndex!==0) return;
-      const price=candles.coordinateToPrice(event.point.y);
-      if(price===null||price<=0) return;
-      action.current?.({time:event.time*1000,price:price.toFixed(12).replace(/\.?0+$/,'')});
+    function plotPoint(event:MouseEvent) {
+      const pane=candles.getPane().getHTMLElement()?.getBoundingClientRect();
+      if(!pane) return null;
+      const x=event.clientX-pane.left-api.priceScale('left',0).width(),y=event.clientY-pane.top;
+      return x>=0&&x<=scale.width()&&y>=0&&y<pane.height?{x,y}:null;
+    }
+    let pressed:{x:number;y:number}|null=null;
+    const onPointerDown=(event:PointerEvent)=>{
+      pressed=event.button===0&&action.current?plotPoint(event):null;
     };
-    api.subscribeClick(point);
+    const onClick=(event:MouseEvent)=>{
+      const point=plotPoint(event),start=pressed;
+      pressed=null;
+      if(!action.current||!point||!start||Math.hypot(point.x-start.x,point.y-start.y)>5) return;
+      const price=candles.coordinateToPrice(point.y);
+      if(price===null||price<=0) return;
+      const time=timeAt(point.x);
+      if(time===null||time<0||cutoff.current!==undefined&&time>cutoff.current) return;
+      const decimals=Math.min(24,Math.max(12,format.current?.price.precision??0));
+      action.current({time,price:price.toFixed(decimals).replace(/\.?0+$/,'')});
+    };
+    const onContextMenu=(event:MouseEvent)=>{
+      const point=plotPoint(event);
+      const drawing=point&&layer.hit(point.x,point.y);
+      if(drawing&&remove.current) {event.preventDefault();remove.current(drawing);}
+    };
+    surface.addEventListener('pointerdown',onPointerDown);
+    const onPointerMove=(event:PointerEvent)=>{cursor=plotPoint(event);refreshDraft();};
+    const onPointerLeave=()=>{cursor=null;refreshDraft();};
+    surface.addEventListener('pointermove',onPointerMove);
+    surface.addEventListener('pointerleave',onPointerLeave);
+    surface.addEventListener('click',onClick);
+    surface.addEventListener('contextmenu',onContextMenu);
     let historyTimer:ReturnType<typeof setTimeout>|undefined;
     api.timeScale().subscribeVisibleLogicalRangeChange(range=>{
       clearTimeout(historyTimer);
@@ -91,12 +164,17 @@ export function MarketChart({bars,signals,expanded=false,oi=emptyOi,liq=emptyLiq
       const pane=candles.getPane().getHTMLElement()?.getBoundingClientRect();
       if(!pane) return null;
       return {top:pane.top,left:pane.left+api.priceScale('left',0).width(),width:api.timeScale().width(),height:pane.height};
-    },y=>candles.coordinateToPrice(y),price=>candles.priceToCoordinate(price),setMeasurement);
+    },y=>candles.coordinateToPrice(y),price=>candles.priceToCoordinate(price),timeAt,xAt,setMeasurement);
     const detachCrosshair=bindChartCrosshair(surface,api);
     handles.current=chart;
     return ()=>{
       clearTimeout(historyTimer);
       surface.removeEventListener('wheel',onWheel);
+      surface.removeEventListener('pointerdown',onPointerDown);
+      surface.removeEventListener('pointermove',onPointerMove);
+      surface.removeEventListener('pointerleave',onPointerLeave);
+      surface.removeEventListener('click',onClick);
+      surface.removeEventListener('contextmenu',onContextMenu);
       detachRuler();
       detachCrosshair();
       previous.current=[];format.current=undefined;panelData.current=undefined;viewportRevision.current=-1;handles.current=null;api.remove();
@@ -128,15 +206,22 @@ export function MarketChart({bars,signals,expanded=false,oi=emptyOi,liq=emptyLiq
       h.candles.setData(eventAt!==undefined&&bars.length
         ? [...data,{time:seconds(frameBucket(eventAt,frame))}]:data);
       h.volume.setData(bars.map(volume));
-      if(!initial&&range&&shift>0) {
-        // Keep the zoomed-out slots in view as earlier bars fill them.
+      const followedNewBar=frame!=='3m'&&eventAt===undefined&&mostRecent&&old.length&&
+        mostRecent.openAt>old[old.length-1].openAt&&range&&range.to>=old.length-1;
+      if(!initial&&range&&followedNewBar) {
+        const delta=bars.length-old.length;
+        h.api.timeScale().setVisibleLogicalRange({from:(range.from+delta) as Logical,to:(range.to+delta) as Logical});
+      } else if(!initial&&range&&!expanded&&shift>=0) {
+        // Keep the spacing of the logical slots as the compact chart backfills.
         h.api.timeScale().setVisibleLogicalRange({from:(range.from+shift) as Logical,to:(range.to+shift) as Logical});
       } else if(!initial&&viewport&&bars.length) h.api.timeScale().setVisibleRange(viewport);
     }
     previous.current=bars;
     if(initial) {
       viewportRevision.current=windowRevision;
-      h.api.timeScale().setVisibleLogicalRange({from:Math.max(0,bars.length-windowBars),to:bars.length+3});
+      const from=bars.length-windowBars;
+      const left=expanded?(bars.length<30?bars.length-30:Math.max(0,from)):from;
+      h.api.timeScale().setVisibleLogicalRange({from:left,to:bars.length+3});
     }
     const active=new Set(bars.map(b=>b.openAt));
     h.marks.setMarkers([...new Map(signals.map(s=>[s.id,s])).values()].filter(s=>active.has(frameBucket(s.marketAt,frame))).map(s=>({
@@ -178,46 +263,36 @@ export function MarketChart({bars,signals,expanded=false,oi=emptyOi,liq=emptyLiq
   useEffect(()=>{
     const h=handles.current;
     if(!h) return;
+    h.drawingLayer.update(drawings);
     const lines:IPriceLine[]=[];
-    const trends:ISeriesApi<'Line'>[]=[];
     for(const {value} of drawings) {
-      if(value.kind==='level') lines.push(h.candles.createPriceLine({price:+value.price,color:'#f5c477',lineWidth:1,axisLabelVisible:true}));
-      else {
-        const [first,last]=[value.from,value.to].sort((a,b)=>a.time-b.time);
-        if(eventAt!==undefined&&first.time>eventAt) continue;
-        const end=eventAt!==undefined&&last.time>eventAt
-          ?{time:eventAt,price:String(Number(first.price)+(Number(last.price)-Number(first.price))*(eventAt-first.time)/(last.time-first.time))}
-          :last;
-        const series=h.api.addSeries(LineSeries,{color:'#f5c477',lineWidth:1,priceLineVisible:false,lastValueVisible:false,
-          crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null,priceFormat:format.current?.price});
-        const sameCandle=frameBucket(first.time,frame)===frameBucket(end.time,frame);
-        const points=[first,end].map(p=>({time:seconds(sameCandle&&eventAt===undefined?p.time:frameBucket(p.time,frame)),value:+p.price}));
-        if(points[0].time!==points[1].time) series.setData(points);
-        trends.push(series);
-      }
+      if(value.kind==='level') lines.push(h.candles.createPriceLine({price:+value.price,color:drawingColors[value.color??'white'],
+        lineVisible:false,axisLabelVisible:true}));
     }
     return ()=>{
       if(handles.current!==h) return;
       for(const line of lines) h.candles.removePriceLine(line);
-      for(const trend of trends) h.api.removeSeries(trend);
     };
   },[drawings,expanded,frame,eventAt]);
+  useEffect(()=>{handles.current?.refreshDraft();},[draft,expanded,frame]);
   useEffect(()=>{if(focus) handles.current?.api.timeScale().scrollToRealTime();},[focus]);
-  return <div className={'chart'+(expanded?' expanded':'')} aria-label="Свечи и оборот, МСК">
+  return <div className={'chart'+(expanded?' expanded':'')} aria-label="Свечи и оборот, МСК" data-drawing-chart={tools?true:undefined}>
     <div className="chart-surface" ref={host}/>
     {eventAt!==undefined&&<div ref={eventGuide} className="chart-event-guide" hidden aria-label="Момент сигнала"/>}
     {measurement&&<RulerOverlay measurement={measurement}/>}
+    {tools}
   </div>;
 }
 
 function RulerOverlay({measurement}:{measurement:PriceMeasurement}) {
-  const {from,to,direction,label,labelLeft,labelTop}=measurement;
+  const {from,to,direction,label,elapsed,labelLeft,labelTop}=measurement;
   const x=to.x-from.x;
   const y=to.y-from.y;
   return <div className={'chart-ruler '+direction}>
+    <span className="chart-ruler-area" style={{left:Math.min(from.x,to.x),top:Math.min(from.y,to.y),width:Math.abs(x),height:Math.abs(y)}}/>
     <span className="chart-ruler-line" style={{left:from.x,top:from.y,width:Math.hypot(x,y),transform:'rotate('+Math.atan2(y,x)+'rad)'}}/>
     <span className="chart-ruler-point" style={{left:from.x,top:from.y}}/>
     <span className="chart-ruler-point" style={{left:to.x,top:to.y}}/>
-    <output data-testid="price-ruler" aria-live="off" style={{left:labelLeft,top:labelTop}}>{label}</output>
+    <output data-testid="price-ruler" aria-live="off" style={{left:labelLeft,top:labelTop}}><b>{label}</b><span>{elapsed}</span></output>
   </div>;
 }

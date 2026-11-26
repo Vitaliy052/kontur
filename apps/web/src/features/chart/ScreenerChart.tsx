@@ -2,23 +2,32 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import type {Bar} from '../../../../../packages/contracts/src/market.ts';
 import type {Chart,Signal} from '../../../../../packages/contracts/src/wire.ts';
 import type {ChartFrame} from '../../../../../packages/contracts/src/time.ts';
-import {MarketChart} from './MarketChart.tsx';
+import type {RuleId} from '../../../../../packages/contracts/src/settings.ts';
+import {DrawingChart} from './DrawingTools.tsx';
 import {fetchChartArchive,mergeChartBars} from './chart-data.ts';
-import {useNativeChart} from './use-native-chart.ts';
+import {useChartHistory} from './use-chart-history.ts';
+import {useLiveBars} from './use-live-bars.ts';
 
 const empty:Bar[]=[];
+const windowBars=60;
 type History={bars:Bar[];signals:Signal[];nextBefore:number|null};
 
-export function ScreenerChart({id,chart,signals,frame='3m'}:{id:string;chart?:Chart;signals:Signal[];frame?:ChartFrame}) {
+export function ScreenerChart({id,chart,signals,hiddenRules,frame='3m'}:{
+  id:string;chart?:Chart;signals:Signal[];hiddenRules:ReadonlySet<RuleId>;frame?:ChartFrame;
+}) {
   const [history,setHistory]=useState<History>();
   const request=useRef<AbortController|null>(null);
   const retryAfter=useRef(0);
   useEffect(()=>()=>request.current?.abort(),[]);
-  const native=useNativeChart(id,frame,200);
-  const current=(frame==='3m'?chart:native?.chart)?.bars??empty;
-  const bars=useMemo(()=>history?.bars.length?mergeChartBars(history.bars,current):current,[history?.bars,current]);
+  const snapshot=chart?.bars??empty;
+  const needsHistory=frame!=='3m'||snapshot.length<windowBars;
+  const initial=useChartHistory(id,frame,frame==='3m'?100:200,needsHistory&&(frame!=='3m'||chart!==undefined));
+  const fetched=initial?.chart?.bars??empty;
+  const current=useMemo(()=>frame==='3m'?mergeChartBars(fetched,snapshot):fetched,[frame,fetched,snapshot]);
+  const archived=useMemo(()=>history?.bars.length?mergeChartBars(history.bars,current):current,[history?.bars,current]);
+  const bars=useLiveBars(archived,frame==='3m'?undefined:snapshot.at(-1),frame,initial?.chart?.history?.asOf);
   const before=history?history.nextBefore:current[0]?.openAt;
-  const markers=[...(history?.signals??[]),...signals];
+  const markers=[...history?.signals??[],...initial?.chart?.signals??[],...signals].filter(signal=>!hiddenRules.has(signal.ruleId));
 
   async function loadEarlier() {
     if(before==null||request.current||Date.now()<retryAfter.current) return;
@@ -44,9 +53,9 @@ export function ScreenerChart({id,chart,signals,frame='3m'}:{id:string;chart?:Ch
   }
 
   const earlier=before==null?undefined:()=>void loadEarlier();
-  if(frame!=='3m'&&!bars.length) return <div className="chart chart-placeholder">
-    {native?.unavailable?'История временно недоступна':native?.chart?'Свечей пока нет':'Загружаю свечи…'}
+  if((needsHistory&&!initial?.chart&&!initial?.unavailable)||!current.length) return <div className="chart chart-placeholder">
+    {initial?.unavailable?'История временно недоступна':initial?.chart?'Свечей пока нет':'Загружаю свечи…'}
   </div>;
-  return <MarketChart bars={bars} signals={markers} tickSize={native?.chart?.tickSize??chart?.tickSize}
-    frame={frame} onEarlier={earlier} onZoomOut={history?undefined:earlier}/>;
+  return <DrawingChart id={id} bars={bars} signals={markers} tickSize={initial?.chart?.tickSize??chart?.tickSize}
+    frame={frame} windowBars={windowBars} onEarlier={earlier} onZoomOut={history?undefined:earlier}/>;
 }

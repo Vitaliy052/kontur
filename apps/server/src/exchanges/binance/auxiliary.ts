@@ -1,10 +1,18 @@
 import {Decimal} from '../../market/decimal.ts';
 import {z} from 'zod';
-import {decimalText,instrumentId,symbolSchema,timeSchema} from '../../../../../packages/contracts/src/market.ts';
+import {decimalText,instrumentId,signedDecimalText,symbolSchema,timeSchema} from '../../../../../packages/contracts/src/market.ts';
+import type {FundingQuote} from '../../../../../packages/contracts/src/market.ts';
 import type {OiPoint} from '../../../../../packages/contracts/src/wire.ts';
 import type {MarketObservation} from '../adapter.ts';
 
 const markSchema=z.object({e:z.literal('markPriceUpdate'),E:timeSchema,s:symbolSchema,p:decimalText,st:z.literal(1).optional()});
+const premiumIndex=z.object({symbol:symbolSchema,lastFundingRate:signedDecimalText.transform(Number),nextFundingTime:timeSchema});
+export function binanceFunding(rows:unknown[]):Map<string,FundingQuote> {
+  return new Map(rows.flatMap(raw=>{
+    const row=premiumIndex.safeParse(raw);
+    return row.success&&row.data.nextFundingTime>0?[[row.data.symbol,{rate:row.data.lastFundingRate,nextAt:row.data.nextFundingTime}]]:[];
+  }));
+}
 const liquidationSchema=z.object({e:z.literal('forceOrder'),st:z.literal(1).optional(),
   o:z.object({s:symbolSchema,S:z.enum(['SELL','BUY']),ap:decimalText,z:decimalText,T:timeSchema})});
 export function binanceMark(data:unknown,receivedAt:number):MarketObservation|null {

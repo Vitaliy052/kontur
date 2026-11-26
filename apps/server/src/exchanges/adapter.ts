@@ -1,4 +1,4 @@
-import type {Bar,Exchange,Instrument,Trade} from '../../../../packages/contracts/src/market.ts';
+import type {Bar,Exchange,FundingQuote,Instrument,Trade} from '../../../../packages/contracts/src/market.ts';
 import type {ChartFrame} from '../../../../packages/contracts/src/time.ts';
 import type {OiPoint,LiqPoint} from '../../../../packages/contracts/src/wire.ts';
 
@@ -10,6 +10,7 @@ export type Stream = {ready:Promise<void>; done:Promise<string>; close():void};
 export interface Adapter {
   readonly exchange:Exchange;
   loadUniverse(signal:AbortSignal):Promise<Instrument[]>;
+  loadFunding(signal:AbortSignal):Promise<Map<string,FundingQuote>>;
   loadHistory(symbol:string,before:number,limit:number,signal:AbortSignal):Promise<Bar[]>;
   loadChartBars?(symbol:string,before:number,limit:number,signal:AbortSignal,frame:ChartFrame):Promise<Bar[]>;
   loadOiHistory?(symbol:string,before:number,limit:number,signal:AbortSignal):Promise<OiPoint[]>;

@@ -66,9 +66,9 @@ export class CandleSeries {
     const price=new Decimal(t.price);
     const edge=this.edges.get(at);
     this.edges.set(at,{first:edge?.first??t.eventAt,last:t.eventAt});
-    const next:Bar=current ? {...current,close:t.price,high:Decimal.max(current.high,price).toFixed(),low:Decimal.min(current.low,price).toFixed(),
+    const next:Bar=current ? {...current,close:t.price,lastTradeAt:t.eventAt,high:Decimal.max(current.high,price).toFixed(),low:Decimal.min(current.low,price).toFixed(),
       turnover:new Decimal(current.turnover).plus(t.quoteTurnover).toFixed(),revision:current.revision+1}
-      : {openAt:at,open:t.price,high:t.price,low:t.price,close:t.price,turnover:t.quoteTurnover,final:false,
+      : {openAt:at,open:t.price,high:t.price,low:t.price,close:t.price,lastTradeAt:t.eventAt,turnover:t.quoteTurnover,final:false,
         quality:this.observedAt<=at?'complete':'partial',revision:(this.bars.get(at)?.revision??0)+1};
     changed.push(next);
     for(const bar of changed) this.bars.set(bar.openAt,bar);

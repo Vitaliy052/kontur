@@ -15,6 +15,7 @@ import {bucket} from '../../../packages/contracts/src/market.ts';
 import {runReplay} from '../../../tools/replay/run.ts';
 import {createTrace} from '../../../tools/replay/session.ts';
 import {limitArchiveRequests,queueNativeRequests} from './market/chart-history.ts';
+import {createInstrumentMetrics} from './market/instrument-metrics.ts';
 import type {Adapter} from './exchanges/adapter.ts';
 
 const host=process.env.HOST??'127.0.0.1';
@@ -74,7 +75,8 @@ if(trace) {
   engine.trace=trace;
   trace.write({kind:'profile',at:Date.now(),settings:engine.settings});
 }
-registerOwnerRoutes(app,store,engine);
+registerOwnerRoutes(app,store,engine,createInstrumentMetrics(store,native,mode==='live'
+  ?exchange=>adapters[exchange].loadFunding(AbortSignal.any([stop.signal,AbortSignal.timeout(12_000)])):undefined));
 const listings=registerListings(app,pool);
 const webRoot=fileURLToPath(new URL('../../web/dist/',import.meta.url));
 await access(webRoot);

@@ -1,14 +1,24 @@
 type Point={x:number;y:number};
 type Plot={left:number;top:number;width:number;height:number};
-export type PriceMeasurement={from:Point;to:Point;label:string;direction:'up'|'down'|'flat';labelLeft:number;labelTop:number};
+export type PriceMeasurement={from:Point;to:Point;label:string;elapsed:string;direction:'up'|'down'|'flat';labelLeft:number;labelTop:number};
 
 const percent=new Intl.NumberFormat('ru-RU',{style:'percent',signDisplay:'exceptZero',minimumFractionDigits:2,maximumFractionDigits:2});
 export const priceChangeLabel=(start:number,end:number)=>percent.format((end-start)/start);
+export function elapsedLabel(start:number,end:number) {
+  let remaining=Math.floor(Math.abs(end-start)/1000);
+  const parts:string[]=[];
+  for(const [size,suffix] of [[86400,'д'],[3600,'ч'],[60,'мин'],[1,'с']] as const) {
+    const count=Math.floor(remaining/size);
+    if(count) parts.push(count+' '+suffix);
+    remaining%=size;
+  }
+  return parts.join(' ')||'0 с';
+}
 
 export function bindPriceRuler(host:HTMLElement,plotBounds:()=>Plot|null,
-    priceAt:(y:number)=>number|null,yAt:(price:number)=>number|null,
+    priceAt:(y:number)=>number|null,yAt:(price:number)=>number|null,timeAt:(x:number)=>number|null,xAt:(time:number)=>number|null,
     show:(measurement:PriceMeasurement|null)=>void) {
-  let active:{id:number;x:number;price:number}|null=null;
+  let active:{id:number;price:number;time:number}|null=null;
   const listeners=new AbortController();
   const capture={capture:true,signal:listeners.signal};
   const clamp=(value:number,extent:number)=>Math.min(Math.max(0,value),extent);
@@ -25,15 +35,21 @@ export function bindPriceRuler(host:HTMLElement,plotBounds:()=>Plot|null,
     const area=host.getBoundingClientRect();
     const offsetX=plot.left-area.left;
     const offsetY=plot.top-area.top;
+    const startX=xAt(active.time);
     const startY=yAt(active.price);
     const endPrice=priceAt(y);
-    if(startY===null||endPrice===null||!Number.isFinite(endPrice)) return;
+    const endTime=timeAt(x);
+    if(startX===null||startY===null||endPrice===null||endTime===null||!Number.isFinite(endPrice)) return;
     const to={x:offsetX+x,y:offsetY+y};
-    show({from:{x:active.x,y:offsetY+clamp(startY,plot.height)},to,
+    const from={x:offsetX+clamp(startX,plot.width),y:offsetY+clamp(startY,plot.height)};
+    const top=Math.min(from.y,to.y)-offsetY;
+    const margin=Math.min(80,plot.width/2);
+    show({from,to,
       label:priceChangeLabel(active.price,endPrice),
+      elapsed:elapsedLabel(active.time,endTime),
       direction:endPrice>active.price?'up':endPrice<active.price?'down':'flat',
-      labelLeft:Math.max(6,Math.min(to.x+10,offsetX+plot.width-88)),
-      labelTop:offsetY+(y>=30?y-27:y+9),
+      labelLeft:Math.max(offsetX+margin,Math.min((from.x+to.x)/2,offsetX+plot.width-margin)),
+      labelTop:offsetY+(top>=26?top-25:top+4),
     });
   }
 
@@ -47,9 +63,9 @@ export function bindPriceRuler(host:HTMLElement,plotBounds:()=>Plot|null,
     event.preventDefault();
     event.stopPropagation();
     const price=priceAt(y);
-    if(price===null||price<=0||!Number.isFinite(price)) return;
-    const area=host.getBoundingClientRect();
-    active={id:event.pointerId,price,x:event.clientX-area.left};
+    const time=timeAt(x);
+    if(price===null||price<=0||time===null||!Number.isFinite(price)) return;
+    active={id:event.pointerId,price,time};
     host.setPointerCapture(event.pointerId);
     draw(plot,x,y);
   },capture);

@@ -1,14 +1,15 @@
 import {Decimal} from '../../market/decimal.ts';
 import {parse,isLosslessNumber} from 'lossless-json';
 import {z} from 'zod';
-import {chartBarSchema,decimalText,instrumentId,symbolSchema,tradeSchema} from '../../../../../packages/contracts/src/market.ts';
+import {chartBarSchema,decimalText,instrumentId,signedDecimalText,symbolSchema,tradeSchema} from '../../../../../packages/contracts/src/market.ts';
 import type {Bar,Instrument,Trade} from '../../../../../packages/contracts/src/market.ts';
 import {frameBucket,frameMs,type ChartFrame} from '../../../../../packages/contracts/src/time.ts';
 
 const catalogRow=z.object({symbol:symbolSchema,baseAsset:z.string(),marginAsset:z.literal('USDT'),quoteAsset:z.literal('USDT'),
   contractType:z.literal('PERPETUAL'),status:z.literal('TRADING'),underlyingType:z.literal('COIN'),
   filters:z.array(z.object({filterType:z.string(),tickSize:decimalText.optional(),stepSize:decimalText.optional()}))});
-const ticker=z.object({symbol:symbolSchema,lastPrice:decimalText,quoteVolume:decimalText});
+const ticker=z.object({symbol:symbolSchema,lastPrice:decimalText,quoteVolume:decimalText,
+  priceChangePercent:signedDecimalText.transform(Number).optional().catch(undefined)});
 export function binanceCatalog(rows:unknown[],tickers:unknown[],updatedAt:number):Instrument[] {
   const stats=new Map<string,z.infer<typeof ticker>>();
   for(const raw of tickers) {
@@ -24,7 +25,7 @@ export function binanceCatalog(rows:unknown[],tickers:unknown[],updatedAt:number
     if(!tickSize||!qtyStep) return [];
     const t=stats.get(row.symbol);
     return [{id:instrumentId('binance',row.symbol),exchange:'binance',symbol:row.symbol,base:row.baseAsset,tickSize,qtyStep,
-      price:t?.lastPrice??null,turnover24h:t?.quoteVolume??null,updatedAt}];
+      price:t?.lastPrice??null,turnover24h:t?.quoteVolume??null,priceChange24h:t?.priceChangePercent??null,updatedAt}];
   });
 }
 const rawTrade=z.object({e:z.literal('aggTrade'),s:symbolSchema,p:decimalText,q:decimalText,

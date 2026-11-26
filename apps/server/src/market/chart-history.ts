@@ -40,16 +40,8 @@ export async function loadChartPage(local:Bar[],options:{now:number;before?:numb
 }
 
 export function limitArchiveRequests(load:ArchiveSource):ArchiveSource {
-  const inFlight=new Map<string,Promise<Bar[]>>();
-  return (id,before,limit)=>{
-    const key=id+'|'+before+'|'+limit;
-    const pending=inFlight.get(key);
-    if(pending) return pending;
-    if(inFlight.size>=4) return Promise.reject(Error('Слишком много запросов истории'));
-    const result=load(id,before,limit).finally(()=>inFlight.delete(key));
-    inFlight.set(key,result);
-    return result;
-  };
+  const queued=queueNativeRequests(load);
+  return (id,before,limit)=>queued(id,before,limit,'3m');
 }
 
 export async function loadNativeChartPage(options:{now:number;before?:number;limit:number;days:number;frame:ChartFrame;page?:PageSource}) {
@@ -76,6 +68,7 @@ export async function loadNativeChartPage(options:{now:number;before?:number;lim
     }
   }
   if(cursor===from&&from>floor&&bars.length) history.nextBefore=from;
+  if(options.before===undefined&&bars.length) history.asOf=now;
   return {bars:[...new Map(bars.map(bar=>[bar.openAt,bar])).values()].sort((a,b)=>a.openAt-b.openAt),history};
 }
 
@@ -95,8 +88,10 @@ export function queueNativeRequests(load:NativeChartSource):NativeChartSource {
       const run=()=>{
         active++;
         void Promise.resolve().then(()=>load(id,before,limit,frame)).then(bars=>{
-          cache.set(key,{bars,expires:Date.now()+3000});
-          if(cache.size>128) cache.delete(cache.keys().next().value!);
+          if(before<=frameBucket(Date.now(),frame)) {
+            cache.set(key,{bars,expires:Date.now()+3000});
+            if(cache.size>128) cache.delete(cache.keys().next().value!);
+          }
           resolve(bars);
         },reject).finally(()=>{
           pending.delete(key);

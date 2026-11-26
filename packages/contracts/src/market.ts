@@ -5,6 +5,7 @@ import type {RuleId} from './settings.ts';
 export {bucket,intervalMs} from './time.ts';
 
 export const decimalText = z.string().regex(/^\d{1,32}(\.\d{1,24})?$/);
+export const signedDecimalText = z.string().regex(/^-?\d{1,32}(\.\d{1,24})?$/);
 export const exchangeSchema = z.enum(['binance','bybit']);
 export type Exchange = z.infer<typeof exchangeSchema>;
 export const symbolSchema = z.string().regex(/^[A-Z0-9]{2,40}$/);
@@ -16,6 +17,7 @@ const baseBarSchema = z.object({
   open: decimalText, high: decimalText, low: decimalText, close: decimalText,
   turnover: decimalText, final: z.boolean(), revision: z.number().int().nonnegative(),
   quality: qualitySchema,
+  lastTradeAt: timeSchema.optional(),
 });
 export const chartBarSchema=(frame:ChartFrame)=>baseBarSchema.extend({openAt:timeSchema.refine(t=>t%frameMs(frame)===0)});
 export const barSchema=chartBarSchema('3m');
@@ -29,8 +31,11 @@ export const tradeSchema = z.object({
 export type Trade = z.infer<typeof tradeSchema>;
 export type Instrument = {
   id:string; exchange:Exchange; symbol:string; base:string; tickSize:string; qtyStep:string;
-  price:string | null; turnover24h:string | null; updatedAt:number;
+  price:string | null; turnover24h:string | null; priceChange24h?:number|null; updatedAt:number;
 };
+export type FundingQuote = {rate:number;nextAt:number};
+export type InstrumentMetrics = {turnover24h:string|null;priceChange24h:number|null;natr5m:number|null;
+  correlationBtc:number|null;funding:FundingQuote|null};
 export const instrumentId = (exchange:Exchange,symbol:string) => exchange+':usdt-perp:'+symbol;
 export type SourceState = {
   state:'connecting'|'subscribing'|'warming'|'live'|'recovering'|'off'; at:number; active:number; selected:number; ready:number;

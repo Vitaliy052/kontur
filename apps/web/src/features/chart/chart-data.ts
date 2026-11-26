@@ -29,6 +29,26 @@ export function mergeChartBars(older:Bar[]=[],current:Bar[]=[]) {
   return [...merged.values()].sort((a,b)=>a.openAt-b.openAt);
 }
 
+export function projectLiveBars(bars:Bar[],quote:Bar|undefined,frame:ChartFrame,previous?:Bar,asOf=0):Bar[] {
+  if(frame==='3m'||quote?.lastTradeAt===undefined) return bars;
+  if(quote.lastTradeAt<asOf) return bars;
+  const openAt=frameBucket(quote.lastTradeAt,frame);
+  const last=bars.at(-1);
+  if(last&&(last.openAt>openAt||(last.openAt===openAt&&last.final))) return bars;
+  const close=quote.close;
+  const prior=previous?.openAt===openAt?previous:undefined;
+  if(last?.openAt===openAt) {
+    const high=maxPrice(maxPrice(last.high,prior?.high??close),close);
+    const low=minPrice(minPrice(last.low,prior?.low??close),close);
+    if(last.close===close&&last.high===high&&last.low===low) return bars;
+    return [...bars.slice(0,-1),{...last,close,high,low}];
+  }
+  return [...bars,{openAt,open:prior?.open??close,high:maxPrice(prior?.high??close,close),low:minPrice(prior?.low??close,close),
+    close,turnover:'0',final:false,quality:'partial',revision:0}];
+}
+const maxPrice=(a:string,b:string)=>+a>=+b?a:b;
+const minPrice=(a:string,b:string)=>+a<=+b?a:b;
+
 const decimals=(value:string)=>value.split('.')[1]?.replace(/0+$/,'').length??0;
 
 export function chartPriceFormat(bars:Bar[],tickSize?:string):PriceFormatBuiltIn {

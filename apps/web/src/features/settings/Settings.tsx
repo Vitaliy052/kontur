@@ -2,6 +2,7 @@ import {useState} from 'react';
 import {profile} from '../../../../../packages/contracts/src/profile.ts';
 import type {RuleId,SettingsVersion,Settings as Model} from '../../../../../packages/contracts/src/settings.ts';
 import {api,mutation} from '../../api.ts';
+import {DrawingHotkeySettings} from '../chart/DrawingTools.tsx';
 
 export const ruleLabels:Record<RuleId,string>={volume:'Всплеск объёма',price_fast:'Быстрый рост',price_slow:'Медленный рост',drop_fast:'Быстрое падение',
   drop_slow:'Медленное падение',oi:'Рост OI',liq:'Ликвидации',pump:'Памп'};
@@ -49,6 +50,7 @@ export function Settings({initial,csrf,onSaved}:{initial:SettingsVersion;csrf:st
       <div className="choices">{(['binance','bybit'] as const).map(exchange=><label key={exchange}><input type="checkbox" checked={value.exchanges.includes(exchange)}
         onChange={e=>update('exchanges',e.target.checked?[...value.exchanges,exchange]:value.exchanges.filter(x=>x!==exchange))}/>{exchange==='binance'?'Binance':'Bybit'}</label>)}</div>
     </section>
+    <DrawingHotkeySettings/>
     {(Object.keys(ruleLabels) as RuleId[]).map(rule=><section className="settings-block" key={rule}>
       <div className="section-title"><h2>{ruleLabels[rule]}</h2><label><input type="checkbox" checked={value[rule].enabled}
         onChange={e=>update(rule,{...value[rule],enabled:e.target.checked})}/> Включено</label></div>

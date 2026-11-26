@@ -1,13 +1,20 @@
 import {Decimal} from '../../market/decimal.ts';
 import {z} from 'zod';
-import {chartBarSchema,decimalText,instrumentId,symbolSchema,timeSchema,tradeSchema} from '../../../../../packages/contracts/src/market.ts';
-import type {Bar,Instrument} from '../../../../../packages/contracts/src/market.ts';
+import {chartBarSchema,decimalText,instrumentId,signedDecimalText,symbolSchema,timeSchema,tradeSchema} from '../../../../../packages/contracts/src/market.ts';
+import type {Bar,FundingQuote,Instrument} from '../../../../../packages/contracts/src/market.ts';
 import {frameBucket,frameMs,type ChartFrame} from '../../../../../packages/contracts/src/time.ts';
 import type {OiPoint} from '../../../../../packages/contracts/src/wire.ts';
 import type {MarketObservation} from '../adapter.ts';
 
 const positiveDecimal=decimalText.refine(value=>/[1-9]/.test(value));
 const timeText=z.string().regex(/^\d+$/).transform(Number).pipe(timeSchema);
+const funding=z.object({symbol:symbolSchema,fundingRate:signedDecimalText.transform(Number),nextFundingTime:timeText});
+export function bybitFunding(rows:unknown[]):Map<string,FundingQuote> {
+  return new Map(rows.flatMap(raw=>{
+    const row=funding.safeParse(raw);
+    return row.success&&row.data.nextFundingTime>0?[[row.data.symbol,{rate:row.data.fundingRate,nextAt:row.data.nextFundingTime}]]:[];
+  }));
+}
 const ExactDecimal=Decimal.clone({precision:112});
 const instrument=z.object({
   symbol:symbolSchema,baseCoin:z.string().min(1),quoteCoin:z.literal('USDT'),settleCoin:z.literal('USDT'),
@@ -15,7 +22,8 @@ const instrument=z.object({
   underlyingTicker:z.literal('').optional(),marketRegion:z.literal('').optional(),symbolType:z.enum(['','innovation']).optional(),
   priceFilter:z.object({tickSize:positiveDecimal}),lotSizeFilter:z.object({qtyStep:positiveDecimal}),
 });
-const tickerStats=z.object({symbol:symbolSchema,lastPrice:positiveDecimal,turnover24h:decimalText});
+const tickerStats=z.object({symbol:symbolSchema,lastPrice:positiveDecimal,turnover24h:decimalText,
+  price24hPcnt:signedDecimalText.transform(value=>new Decimal(value).times(100).toNumber()).optional().catch(undefined)});
 
 export function bybitCatalog(rows:unknown[],tickers:unknown[],updatedAt:number):Instrument[] {
   const stats=new Map<string,z.infer<typeof tickerStats>>();
@@ -32,7 +40,7 @@ export function bybitCatalog(rows:unknown[],tickers:unknown[],updatedAt:number):
     result.set(row.symbol,{
       id:instrumentId('bybit',row.symbol),exchange:'bybit',symbol:row.symbol,base:row.baseCoin,
       tickSize:row.priceFilter.tickSize,qtyStep:row.lotSizeFilter.qtyStep,
-      price:ticker?.lastPrice??null,turnover24h:ticker?.turnover24h??null,updatedAt,
+      price:ticker?.lastPrice??null,turnover24h:ticker?.turnover24h??null,priceChange24h:ticker?.price24hPcnt??null,updatedAt,
     });
   }
   return [...result.values()];

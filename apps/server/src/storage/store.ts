@@ -102,12 +102,26 @@ export class Store {
         (SELECT DISTINCT ON(instrument_id) value,seq FROM signals ORDER BY instrument_id,seq DESC) picked),'[]') AS signals`);
     return {cursor:Number(row.seq),signals:row.signals};
   }
+  async screenerSignals():Promise<{cursor:number;signals:Signal[];signalAlternatives:Signal[]}> {
+    const {rows:[row]}=await this.pool.query(`SELECT (SELECT seq FROM feed_counter) AS seq,
+      COALESCE((SELECT jsonb_agg(value ORDER BY seq DESC) FROM
+        (SELECT DISTINCT ON(instrument_id,rule_id) value,seq FROM signals ORDER BY instrument_id,rule_id,seq DESC) picked),'[]') AS signals`);
+    const seen=new Set<string>();
+    const signals:Signal[]=[],signalAlternatives:Signal[]=[];
+    for(const signal of row.signals as Signal[]) {
+      if(seen.has(signal.instrumentId)) signalAlternatives.push(signal);
+      else signals.push(signal);
+      seen.add(signal.instrumentId);
+    }
+    return {cursor:Number(row.seq),signals,signalAlternatives};
+  }
   async bars(instrumentId:string,before:number,limit:number):Promise<Bar[]> {
     const {rows}=await this.pool.query('SELECT value FROM bars WHERE instrument_id=$1 AND open_at<$2 ORDER BY open_at DESC LIMIT $3',[instrumentId,before,limit]);
     return rows.reverse().map(row=>row.value);
   }
-  async chartInstrument(id:string):Promise<{tickSize:string;status:string}|undefined> {
-    const {rows:[row]}=await this.pool.query(`SELECT value->>'tickSize' AS "tickSize",status FROM instruments WHERE id=$1`,[id]);
+  async chartInstrument(id:string):Promise<{tickSize:string;status:string;turnover24h:string|null;priceChange24h:number|null}|undefined> {
+    const {rows:[row]}=await this.pool.query(`SELECT value->>'tickSize' AS "tickSize",status,
+      value->>'turnover24h' AS "turnover24h",value->'priceChange24h' AS "priceChange24h" FROM instruments WHERE id=$1`,[id]);
     return row;
   }
   async saveBars(instrumentId:string,bars:Bar[]) {

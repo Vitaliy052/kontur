@@ -1,5 +1,5 @@
 import {binanceBars,binanceCatalog,binanceTrade} from './normalize.ts';
-import {binanceLiquidation,binanceMark,binanceOi,binanceOiHistory} from './auxiliary.ts';
+import {binanceFunding,binanceLiquidation,binanceMark,binanceOi,binanceOiHistory} from './auxiliary.ts';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {frameBucket,type ChartFrame} from '../../../../../packages/contracts/src/time.ts';
 import {RestClient} from '../rest.ts';
@@ -21,6 +21,9 @@ export function binanceAdapter(config=binanceTransport):Adapter {
   }
   return {
     exchange:'binance',
+    async loadFunding(signal) {
+      return binanceFunding(await rest.get<unknown[]>('/fapi/v1/premiumIndex',10,signal));
+    },
     async loadUniverse(signal) {
       const info=await rest.get<{symbols:unknown[]}>('/fapi/v1/exchangeInfo',1,signal);
       const tickers=await rest.get<unknown[]>('/fapi/v1/ticker/24hr',40,signal);

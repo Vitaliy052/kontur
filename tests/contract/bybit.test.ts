@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {WebSocketServer} from 'ws';
 import {expect,it,vi} from 'vitest';
 import {bybitAdapter,bybitTransport} from '../../apps/server/src/exchanges/bybit/adapter.ts';
-import {bybitMessages} from '../../apps/server/src/exchanges/bybit/normalize.ts';
+import {bybitFunding,bybitMessages} from '../../apps/server/src/exchanges/bybit/normalize.ts';
 import type {MarketObservation} from '../../apps/server/src/exchanges/adapter.ts';
 import {CandleSeries} from '../../apps/server/src/market/candles.ts';
 
@@ -17,6 +17,10 @@ const ticker=JSON.parse(sample.ws.frames.ticker.raw);
 const recordedAt=sample.ws.frames.trade.receivedAt as number;
 const adapter=()=>bybitAdapter({...bybitTransport,weightPerMin:60_000});
 const signal=()=>new AbortController().signal;
+it('reads fractional funding and a string settlement timestamp from a Bybit ticker',()=>{
+  expect(bybitFunding([ticker.data]).get('BTCUSDT')).toEqual({rate:0.00004253,nextAt:1795622400000});
+  expect(bybitFunding([{...ticker.data,nextFundingTime:''}]).size).toBe(0);
+});
 
 it('loads the final catalog page and joins quote turnover for trading crypto USDT perpetuals',async()=>{
   const btc=catalog.result.list[0];
