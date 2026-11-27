@@ -172,13 +172,13 @@ export class Engine {
     const from=bars[0]?.openAt??until;
     const wantPanels=archive?.panels!==false;
     const livePanels=wantPanels?state?.rules.panels(from,until):undefined;
-    const panelsTask=wantPanels?(frame==='3m'?this.store.loadPanels(id,from,until)
-      :this.store.loadChartPanels(id,from,until,frameMs(frame),livePanels??{oi:[],liq:[]})):{oi:[],liq:[]};
+    const panelsTask=wantPanels?this.store.loadChartPanels(id,from,until,frameMs(frame),
+      livePanels??{oi:[],liq:[]},frame!=='3m'):{oi:[],liq:[]};
     const [signals,panels,gaps]=await Promise.all([this.store.markers(id,from,until),
       panelsTask,wantPanels?this.store.gaps(id,from,until):[]]);
     const merged=<T extends {time:number}>(a:T[],b:T[]=[])=>[...new Map([...a,...b].map(p=>[p.time,p])).values()].sort((a,b)=>a.time-b.time);
     return {instrumentId:id,bars,signals,
-      oi:frame==='3m'?merged(panels.oi,livePanels?.oi):panels.oi,liq:frame==='3m'?merged(panels.liq,livePanels?.liq):panels.liq,gaps,
+      oi:panels.oi,liq:frame==='3m'?merged(panels.liq,livePanels?.liq):panels.liq,gaps,
       tickSize:instrument?.tickSize,history:page?.history,
       status:state?(state.scanning?'Наблюдение':'Вне отбора'):'История'};
   }

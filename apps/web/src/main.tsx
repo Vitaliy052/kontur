@@ -1,10 +1,13 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
+import {usePreloadCharts} from './features/chart/recent-chart.ts';
 import type {FormEvent} from 'react';
 import {createRoot} from 'react-dom/client';
 import type {Bootstrap,Chart,ServerMessage,Signal} from '../../../packages/contracts/src/wire.ts';
 import type {Bar,Instrument,Exchange} from '../../../packages/contracts/src/market.ts';
 import type {RuleId,Workspace} from '../../../packages/contracts/src/settings.ts';
 import {ScreenerChart} from './features/chart/ScreenerChart.tsx';
+import {Watchlist} from './features/watchlist/Watchlist.tsx';
+import {mergeChartOi} from './features/chart/chart-data.ts';
 import {Timeframes} from './features/chart/Timeframes.tsx';
 import {chartFrames} from '../../../packages/contracts/src/time.ts';
 import type {ChartFrame} from '../../../packages/contracts/src/time.ts';
@@ -54,7 +57,7 @@ function mergeBars(existing:Bar[],incoming:Bar[]) {
 const mergePoints=<T extends {time:number}>(a:T[],b:T[])=>[...new Map([...a,...b].map(x=>[x.time,x])).values()]
   .sort((x,y)=>x.time-y.time).slice(-20_000);
 const blankChart=(id:string):Chart=>({instrumentId:id,bars:[],signals:[],oi:[],liq:[],status:'Наблюдение'});
-type Tab='screener'|'history'|'listings'|'settings';
+type Tab='screener'|'watchlist'|'history'|'listings'|'settings';
 type Detail={id:string;signal?:Signal;frame:ChartFrame;startLive?:boolean};
 function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
   const [data,setData]=useState<Bootstrap>();
@@ -75,6 +78,7 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
   });
   const [screenerSignals,setScreenerSignals]=useState<Signal[]>([]);
   const [detail,setDetail]=useState<Detail>();
+  const [watchId,setWatchId]=useState('');
   const [tab,setTab]=useState<Tab>('screener');
   const [recent,setRecent]=useState<Signal[]>([]);
   const [pumpRevisions,setPumpRevisions]=useState<Record<string,number>>({});
@@ -96,7 +100,10 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
   const signalsByInstrument=useMemo(()=>visibleSignals(screenerSignals,hiddenRules),[screenerSignals,hiddenRules]);
   const ranked=[...signalsByInstrument.keys()];
   const visible=visibleOrder(pins,ranked,filter,grid,paused?frozen.filter(id=>pins.includes(id)||signalsByInstrument.has(id)):null);
-  const subscribed=detail?[detail.id,...visible.filter(id=>id!==detail.id)].slice(0,9):visible;
+  const first=visible[0];
+  usePreloadCharts(tab==='screener'&&!detail&&charts[first]?.bars.length>=30?first:undefined,frame,undefined,false);
+  const subscribed=tab==='watchlist'?[detail?.id??watchId].filter(Boolean):
+    detail?[detail.id,...visible.filter(id=>id!==detail.id)].slice(0,9):visible;
   const idsKey=subscribed.join(',');
   activeIds.current=subscribed;
 
@@ -148,7 +155,7 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
               const incoming=message.chart;
               const pending=chartDeltas.current.get(incoming.instrumentId);
               return {...old,[incoming.instrumentId]:{...incoming,bars:mergeBars(incoming.bars,pending?.bars??[]),
-                oi:mergePoints(incoming.oi,pending?.oi??[]),liq:mergePoints(incoming.liq,pending?.liq??[])}};
+                oi:mergeChartOi(incoming.oi,pending?.oi).slice(-20_000),liq:mergePoints(incoming.liq,pending?.liq??[])}};
             });
             break;
           case 'chart.invalidate':
@@ -169,7 +176,7 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
             break;
           case 'chart.panels': {
             if(message.generation!==generation.current) break;
-            const patch=(chart:Chart)=>({...chart,oi:message.oi?mergePoints(chart.oi,[message.oi]):chart.oi,
+            const patch=(chart:Chart)=>({...chart,oi:message.oi?mergeChartOi(chart.oi,[message.oi]).slice(-20_000):chart.oi,
               liq:message.liq?mergePoints(chart.liq,[message.liq]):chart.liq});
             chartDeltas.current.set(message.instrumentId,patch(chartDeltas.current.get(message.instrumentId)??blankChart(message.instrumentId)));
             setCharts(old=>({...old,[message.instrumentId]:patch(old[message.instrumentId]??blankChart(message.instrumentId))}));
@@ -260,13 +267,13 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
   }
   return <DrawingProvider csrf={csrf}><div className="shell">
     <header className="top"><Brand/><nav aria-label="Разделы">{([
-      ['screener','Скринер'],['history','Журнал'],['listings','Листинги'],['settings','Настройки'],
+      ['screener','Скринер'],['watchlist','Список наблюдения'],['history','Журнал'],['listings','Листинги'],['settings','Настройки'],
     ] as const).map(([key,label])=><button key={key} className={tab===key?'active':''} onClick={()=>{setTab(key);setDetail(undefined);if(key==='history')setUnseen(0);}}>
       {label}{key==='history'&&unseen>0&&tab!=='history'?' · '+Math.min(unseen,99):''}</button>)}</nav>
       <div className="top-end"><span className={'live '+(connection==='В эфире'?'connected':'')}>{connection}</span><button onClick={()=>void logout()}>Выйти</button></div>
     </header>
-    <main className="content">
-      {tab!=='listings'&&<div className="toolbar"><div><h1>{{screener:'Скринер',history:'Журнал сигналов',settings:'Настройки'}[tab]}</h1>
+    <main className={'content'+(tab==='watchlist'?' content-watchlist':'')}>
+      {tab!=='listings'&&tab!=='watchlist'&&<div className="toolbar"><div><h1>{{screener:'Скринер',history:'Журнал сигналов',settings:'Настройки'}[tab]}</h1>
         {tab==='screener'&&<p>Бессрочные контракты USDT</p>}</div>
         {(tab==='screener'||tab==='history')&&<div className="segment" aria-label="Биржа">{['all','binance','bybit'].map(id=><button key={id} aria-pressed={filter===id} onClick={()=>{
           setFilter(id);if(tab==='screener') void saveWorkspace({exchanges:id==='all'?['binance','bybit']:[id as Exchange]});
@@ -299,6 +306,8 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
           onClick={()=>pin(value.id)}>+ {value.symbol} · {exchangeName(value.id)}{status==='trading'?'':' · архив'}</button>)}</div>
       </section>}
       {tab==='settings'&&data&&<Settings initial={data.settings} csrf={csrf} onSaved={settings=>setData(prev=>prev&&({...prev,settings}))}/>}
+      {tab==='watchlist'&&<Watchlist selected={watchId} onSelect={setWatchId} chart={charts[watchId]}
+        onOpen={(id,frame)=>setDetail({id,frame})}/>}
       {tab==='listings'&&<Listings csrf={csrf}/>}
       {tab==='history'&&<section className="journal">
         <div className="history-filters">

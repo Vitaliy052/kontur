@@ -1,6 +1,6 @@
 import {Decimal} from '../../market/decimal.ts';
 import {z} from 'zod';
-import {chartBarSchema,decimalText,instrumentId,signedDecimalText,symbolSchema,timeSchema,tradeSchema} from '../../../../../packages/contracts/src/market.ts';
+import {chartBarSchema,dailyPriceRange,decimalText,instrumentId,signedDecimalText,symbolSchema,timeSchema,tradeSchema} from '../../../../../packages/contracts/src/market.ts';
 import type {Bar,FundingQuote,Instrument} from '../../../../../packages/contracts/src/market.ts';
 import {frameBucket,frameMs,type ChartFrame} from '../../../../../packages/contracts/src/time.ts';
 import type {OiPoint} from '../../../../../packages/contracts/src/wire.ts';
@@ -23,6 +23,7 @@ const instrument=z.object({
   priceFilter:z.object({tickSize:positiveDecimal}),lotSizeFilter:z.object({qtyStep:positiveDecimal}),
 });
 const tickerStats=z.object({symbol:symbolSchema,lastPrice:positiveDecimal,turnover24h:decimalText,
+  highPrice24h:decimalText.optional().catch(undefined),lowPrice24h:decimalText.optional().catch(undefined),
   price24hPcnt:signedDecimalText.transform(value=>new Decimal(value).times(100).toNumber()).optional().catch(undefined)});
 
 export function bybitCatalog(rows:unknown[],tickers:unknown[],updatedAt:number):Instrument[] {
@@ -40,7 +41,8 @@ export function bybitCatalog(rows:unknown[],tickers:unknown[],updatedAt:number):
     result.set(row.symbol,{
       id:instrumentId('bybit',row.symbol),exchange:'bybit',symbol:row.symbol,base:row.baseCoin,
       tickSize:row.priceFilter.tickSize,qtyStep:row.lotSizeFilter.qtyStep,
-      price:ticker?.lastPrice??null,turnover24h:ticker?.turnover24h??null,priceChange24h:ticker?.price24hPcnt??null,updatedAt,
+      price:ticker?.lastPrice??null,turnover24h:ticker?.turnover24h??null,priceChange24h:ticker?.price24hPcnt??null,
+      volatility24h:dailyPriceRange(ticker?.highPrice24h,ticker?.lowPrice24h),updatedAt,
     });
   }
   return [...result.values()];

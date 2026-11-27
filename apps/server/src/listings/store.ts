@@ -1,7 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import type {Pool,PoolClient} from 'pg';
-import type {BybitImport} from './bybit.ts';
-import type {Announcement,ListingExchange,ListingMarket,ListingTerms} from './normalize.ts';
+import type {Announcement,ImportResult,ListingExchange,ListingMarket,ListingTerms} from './normalize.ts';
 
 export type ListingInput=ListingTerms&{
   exchange:ListingExchange; title:string; url:string; publishTime:number|null; announcementId:string;
@@ -9,17 +8,24 @@ export type ListingInput=ListingTerms&{
 export type Listing=ListingInput&{id:string; source:'manual'|'official'; version:number; updatedAt:number};
 type Match=Listing&{linked:boolean};
 type SyncState='available'|'partial'|'unavailable'|'waiting';
+type SourceStatus={state:SyncState;lastSuccessAt:number|null;lastAttemptAt:number|null};
 export type ListingCalendar={
   upcoming:Listing[]; archive:Listing[]; hasMoreArchive:boolean;
-  reviews:(Announcement&{reason:string;events:Listing[]})[];
-  bybit:{state:SyncState;lastSuccessAt:number|null;lastAttemptAt:number|null};
-  binance:{state:'manual'};
+  reviews:(Announcement&{exchange:ListingExchange;reason:string;events:Listing[]})[];
+  bybit:SourceStatus;
+  binance:SourceStatus;
 };
 
 const announced=(event:Listing,now:number)=>
   ['announced','postponed'].includes(event.status)&&(event.startsAt===null||event.startsAt>=now);
+const undatedNoticeHorizon=30*86_400_000;
 const publicStatus=`value->>'status' IN ('announced','postponed')
-  AND ((value->>'startsAt')::bigint >= $1 OR value->>'startsAt' IS NULL)`;
+  AND CASE WHEN value->>'startsAt' IS NOT NULL THEN (value->>'startsAt')::bigint >= $1
+    ELSE NOT (
+      exchange='binance' AND value->>'source'='official'
+      AND COALESCE((value->>'publishTime')::bigint,(value->>'updatedAt')::bigint) < $1::bigint-${undatedNoticeHorizon}
+    )
+  END`;
 
 export class ListingStore {
   private readonly pool:Pool;
@@ -48,21 +54,25 @@ export class ListingStore {
       this.pool.query<{value:Listing}>(`SELECT value FROM listing_events WHERE NOT (${publicStatus})${filtered}
         ORDER BY COALESCE((value->>'startsAt')::bigint,(value->>'publishTime')::bigint,(value->>'updatedAt')::bigint) DESC,id LIMIT 31 OFFSET $4`,
       [...args,archiveOffset]),
-      this.pool.query<ListingCalendar['reviews'][number]>(`SELECT article.id,article.url,article.title,
+      this.pool.query<ListingCalendar['reviews'][number]>(`SELECT article.id,article.url,article.title,article.exchange,
         article.publish_time::float8 AS "publishTime",article.review AS reason,
-        COALESCE((SELECT jsonb_agg(event.value ORDER BY event.market,event.symbol) FROM listing_events event WHERE event.exchange='bybit'
+        COALESCE((SELECT jsonb_agg(event.value ORDER BY event.market,event.symbol) FROM listing_events event WHERE event.exchange=article.exchange
           AND (event.value->>'announcementId'=article.id OR EXISTS (SELECT FROM listing_event_announcements link
             WHERE link.event_id=event.id AND link.announcement_id=article.id))), '[]'::jsonb) AS events
         FROM listing_announcements article WHERE article.review IS NOT NULL AND article.reviewed_at IS NULL
         ORDER BY article.publish_time DESC NULLS LAST,article.id LIMIT 30`),
-      this.pool.query<{state:SyncState;lastSuccessAt:number|null;lastAttemptAt:number}>(`SELECT state,success_at::float8 AS "lastSuccessAt",
-        attempted_at::float8 AS "lastAttemptAt" FROM listing_sync WHERE exchange='bybit'`),
+      this.pool.query<SourceStatus&{exchange:ListingExchange}>(`SELECT exchange,state,success_at::float8 AS "lastSuccessAt",
+        attempted_at::float8 AS "lastAttemptAt" FROM listing_sync`),
     ]);
-    const checkpoint=sync.rows[0];
-    const bybit=checkpoint?{...checkpoint,state:now-checkpoint.lastAttemptAt>3*60*60*1000?'unavailable' as const:checkpoint.state}
-      : {state:'waiting' as const,lastSuccessAt:null,lastAttemptAt:null};
+    function source(exchange:ListingExchange):SourceStatus {
+      const checkpoint=sync.rows.find(row=>row.exchange===exchange);
+      if(!checkpoint) return {state:'waiting',lastSuccessAt:null,lastAttemptAt:null};
+      const {state,lastSuccessAt,lastAttemptAt}=checkpoint;
+      const staleAfter=exchange==='binance'?10*60_000:3*60*60_000;
+      return {state:lastAttemptAt!==null&&now-lastAttemptAt>staleAfter?'unavailable':state,lastSuccessAt,lastAttemptAt};
+    }
     return {upcoming:upcoming.rows.map(row=>row.value),archive:archive.rows.slice(0,30).map(row=>row.value),
-      hasMoreArchive:archive.rows.length>30,reviews:reviews.rows,bybit,binance:{state:'manual'}};
+      hasMoreArchive:archive.rows.length>30,reviews:reviews.rows,bybit:source('bybit'),binance:source('binance')};
   }
 
   async history(id:string) {
@@ -115,7 +125,7 @@ export class ListingStore {
         announced(event,now)||(event.startsAt!==null&&event.startsAt===input.startsAt)));
       if(duplicate) return {result:'conflict' as const};
       const listing=await this.save(client,input,'manual',now,previous);
-      if(input.exchange==='bybit') await this.markReviewed(client,input.announcementId,now);
+      await this.markReviewed(client,input.announcementId,now);
       return {result:'saved' as const,listing};
     });
   }
@@ -128,7 +138,7 @@ export class ListingStore {
     return this.transaction(client=>this.markReviewed(client,id,now));
   }
 
-  private async merge(client:PoolClient,input:ListingInput,now:number) {
+  private async merge(client:PoolClient,input:ListingInput,now:number,indexOnly:boolean) {
     const matches=await this.matches(client,input);
     const sameArticle=matches.find(event=>event.linked||event.announcementId===input.announcementId);
     const sameTime=input.startsAt===null ? undefined : matches.find(event=>event.startsAt===input.startsAt);
@@ -144,10 +154,13 @@ export class ListingStore {
     else if(previous.source==='official') {
       const currentArticle=previous.announcementId===input.announcementId;
       const newer=input.publishTime!==null&&(previous.publishTime===null||input.publishTime>previous.publishTime);
-      const canRevise=currentArticle||(newer&&(changedStatus||input.status==='launched'||
-        (previous.status==='announced'&&previous.startsAt===null&&input.startsAt!==null)));
+      const weakerStatus=indexOnly&&((input.status==='announced'&&previous.status!=='announced')||
+        (input.status==='launched'&&!newer&&(previous.status==='postponed'||previous.status==='cancelled')));
+      const canRevise=!weakerStatus&&(currentArticle||(newer&&(changedStatus||input.status==='launched'||
+        (previous.status==='announced'&&previous.startsAt===null&&input.startsAt!==null))));
       const revision={...input,
-        startsAt:input.startsAt??(input.status==='announced'||input.status==='launched'?previous.startsAt:null),
+        startsAt:indexOnly&&previous.status===input.status&&previous.startsAt!==null?previous.startsAt:
+          input.startsAt??(input.status==='announced'||input.status==='launched'?previous.startsAt:null),
         depositsAt:input.depositsAt??previous.depositsAt};
       if(canRevise && (previous.status!==revision.status||previous.startsAt!==revision.startsAt||previous.depositsAt!==revision.depositsAt||
         (currentArticle&&(previous.title!==revision.title||previous.url!==revision.url||previous.publishTime!==revision.publishTime)))) {
@@ -162,37 +175,36 @@ export class ListingStore {
     return null;
   }
 
-  async applyBybit(articles:BybitImport[],now:number) {
+  async applyOfficial(exchange:ListingExchange,articles:(ImportResult&{articleUnavailable?:boolean})[],now:number) {
     await this.transaction(async client=>{
       const ordered=[...articles].sort((a,b)=>(a.announcement.publishTime??0)-(b.announcement.publishTime??0));
       for(const article of ordered) {
         const {announcement}=article;
         const {rows:[previous]}=await client.query<{review:string|null}>('SELECT review FROM listing_announcements WHERE id=$1',[announcement.id]);
-        await client.query(`INSERT INTO listing_announcements(id,url,title,publish_time,review) VALUES($1,$2,$3,$4,NULL)
+        await client.query(`INSERT INTO listing_announcements(id,url,title,publish_time,review,exchange) VALUES($1,$2,$3,$4,NULL,$5)
           ON CONFLICT(id) DO UPDATE SET url=excluded.url,title=excluded.title,publish_time=COALESCE(excluded.publish_time,listing_announcements.publish_time)`,
-        [announcement.id,announcement.url,announcement.title,announcement.publishTime]);
+          [announcement.id,announcement.url,announcement.title,announcement.publishTime,exchange]);
         let reason=article.review;
         for(const event of article.events) {
-          const review=await this.merge(client,{...event,exchange:'bybit',announcementId:announcement.id,
-            url:announcement.url,title:announcement.title,publishTime:announcement.publishTime},now);
+          const review=await this.merge(client,{...event,exchange,announcementId:announcement.id,
+            url:announcement.url,title:announcement.title,publishTime:announcement.publishTime},now,article.articleUnavailable===true);
           reason??=review;
         }
         if(reason!==previous?.review) await client.query('UPDATE listing_announcements SET review=$2,reviewed_at=NULL WHERE id=$1',[announcement.id,reason]);
       }
-      const failedArticles=articles.filter(article=>article.articleUnavailable).length;
-      const state=failedArticles===0?'available':failedArticles===articles.length?'unavailable':'partial';
-      await this.updateSync(client,now,state);
+      const state=articles.some(article=>article.articleUnavailable)?'partial':'available';
+      await this.updateSync(client,exchange,now,state);
     });
   }
 
-  private async updateSync(client:PoolClient,now:number,state:Exclude<SyncState,'waiting'>) {
-    await client.query(`INSERT INTO listing_sync(exchange,attempted_at,success_at,state) VALUES('bybit',$1,$2,$3)
+  private async updateSync(client:PoolClient,exchange:ListingExchange,now:number,state:Exclude<SyncState,'waiting'>) {
+    await client.query(`INSERT INTO listing_sync(exchange,attempted_at,success_at,state) VALUES($1,$2,$3,$4)
       ON CONFLICT(exchange) DO UPDATE SET attempted_at=excluded.attempted_at,state=excluded.state,
       success_at=COALESCE(excluded.success_at,listing_sync.success_at) WHERE listing_sync.attempted_at<=excluded.attempted_at`,
-    [now,state==='available'?now:null,state]);
+    [exchange,now,state==='unavailable'?null:now,state]);
   }
 
-  async bybitFailure(now:number) {
-    await this.transaction(client=>this.updateSync(client,now,'unavailable'));
+  async sourceFailure(exchange:ListingExchange,now:number) {
+    await this.transaction(client=>this.updateSync(client,exchange,now,'unavailable'));
   }
 }

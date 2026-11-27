@@ -7,13 +7,14 @@ export type MarketObservation = (Trade |
   {kind:'liquidation';instrumentId:string;eventAt:number;receivedAt:number;point:LiqPoint;priceBasis?:'execution'|'bankruptcy';referencePrice?:string;qtyBase?:string} |
   {kind:'mark';instrumentId:string;eventAt:number;receivedAt:number;price:string}) & {receivedMono?:number};
 export type Stream = {ready:Promise<void>; done:Promise<string>; close():void};
+export type OiPeriod='5m'|'15m'|'1h'|'4h';
 export interface Adapter {
   readonly exchange:Exchange;
   loadUniverse(signal:AbortSignal):Promise<Instrument[]>;
   loadFunding(signal:AbortSignal):Promise<Map<string,FundingQuote>>;
   loadHistory(symbol:string,before:number,limit:number,signal:AbortSignal):Promise<Bar[]>;
   loadChartBars?(symbol:string,before:number,limit:number,signal:AbortSignal,frame:ChartFrame):Promise<Bar[]>;
-  loadOiHistory?(symbol:string,before:number,limit:number,signal:AbortSignal):Promise<OiPoint[]>;
+  loadOiHistory?(symbol:string,before:number,limit:number,signal:AbortSignal,period?:OiPeriod):Promise<OiPoint[]>;
   pollOi?(symbols:()=>string[],onEvent:(event:MarketObservation)=>void,signal:AbortSignal):Promise<void>;
   subscribe(symbols:string[],onEvent:(event:MarketObservation)=>void, signal:AbortSignal):Stream;
 }

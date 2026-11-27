@@ -1,7 +1,7 @@
 import {Decimal} from '../../market/decimal.ts';
 import {parse,isLosslessNumber} from 'lossless-json';
 import {z} from 'zod';
-import {chartBarSchema,decimalText,instrumentId,signedDecimalText,symbolSchema,tradeSchema} from '../../../../../packages/contracts/src/market.ts';
+import {chartBarSchema,dailyPriceRange,decimalText,instrumentId,signedDecimalText,symbolSchema,tradeSchema} from '../../../../../packages/contracts/src/market.ts';
 import type {Bar,Instrument,Trade} from '../../../../../packages/contracts/src/market.ts';
 import {frameBucket,frameMs,type ChartFrame} from '../../../../../packages/contracts/src/time.ts';
 
@@ -9,6 +9,7 @@ const catalogRow=z.object({symbol:symbolSchema,baseAsset:z.string(),marginAsset:
   contractType:z.literal('PERPETUAL'),status:z.literal('TRADING'),underlyingType:z.literal('COIN'),
   filters:z.array(z.object({filterType:z.string(),tickSize:decimalText.optional(),stepSize:decimalText.optional()}))});
 const ticker=z.object({symbol:symbolSchema,lastPrice:decimalText,quoteVolume:decimalText,
+  highPrice:decimalText.optional().catch(undefined),lowPrice:decimalText.optional().catch(undefined),count:z.number().int().nonnegative().optional().catch(undefined),
   priceChangePercent:signedDecimalText.transform(Number).optional().catch(undefined)});
 export function binanceCatalog(rows:unknown[],tickers:unknown[],updatedAt:number):Instrument[] {
   const stats=new Map<string,z.infer<typeof ticker>>();
@@ -25,7 +26,8 @@ export function binanceCatalog(rows:unknown[],tickers:unknown[],updatedAt:number
     if(!tickSize||!qtyStep) return [];
     const t=stats.get(row.symbol);
     return [{id:instrumentId('binance',row.symbol),exchange:'binance',symbol:row.symbol,base:row.baseAsset,tickSize,qtyStep,
-      price:t?.lastPrice??null,turnover24h:t?.quoteVolume??null,priceChange24h:t?.priceChangePercent??null,updatedAt}];
+      price:t?.lastPrice??null,turnover24h:t?.quoteVolume??null,priceChange24h:t?.priceChangePercent??null,
+      trades24h:t?.count??null,volatility24h:dailyPriceRange(t?.highPrice,t?.lowPrice),updatedAt}];
   });
 }
 const rawTrade=z.object({e:z.literal('aggTrade'),s:symbolSchema,p:decimalText,q:decimalText,

@@ -65,6 +65,22 @@ test('private dashboard renders the replayed Binance signal and candlestick char
   const savedLevel=await (await level).json();
   expect(savedLevel.value).toMatchObject({kind:'ray',color:'white',from:{time:expect.any(Number),price:expect.any(String)}});
   await expect(toolset.getByRole('button',{name:'Горизонтальный луч'})).toHaveAttribute('aria-pressed','false');
+  const rayThickness=()=>plot.evaluate((element,anchor)=>{
+    const canvas=element as HTMLCanvasElement,area=canvas.getBoundingClientRect();
+    const px=Math.round((anchor.x-area.x)*canvas.width/area.width);
+    const py=Math.round((anchor.y-area.y)*canvas.height/area.height);
+    const strip=canvas.getContext('2d')!.getImageData(px,py-6,1,13).data;
+    let visible=0;
+    for(let i=0;i<strip.length;i+=4) if(strip[i]>140&&strip[i+1]>140&&strip[i+2]>140) visible++;
+    return visible;
+  },{x:x+26,y});
+  await page.mouse.move(x+12,y+20);
+  await expect.poll(rayThickness).toBeGreaterThan(0);
+  const normalRay=await rayThickness();
+  await page.mouse.move(x+12,y);
+  await expect.poll(rayThickness).toBeGreaterThan(normalRay);
+  await page.mouse.move(x+12,y+20);
+  await expect.poll(rayThickness).toBe(normalRay);
   const eraseLevel=page.waitForResponse(res=>res.url().endsWith('/api/drawings/'+savedLevel.id)&&res.request().method()==='DELETE');
   await page.mouse.click(x+12,y,{button:'right'});
   expect((await eraseLevel).status()).toBe(204);

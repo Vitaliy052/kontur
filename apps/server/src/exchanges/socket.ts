@@ -15,6 +15,7 @@ export function openSocket(options:Subscription, signal:AbortSignal):Stream {
   const done=new Promise<string>(resolve=>{end=resolve;});
   const socket=new WebSocket(options.url,{handshakeTimeout:12_000,maxPayload:2*1024*1024});
   let stopped=false;
+  let subscribed=false;
   let healthAt=Date.now();
   let acks=0;
   let commands:NodeJS.Timeout|undefined;
@@ -47,7 +48,12 @@ export function openSocket(options:Subscription, signal:AbortSignal):Stream {
       socket.send(JSON.stringify(options.commands[index++]));
       if(index<options.commands.length) commands=setTimeout(sendNext,300);
     }
-    sendNext();
+    if(options.commands.length) sendNext();
+    else {
+      subscribed=true;
+      clearTimeout(deadline);
+      start();
+    }
   });
   socket.on('message',(raw:RawData)=>{
     try {
@@ -55,7 +61,8 @@ export function openSocket(options:Subscription, signal:AbortSignal):Stream {
       const result=options.process(raw.toString(),at);
       if(result==='error') return finish('Биржа отклонила подписку');
       if(result==='market') healthAt=at;
-      if(result==='ack' && ++acks===options.commands.length) {
+      if(!subscribed&&result==='ack'&&++acks===options.commands.length) {
+        subscribed=true;
         clearTimeout(deadline);
         start();
       }

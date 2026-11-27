@@ -40,9 +40,9 @@ export function binanceAdapter(config=binanceTransport):Adapter {
       const rows=await loadKlines(symbol,cutoff,Math.min(1500,limit),signal,frame);
       return binanceBars(rows,cutoff,frame,observedAt).slice(-limit);
     },
-    async loadOiHistory(symbol,before,limit,signal) {
+    async loadOiHistory(symbol,before,limit,signal,period='5m') {
       const rows=await oiHistory.get<unknown[]>('/futures/data/openInterestHist?'+new URLSearchParams({
-        symbol,period:'5m',limit:String(limit),endTime:String(before-1),
+        symbol,period,limit:String(limit),endTime:String(before-1),
       }),1,signal);
       return binanceOiHistory(rows,symbol,before);
     },
@@ -71,9 +71,12 @@ export function binanceAdapter(config=binanceTransport):Adapter {
       const streams=batches(symbols,config.streamsPerConnection).map((group,index)=>{
         const topics=group.map(s=>s.toLowerCase()+'@aggTrade');
         if(index===0) topics.push('!forceOrder@arr','!markPrice@arr@1s');
-        const commands=batches(topics,config.subscriptionBatch).map((params,i)=>({method:'SUBSCRIBE',params,id:i+1}));
+        const url=new URL(config.ws);
+        const query=url.href+(url.search?'&':'?')+'streams='+topics.join('/');
+        const subscribeInUrl=url.pathname==='/market/stream'&&!url.searchParams.has('streams')&&!url.hash&&query.length<=7500;
+        const commands=subscribeInUrl?[]:batches(topics,config.subscriptionBatch).map((params,i)=>({method:'SUBSCRIBE',params,id:i+1}));
         const waiting=new Set(commands.map(x=>x.id));
-        return openSocket({url:config.ws,commands,freshMs:config.freshMs,rotationMs:config.rotationMs,
+        return openSocket({url:subscribeInUrl?query:config.ws,commands,freshMs:config.freshMs,rotationMs:config.rotationMs,
           process(raw,at) {
             const frame=JSON.parse(raw) as {id?:number;result?:unknown;code?:number;data?:unknown};
             if(frame.code!==undefined) return 'error';

@@ -9,6 +9,7 @@ import {Engine} from './market/engine.ts';
 import {binanceAdapter,binanceTransport} from './exchanges/binance/adapter.ts';
 import {supervise} from './market/supervisor.ts';
 import {registerOwnerRoutes} from './api/owner.ts';
+import {registerWatchlistRoutes} from './api/watchlist.ts';
 import {bybitAdapter,bybitTransport} from './exchanges/bybit/adapter.ts';
 import {registerListings} from './listings/index.ts';
 import {bucket} from '../../../packages/contracts/src/market.ts';
@@ -77,6 +78,7 @@ if(trace) {
 }
 registerOwnerRoutes(app,store,engine,createInstrumentMetrics(store,native,mode==='live'
   ?exchange=>adapters[exchange].loadFunding(AbortSignal.any([stop.signal,AbortSignal.timeout(12_000)])):undefined));
+registerWatchlistRoutes(app,store,adapters,stop.signal,native);
 const listings=registerListings(app,pool);
 const webRoot=fileURLToPath(new URL('../../web/dist/',import.meta.url));
 await access(webRoot);

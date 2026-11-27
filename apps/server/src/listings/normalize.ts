@@ -14,7 +14,7 @@ export function officialAnnouncementUrl(exchange:ListingExchange,value:string) {
   const trustedHost=bybit ? url.hostname==='announcements.bybit.com' : ['www.binance.com','binance.com'].includes(url.hostname);
   if(!trustedHost) return null;
   const article=bybit
-    ? /^\/[a-z]{2}(?:-[a-z]{2})?\/article\/(?:[a-z0-9._~-]|%[a-f0-9]{2})+--((?:art|blt)[a-f0-9]+)\/?$/i
+    ? /^\/[a-z]{2}(?:-[a-z]{2})?\/article\/(?:[a-z0-9._~-]|%[a-f0-9]{2})+-((?:art|blt)[a-f0-9]+)\/?$/i
     : /^\/[a-z]{2}(?:-[a-z0-9-]+)?\/support\/announcement\/(?:detail\/([a-f0-9]{32})|[a-z0-9-]+-([a-f0-9]{32}))\/?$/i;
   const match=article.exec(url.pathname);
   if(!match) return null;
@@ -31,11 +31,11 @@ export function listingSymbol(market:ListingMarket,value:string) {
 
 const months=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const multipleUtc=(text:string)=>(text.match(/\bUTC\b|(?<=:\d{2})Z\b/gi)?.length??0)>1;
-function explicitUtc(text:string):number|null {
+function explicitUtc(text:string,atStart=false):number|null {
   if(multipleUtc(text)) return null;
   const iso=/\b(20\d{2})-(\d{2})-(\d{2})(?:T|\s+)(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(?:UTC\b(?!\s*[+-]\s*\d)|\(UTC\)|Z\b)/i.exec(text);
   const english=/\b([a-z]{3,9})\.?\s+(\d{1,2}),?\s+(20\d{2}),?\s+(\d{1,2})(?::(\d{2})(?::(\d{2}))?)?\s*(am|pm)?\s*(?:UTC\b(?!\s*[+-]\s*\d)|\(UTC\))/i.exec(text);
-  if(!iso&&!english) return null;
+  if((!iso&&!english)||(atStart&&(iso??english)?.index!==0)) return null;
   const year=Number(iso?.[1]??english?.[3]);
   const month=iso?Number(iso[2])-1:months.indexOf(english![1].slice(0,3).toLowerCase());
   const day=Number(iso?.[3]??english?.[2]);
@@ -74,31 +74,52 @@ const contractTable=new RegExp('^(?:(?:USDT|USDC|Inverse) )?Perpetual Contract\\
 const scheduledContracts=new RegExp('\\b(?:will list|listing of|will launch)\\s+(?:the\\s+)?('+
   contractSymbol+'(?:(?:,\\s*(?:and\\s+)?|\\s+and\\s+)'+contractSymbol+')*)\\s+(?:on Bybit\\s+)?'+
   '(?:(?:USDT|USDC|TradFi|Inverse)\\s+)?Perpetual(?:s| Contracts?)?\\s+(?:on|at)\\s+','i');
-const namesScheduled=(line:string):string[]=>scheduledContracts.exec(line)?.[1].toUpperCase().match(new RegExp(contractSymbol,'g'))??[];
+function scheduledBybitContracts(line:string) {
+  const match=scheduledContracts.exec(line);
+  if(!match) return null;
+  const names:string[]=match[1].toUpperCase().match(new RegExp(contractSymbol,'g'))??[];
+  return {names,after:line.slice(match.index+match[0].length)};
+}
 const explicitContractOpen=new RegExp('\\bhas listed\\s+(?:the\\s+)?'+contract+'\\s+[^.]*?Perpetual\\b','i');
 const statusChange=/\b(?:has been|is) (postponed|rescheduled|cancelled|canceled)\b/i;
 const futureStatusChange=/\bwill (postpone|reschedule|cancel) (?:the |its )?(?:spot )?listing\b/i;
+const indexStatusChange=/^\s*\[(postponed|rescheduled|cancelled|canceled)\]|\b(postponement|rescheduling|cancellation) of (?:the )?(?:spot )?listing\b|\b(?:listing|perpetual contract) (postponed|rescheduled|cancelled|canceled)\b/i;
 const listingContext=/\b(?:list(?:s|ed|ing)?|launch(?:es|ed|ing)?|open(?:s|ing)?)\b/i;
+const spotSchedule=/^(?:[A-Z0-9]{1,20}(?:\s*\/\s*USDT)?\s+(?:Spot )?(?:Listing|Trading)\s*:\s*|.*?\b(?:trading (?:starts|opens)|will (?:be listed|open for trading))(?:\s+on (?:Bybit )?Spot)?(?:\s+on|\s+at)?\s+|.*?\b(?:to|will) list\b[^.;]*?\bon (?:Bybit )?Spot\s+(?:on|at)\s+)/i;
+const summarySentences=/(?<!\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec))(?<=[.!?])\s+(?=[A-Z])/i;
 
 export function isBybitListingTitle(title:string) {
   return /\b(?:listing|to list|will list|will launch|new spot trading pair)\b/i.test(title) &&
     !/\b(?:delisting|from listing|convert\w* .*pre-market|change (?:in )?(?:tick|order|leverage))\b/i.test(title);
 }
 
-export function normalizeBybit(meta:{url:string;title:string;publishTime?:number},html:string):ImportResult {
+type BybitMeta={url:string;title:string;publishTime?:number;description?:string};
+
+export function normalizeBybitIndex(meta:BybitMeta):ImportResult {
+  const lines=articleLines(meta.description??'').flatMap(line=>line.split(summarySentences));
+  return normalizeBybitLines(meta,lines,true);
+}
+
+export function normalizeBybit(meta:BybitMeta,html:string):ImportResult {
+  return normalizeBybitLines(meta,articleLines(html),false);
+}
+
+function normalizeBybitLines(meta:BybitMeta,lines:string[],indexOnly:boolean):ImportResult {
   const official=officialAnnouncementUrl('bybit',meta.url);
   if(!official) throw Error('Некорректная ссылка на анонс Bybit');
   const announcement={...official,title:meta.title,publishTime:meta.publishTime??null};
-  const lines=articleLines(html);
+  const content=[meta.title,...lines];
   const symbols=new Map<string,{market:ListingMarket;symbol:string;base:string}>();
-  const add=(market:ListingMarket,symbol:string,base=symbol)=>symbols.set(market+':'+symbol,{market,symbol,base});
-  for(const line of [meta.title,...lines]) {
+  const add=(market:ListingMarket,symbol:string,base=symbol)=>{
+    if(!indexOnly||symbol.endsWith('USDT')) symbols.set(market+':'+symbol,{market,symbol,base});
+  };
+  for(const line of content) {
     if(/\b(?:new spot trading pairs?|spot trading pairs? to be listed)\b/i.test(line) ||
       (/\bspot\b/i.test(line)&&listingContext.test(line))) {
       for(const hit of line.matchAll(pairs)) add('spot',hit[1]+hit[2],hit[1]);
     }
     if(listingContext.test(line)) {
-      for(const name of namesScheduled(line)) add('perpetual',name);
+      for(const name of scheduledBybitContracts(line)?.names??[]) add('perpetual',name);
       for(const hit of line.matchAll(contracts)) add('perpetual',hit[1].toUpperCase());
     }
     const table=contractTable.exec(line);
@@ -112,16 +133,16 @@ export function normalizeBybit(meta:{url:string;title:string;publishTime?:number
     const replacements=new Set<number>();
     const changes=new Set<ListingStatus>();
     let open=false;
-    for(const line of [meta.title,...lines]) {
+    for(const line of content) {
       const spotPairs=[...line.matchAll(pairs)];
       const explicitSpot=spotPairs.some(hit=>hit[1]+hit[2]===symbol);
       const namesContract=new RegExp('\\b'+symbol+'\\b','i').test(line) && /\bperpetual\b/i.test(line);
       const labeledSpot=line.match(/^([A-Z0-9]{1,20})\s+(?:(?:Spot\s+)?(?:Listing|Deposits?)|Spot Trading)\s*:/i);
       const applies=market==='spot' ? explicitSpot||labeledSpot?.[1].toUpperCase()===base : namesContract;
       const at=explicitUtc(line);
-      const change=statusChange.exec(line)??futureStatusChange.exec(line);
+      const change=statusChange.exec(line)??futureStatusChange.exec(line)??(indexOnly?indexStatusChange.exec(line):null);
       if(applies&&change&&listingContext.test(line)) {
-        changes.add(/^cancel/i.test(change[1])?'cancelled':'postponed');
+        changes.add(/^cancel/i.test(change[1]??change[2]??change[3])?'cancelled':'postponed');
         const newDate=/\b(?:postponed|rescheduled) to\s+(.+)/i.exec(line);
         const movedAt=newDate?explicitUtc(newDate[1]):null;
         if(movedAt!==null) replacements.add(movedAt);
@@ -129,14 +150,26 @@ export function normalizeBybit(meta:{url:string;title:string;publishTime?:number
         continue;
       }
       if(applies&&multipleUtc(line)&&listingContext.test(line)) review='В анонсе указано несколько вариантов времени';
-      if(market==='spot'&&applies&&at!==null) {
-        if(/^[A-Z0-9]{1,20}\s+Deposits?\s*:/i.test(line)) deposits.add(at);
-        if(/^[A-Z0-9]{1,20}(?:\s*\/\s*[A-Z0-9]{2,12})?\s+(?:Spot )?(?:Listing|Trading)\s*:/i.test(line)||
-          (explicitSpot&&/\b(?:trading (?:starts|opens)|will (?:be listed|open for trading))\b/i.test(line))) trade.add(at);
+      if(market==='spot'&&applies) {
+        if(indexOnly) {
+          const schedule=spotSchedule.exec(line);
+          if(schedule&&spotPairs.length<=1&&!multipleUtc(line)) {
+            const startsAt=explicitUtc(line.slice(schedule[0].length),true);
+            if(startsAt!==null) trade.add(startsAt);
+          }
+        } else if(at!==null) {
+          if(/^[A-Z0-9]{1,20}\s+Deposits?\s*:/i.test(line)) deposits.add(at);
+          if(/^[A-Z0-9]{1,20}(?:\s*\/\s*[A-Z0-9]{2,12})?\s+(?:Spot )?(?:Listing|Trading)\s*:/i.test(line)||
+            (explicitSpot&&/\b(?:trading (?:starts|opens)|will (?:be listed|open for trading))\b/i.test(line))) trade.add(at);
+        }
       }
       if(market==='perpetual') {
-        if(at!==null&&namesScheduled(line).includes(symbol)) trade.add(at);
-        if(explicitContractOpen.exec(line)?.[1].toUpperCase()===symbol&&/\btrading is now open\b/i.test(line)) open=true;
+        const schedule=scheduledBybitContracts(line);
+        if(schedule?.names.includes(symbol)) {
+          const startsAt=indexOnly&&!multipleUtc(line)?explicitUtc(schedule.after,true):at;
+          if(startsAt!==null) trade.add(startsAt);
+        }
+        if(explicitContractOpen.exec(line)?.[1].toUpperCase()===symbol&&(indexOnly||/\btrading is now open\b/i.test(line))) open=true;
       }
     }
     if(changes.has('postponed')&&symbols.size===1) {
@@ -146,7 +179,9 @@ export function normalizeBybit(meta:{url:string;title:string;publishTime?:number
         else review='Время переноса требует сверки с анонсом';
       }
     }
-    const genericChange=lines.some(line=>/^(?:\[?update\]?\s*:?\s*)?(?:the )?listing (?:has been|is) (?:postponed|rescheduled|cancelled|canceled)\b/i.test(line));
+    const genericChange=indexOnly ? content.some(line=>listingContext.test(line)&&
+      (statusChange.test(line)||futureStatusChange.test(line)||indexStatusChange.test(line))) :
+      lines.some(line=>/^(?:\[?update\]?\s*:?\s*)?(?:the )?listing (?:has been|is) (?:postponed|rescheduled|cancelled|canceled)\b/i.test(line));
     if(changes.size===0&&genericChange) {
       review='Условия изменения листинга требуют сверки с анонсом';
       continue;

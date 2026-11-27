@@ -3,7 +3,7 @@ import type {Pool,PoolClient} from 'pg';
 import type {Session} from '../api/app.ts';
 import type {Bar,Exchange,Instrument} from '../../../../packages/contracts/src/market.ts';
 import type {RuleId,Settings,SettingsVersion,Workspace} from '../../../../packages/contracts/src/settings.ts';
-import type {Candidate,LiqPoint,OiPoint,Signal} from '../../../../packages/contracts/src/wire.ts';
+import type {Candidate,ChartOiPoint,LiqPoint,OiPoint,Signal} from '../../../../packages/contracts/src/wire.ts';
 import {createPump} from '../rules/pump.ts';
 import type {PumpEpisode} from '../rules/pump.ts';
 
@@ -162,6 +162,11 @@ export class Store {
       [query+'%',query]);
     return rows;
   }
+  async watchlist(exchange:Exchange):Promise<Instrument[]> {
+    const {rows}=await this.pool.query(`SELECT value FROM instruments WHERE status='trading' AND split_part(id,':',1)=$1
+      ORDER BY (value->>'turnover24h')::numeric DESC NULLS LAST,id`,[exchange]);
+    return rows.map(row=>row.value);
+  }
   async activeRules(id:string):Promise<RuleId[]> {
     const {rows}=await this.pool.query("SELECT rule_id FROM detector_state WHERE instrument_id=$1 AND active AND rule_id NOT IN ('volume','pump')",[id]);
     return rows.map(row=>row.rule_id);
@@ -170,21 +175,34 @@ export class Store {
     await this.pool.query(`INSERT INTO detector_state(instrument_id,rule_id,active) VALUES($1,$2,$3)
       ON CONFLICT(instrument_id,rule_id) DO UPDATE SET active=excluded.active`,[id,rule,value]);
   }
+  private async liquidationPoints(id:string,from:number,before:number):Promise<LiqPoint[]> {
+    const {rows}=await this.pool.query('SELECT value FROM liquidation_buckets WHERE instrument_id=$1 AND at>=$2 AND at<$3 ORDER BY at LIMIT 20000',
+      [id,from,before]);
+    return rows.map(row=>row.value);
+  }
   async loadPanels(id:string,from:number,before:number):Promise<{oi:OiPoint[];liq:LiqPoint[]}> {
     const [oi,liq]=await Promise.all([
       this.pool.query('SELECT value FROM oi_samples WHERE instrument_id=$1 AND at>=$2 AND at<$3 ORDER BY at LIMIT 20000',[id,from,before]),
-      this.pool.query('SELECT value FROM liquidation_buckets WHERE instrument_id=$1 AND at>=$2 AND at<$3 ORDER BY at LIMIT 20000',[id,from,before]),
+      this.liquidationPoints(id,from,before),
     ]);
-    return {oi:oi.rows.map(x=>x.value),liq:liq.rows.map(x=>x.value)};
+    return {oi:oi.rows.map(x=>x.value),liq};
   }
-  async loadChartPanels(id:string,from:number,before:number,step:number,live:{oi:OiPoint[];liq:LiqPoint[]}):Promise<{oi:OiPoint[];liq:LiqPoint[]}> {
+  async loadChartPanels(id:string,from:number,before:number,step:number,live:{oi:OiPoint[];liq:LiqPoint[]},aggregateLiquidations=true)
+    :Promise<{oi:ChartOiPoint[];liq:LiqPoint[]}> {
     const [oi,liq]=await Promise.all([
       this.pool.query(`WITH samples AS (
         SELECT at,value,false AS live FROM oi_samples WHERE instrument_id=$1 AND at>=$2 AND at<$3
         UNION ALL SELECT (point->>'time')::bigint,point,true FROM jsonb_array_elements($5::jsonb) AS rows(point)
+      ), points AS (
+        SELECT DISTINCT ON (at) at,value FROM samples ORDER BY at,live DESC
+      ), spans AS (
+        SELECT min(at) AS first_at,max(at) AS last_at,min((value->>'base')::numeric)::text AS low,
+          max((value->>'base')::numeric)::text AS high FROM points GROUP BY at/$4::bigint
       )
-      SELECT DISTINCT ON (at/$4::bigint) value FROM samples ORDER BY at/$4::bigint,at DESC,live DESC`,[id,from,before,step,JSON.stringify(live.oi)]),
-      this.pool.query(`WITH samples AS (
+      SELECT closing.value,spans.first_at,opening.value->>'base' AS open,spans.low,spans.high
+      FROM spans JOIN points opening ON opening.at=spans.first_at JOIN points closing ON closing.at=spans.last_at
+      ORDER BY spans.last_at`,[id,from,before,step,JSON.stringify(live.oi)]),
+      aggregateLiquidations?this.pool.query(`WITH samples AS (
         SELECT at,value,false AS live FROM liquidation_buckets WHERE instrument_id=$1 AND at>=$2 AND at<$3
         UNION ALL SELECT (point->>'time')::bigint,point,true FROM jsonb_array_elements($5::jsonb) AS rows(point)
       ), minutes AS (
@@ -192,9 +210,10 @@ export class Store {
       )
       SELECT (at/$4::bigint)*$4::bigint AS time,
         sum((value->>'long')::numeric)::text AS long,sum((value->>'short')::numeric)::text AS short
-      FROM minutes GROUP BY at/$4::bigint ORDER BY time`,[id,from,before,step,JSON.stringify(live.liq)]),
+      FROM minutes GROUP BY at/$4::bigint ORDER BY time`,[id,from,before,step,JSON.stringify(live.liq)])
+        .then(({rows})=>rows.map(row=>({time:Number(row.time),long:row.long,short:row.short}))):this.liquidationPoints(id,from,before),
     ]);
-    return {oi:oi.rows.map(row=>row.value),liq:liq.rows.map(row=>({time:Number(row.time),long:row.long,short:row.short}))};
+    return {oi:oi.rows.map(row=>({...row.value,span:{firstAt:Number(row.first_at),open:row.open,low:row.low,high:row.high}})),liq};
   }
   async savePanels(oi:Map<string,OiPoint>,liq:Map<string,LiqPoint>) {
     const queries=[];

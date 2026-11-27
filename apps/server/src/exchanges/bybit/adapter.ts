@@ -2,7 +2,7 @@ import {z} from 'zod';
 import {bucket} from '../../../../../packages/contracts/src/market.ts';
 import {frameBucket,type ChartFrame} from '../../../../../packages/contracts/src/time.ts';
 import type {OiPoint} from '../../../../../packages/contracts/src/wire.ts';
-import type {Adapter,Stream} from '../adapter.ts';
+import type {Adapter,OiPeriod,Stream} from '../adapter.ts';
 import {RestClient} from '../rest.ts';
 import {batches,openSocket} from '../socket.ts';
 import {bybitBars,bybitCatalog,bybitFunding,bybitMessages,bybitOiHistory} from './normalize.ts';
@@ -15,12 +15,13 @@ const envelope=z.object({retCode:z.number(),retMsg:z.string(),result:z.unknown()
 const linearList=z.object({category:z.literal('linear'),list:z.array(z.unknown()),nextPageCursor:z.string().optional(),
   symbol:z.string().optional()});
 const klineIntervals:Record<ChartFrame,string>={'1m':'1','3m':'3','5m':'5','15m':'15','1h':'60','4h':'240','1d':'D'};
+const oiIntervals:Record<OiPeriod,string>={'5m':'5min','15m':'15min','1h':'1h','4h':'4h'};
 
 // Bybit returns escaped cursor tokens. URLSearchParams escapes their decoded value for the next request.
 function cursorValue(cursor:string) {return decodeURIComponent(cursor);}
 
 export function bybitAdapter(config=bybitTransport):Adapter & {
-  loadOiHistory(symbol:string,before:number,limit:number,signal:AbortSignal):Promise<OiPoint[]>;
+  loadOiHistory(symbol:string,before:number,limit:number,signal:AbortSignal,period?:OiPeriod):Promise<OiPoint[]>;
 } {
   const rest=new RestClient(config.rest,config.weightPerMin);
   async function market(path:string,query:Record<string,string>,signal:AbortSignal) {
@@ -70,10 +71,10 @@ export function bybitAdapter(config=bybitTransport):Adapter & {
       const page=await loadKlines(symbol,cutoff,limit,signal,frame);
       return bybitBars(page.list,cutoff,frame,page.time??observedAt).slice(-limit);
     },
-    async loadOiHistory(symbol,before,limit,signal) {
+    async loadOiHistory(symbol,before,limit,signal,period='5m') {
       const points=new Map<number,OiPoint>();
       const cursors=new Set<string>();
-      const query:Record<string,string>={symbol,intervalTime:'5min',endTime:String(before-1)};
+      const query:Record<string,string>={symbol,intervalTime:oiIntervals[period],endTime:String(before-1)};
       while(points.size<limit&&before>0) {
         query.limit=String(Math.min(200,limit-points.size));
         const page=await market('open-interest',query,signal);

@@ -2,7 +2,9 @@ import type {FastifyInstance} from 'fastify';
 import type {Pool} from 'pg';
 import {z} from 'zod';
 import {readBybitListings} from './bybit.ts';
+import {readBinanceListings} from './binance.ts';
 import {listingSymbol,officialAnnouncementUrl} from './normalize.ts';
+import type {ListingExchange} from './normalize.ts';
 import {ListingStore} from './store.ts';
 
 const timestamp=z.number().int().positive().max(253402300799999).nullable();
@@ -17,13 +19,16 @@ const manualInput=z.strictObject({
   version:z.number().int().positive().optional(),
 });
 const eventId=z.object({id:z.uuid()});
-const reviewId=z.object({id:z.string().regex(/^(?:art|blt)[a-f0-9]+$/).max(80)});
+const reviewId=z.object({id:z.string().regex(/^(?:(?:art|blt)[a-f0-9]+|[a-f0-9]{32})$/).max(80)});
 const calendarQuery=z.strictObject({
   archiveOffset:z.coerce.number().int().min(0).max(10_000).default(0),
   exchange:z.enum(['binance','bybit']).optional(),
   market:z.enum(['spot','perpetual']).optional(),
 });
-const pollEvery=15*60*1000;
+const sources={
+  binance:{load:readBinanceListings,interval:2*60_000},
+  bybit:{load:readBybitListings,interval:15*60_000},
+};
 
 export function registerListings(app:FastifyInstance,pool:Pool) {
   const store=new ListingStore(pool);
@@ -62,29 +67,35 @@ export function registerListings(app:FastifyInstance,pool:Pool) {
   });
 
   const controller=new AbortController();
-  let timer:NodeJS.Timeout|undefined;
-  let work:Promise<void>|undefined;
-  function poll() {
+  const timers=new Map<ListingExchange,NodeJS.Timeout>();
+  const work=new Map<ListingExchange,Promise<void>>();
+  function poll(exchange:ListingExchange) {
     const signal=controller.signal;
     if(signal.aborted) return;
-    work=(async()=>{
+    const {load,interval}=sources[exchange];
+    const task=(async()=>{
       try {
-        const articles=await readBybitListings(signal);
+        const articles=await load(signal);
         signal.throwIfAborted();
-        await store.applyBybit(articles,Date.now());
+        await store.applyOfficial(exchange,articles,Date.now());
       } catch(error) {
         if(signal.aborted) return;
-        app.log.warn({err:error},'Сбой обновления календаря Bybit');
-        try {await store.bybitFailure(Date.now());}
+        if(exchange==='binance') {
+          const message=error instanceof Error?error.message:String(error);
+          const cause=error instanceof Error?error.cause as {code?:string}|undefined:undefined;
+          console.warn('Календарь Binance:',[message,cause?.code].filter(Boolean).join(' · '));
+        } else app.log.warn({err:error,exchange},'Сбой обновления календаря');
+        try {await store.sourceFailure(exchange,Date.now());}
         catch(storageError) {app.log.error({err:storageError},'Сбой сохранения статуса календаря');}
       }
     })().finally(()=>{
-      if(!signal.aborted) timer=setTimeout(poll,pollEvery).unref();
+      if(!signal.aborted) timers.set(exchange,setTimeout(()=>poll(exchange),interval).unref());
     });
+    work.set(exchange,task);
   }
   const lifecycle={
-    start(){if(!work) poll();},
-    async stop(){controller.abort();if(timer) clearTimeout(timer);await work;},
+    start(){if(!work.size) {poll('binance');poll('bybit');}},
+    async stop(){controller.abort();for(const timer of timers.values()) clearTimeout(timer);await Promise.allSettled(work.values());},
   };
   app.addHook('preClose',()=>lifecycle.stop());
   return lifecycle;

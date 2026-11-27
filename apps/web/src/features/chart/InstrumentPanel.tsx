@@ -4,12 +4,14 @@ import type {RuleId} from '../../../../../packages/contracts/src/settings.ts';
 import {api} from '../../api.ts';
 import {ruleLabels} from '../settings/Settings.tsx';
 import {DrawingChart} from './DrawingTools.tsx';
-import {fetchChartArchive,mergeChartBars,signalBars} from './chart-data.ts';
+import {fetchChartArchive,mergeChartBars,mergeChartOi,signalBars} from './chart-data.ts';
 import {Timeframes,frameLabels} from './Timeframes.tsx';
 import {frameMs} from '../../../../../packages/contracts/src/time.ts';
 import type {ChartFrame} from '../../../../../packages/contracts/src/time.ts';
 import {useChartHistory} from './use-chart-history.ts';
 import {useLiveBars} from './use-live-bars.ts';
+import {useOiArchive} from './use-oi-archive.ts';
+import {fetchRecentChart,readRecentChart,recentChartDepth,recentChartFrames,usePreloadCharts} from './recent-chart.ts';
 
 const gapTime=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const shortNumber=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
@@ -36,9 +38,11 @@ export function InstrumentPanel({id,chart,signal,revision,onClose,initialFrame='
   const scope=frame+'|'+(at??'now');
   const activeScope=useRef(scope);
   activeScope.current=scope;
-  const pages=archive?.scope===scope?archive.chart:undefined;
+  const fastFrame=recentChartFrames.includes(frame);
+  const warmed=fastFrame?readRecentChart(id,frame,at):undefined;
+  const pages=archive?.scope===scope?archive.chart:warmed;
   const native=useChartHistory(id,frame,3,!historical&&frame!=='3m'&&!!pages,true);
-  const windowBars=Math.max(60,Math.ceil(86_400_000/frameMs(frame)));
+  const windowBars=Math.max(60,Math.min(fastFrame?recentChartDepth:Infinity,Math.ceil(86_400_000/frameMs(frame))));
   const loadHistory=useCallback(async(before?:number)=>{
     if(historyRequest.current) return;
     const request=new AbortController();
@@ -46,13 +50,15 @@ export function InstrumentPanel({id,chart,signal,revision,onClose,initialFrame='
     setLoadingHistory(true);
     setError('');
     try{
-      const data=await fetchChartArchive(id,before,request.signal,frame,at,before===undefined&&frame==='1m'?1440:500);
+      const data=before===undefined&&fastFrame?await fetchRecentChart(id,frame,at):
+        await fetchChartArchive(id,before,request.signal,frame,at);
       if(request.signal.aborted||activeScope.current!==scope) return;
       setArchive(prev=>{
-        if(prev?.scope!==scope||before===undefined) return {scope,chart:data};
+        if(before===undefined) return data.history?.unavailable&&prev?.scope===scope?prev:{scope,chart:data};
+        if(prev?.scope!==scope) return {scope,chart:data};
         const previous=prev.chart;
         return {scope,chart:{...data,bars:mergeChartBars(data.bars,previous.bars),signals:[...data.signals,...previous.signals],
-          oi:mergePoints(data.oi,previous.oi),liq:mergePoints(data.liq,previous.liq),gaps:[...(data.gaps??[]),...(previous.gaps??[])]}};
+          oi:mergeChartOi(data.oi,previous.oi),liq:mergePoints(data.liq,previous.liq),gaps:[...(data.gaps??[]),...(previous.gaps??[])]}};
       });
       if(data.history?.unavailable) {
         setRetry({before});
@@ -72,16 +78,19 @@ export function InstrumentPanel({id,chart,signal,revision,onClose,initialFrame='
         if(!request.signal.aborted) setLoadingHistory(false);
       }
     }
-  },[id,frame,at,scope]);
+  },[id,frame,at,scope,fastFrame]);
   useEffect(()=>{
-    setArchiveReady(false);
+    const seed=fastFrame?readRecentChart(id,frame,at):undefined;
+    if(seed) setArchive({scope,chart:seed});
+    setArchiveReady(Boolean(seed));
     setRetry(undefined);
     void loadHistory();
     return ()=>{
       historyRequest.current?.abort();
       historyRequest.current=null;
     };
-  },[loadHistory]);
+  },[loadHistory,id,frame,at,scope,fastFrame]);
+  usePreloadCharts(archiveReady&&archive?.scope===scope?id:undefined,frame,at);
   useEffect(()=>{
     if(!signal) return;
     let stopped=false;
@@ -99,7 +108,10 @@ export function InstrumentPanel({id,chart,signal,revision,onClose,initialFrame='
     [at,pages?.bars,liveBars,context?.bars,frame]);
   const asOf=Math.max(pages?.history?.asOf??0,native?.chart?.history?.asOf??0);
   const bars=useLiveBars(mergedBars,at===undefined&&frame!=='3m'?chart?.bars.at(-1):undefined,frame,asOf);
-  const oi=useMemo(()=>mergePoints(pages?.oi,current?.oi).filter(point=>at===undefined||point.time<=at),[pages?.oi,current?.oi,at]);
+  const backfill=useOiArchive(id,frame,bars[0]?.openAt,at);
+  const liveOi=historical||frame==='3m'?undefined:chart?.oi;
+  const oi=useMemo(()=>mergeChartOi(backfill,mergeChartOi(mergeChartOi(pages?.oi,current?.oi),liveOi))
+    .filter(point=>at===undefined||point.time<=at),[backfill,pages?.oi,current?.oi,liveOi,at]);
   const liq=useMemo(()=>mergePoints(pages?.liq,current?.liq).filter(point=>at===undefined||point.time<=at),[pages?.liq,current?.liq,at]);
   const gaps=[...new Map([...(pages?.gaps??[]),...(current?.gaps??[])].map(gap=>[gap.startAt+':'+gap.endAt,gap])).values()];
   const nextBefore=pages?.history?.nextBefore;
@@ -132,11 +144,11 @@ export function InstrumentPanel({id,chart,signal,revision,onClose,initialFrame='
     </div>
     {ready&&bars.length>0?<DrawingChart key={scope} id={id} bars={bars} signals={markers}
       focus={focus} expanded tickSize={chart?.tickSize??pages?.tickSize??native?.chart?.tickSize}
-      frame={frame} eventAt={at} windowBars={windowBars} windowRevision={pages&&archiveReady?1:0} onEarlier={earlier}
+      frame={frame} eventAt={at} windowBars={windowBars} windowRevision={pages&&(warmed||archiveReady)?1:0} onEarlier={earlier}
       oi={oi} liq={liq}/>:<div className="chart expanded chart-placeholder" role="status">
       {retry?'История временно недоступна':ready?'Свечей пока нет':'Загружаю свечи…'}
     </div>}
-    <div className="panel-legend"><span>Объём · USDT</span><span>OI · {oi.length?'последний замер свечи':'нет замеров'}</span>
+    <div className="panel-legend"><span>Объём · USDT</span><span>{oi.length?'OI · последний замер свечи':'OI · нет замеров'}</span>
       <span>Ликвидации · USDT {id.startsWith('binance:')?'· крупнейший снимок за секунду':'· цена банкротства'}</span></div>
     {gaps.length ? <details className="chart-help"><summary>Пробелы в данных · {gaps.length}</summary>
       <ul>{gaps.map(gap=><li key={gap.startAt+':'+gap.endAt}>

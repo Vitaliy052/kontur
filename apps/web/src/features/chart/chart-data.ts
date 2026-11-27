@@ -1,6 +1,6 @@
 import type {PriceFormatBuiltIn,UTCTimestamp} from 'lightweight-charts';
 import type {Bar} from '../../../../../packages/contracts/src/market.ts';
-import type {Chart,LiqPoint,OiPoint} from '../../../../../packages/contracts/src/wire.ts';
+import type {Chart,ChartOiPoint,LiqPoint,Signal} from '../../../../../packages/contracts/src/wire.ts';
 import {frameBucket,frameMs} from '../../../../../packages/contracts/src/time.ts';
 import type {ChartFrame} from '../../../../../packages/contracts/src/time.ts';
 import {api} from '../../api.ts';
@@ -62,8 +62,29 @@ export function chartPriceFormat(bars:Bar[],tickSize?:string):PriceFormatBuiltIn
 }
 
 const seconds=(ms:number)=>Math.floor(ms/1000) as UTCTimestamp;
-export function chartPanels(bars:Bar[],oi:OiPoint[],liq:LiqPoint[],frame:ChartFrame='3m') {
-  const lastOi=new Map<number,OiPoint>();
+export function mergeChartOi(older:ChartOiPoint[]=[],current:ChartOiPoint[]=[]) {
+  const merged=new Map(older.map(point=>[point.time,point]));
+  for(const point of current) {
+    const span=point.span??merged.get(point.time)?.span;
+    merged.set(point.time,span===point.span?point:{...point,span});
+  }
+  return [...merged.values()].sort((a,b)=>a.time-b.time);
+}
+
+export function chartSignalMarkers(bars:Bar[],signals:Pick<Signal,'id'|'marketAt'>[],frame:ChartFrame) {
+  const active=new Set(bars.map(bar=>bar.openAt));
+  const markers=new Map<string|number,{id:string;time:UTCTimestamp}>();
+  for(const signal of signals) {
+    const openAt=frameBucket(signal.marketAt,frame);
+    if(!active.has(openAt)) continue;
+    const key=frame==='1m'?signal.id:openAt;
+    markers.set(key,{time:seconds(openAt),id:String(key)});
+  }
+  return [...markers.values()].sort((a,b)=>a.time-b.time);
+}
+
+export function chartPanels(bars:Bar[],oi:ChartOiPoint[],liq:LiqPoint[],frame:ChartFrame='3m') {
+  const lastOi=new Map<number,ChartOiPoint>();
   for(const point of oi) {
     const at=frameBucket(point.time,frame);
     if((lastOi.get(at)?.time??-1)<=point.time) lastOi.set(at,point);

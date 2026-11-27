@@ -32,7 +32,15 @@ export type Trade = z.infer<typeof tradeSchema>;
 export type Instrument = {
   id:string; exchange:Exchange; symbol:string; base:string; tickSize:string; qtyStep:string;
   price:string | null; turnover24h:string | null; priceChange24h?:number|null; updatedAt:number;
+  trades24h?:number|null; volatility24h?:number|null;
 };
+export type WatchlistRow=Pick<Instrument,'id'|'exchange'|'symbol'>&{
+  priceChange24h:number|null;trades24h:number|null;volatility24h:number|null;natr5m:number|null;
+};
+export function dailyPriceRange(high?:string,low?:string) {
+  if(high===undefined||low===undefined||+low<=0||+high<+low) return null;
+  return (+high / +low - 1)*100;
+}
 export type FundingQuote = {rate:number;nextAt:number};
 export type InstrumentMetrics = {turnover24h:string|null;priceChange24h:number|null;natr5m:number|null;
   correlationBtc:number|null;funding:FundingQuote|null};

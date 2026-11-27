@@ -10,10 +10,11 @@ export type Candidate = {
 };
 export type Signal = Candidate & {id:string; seq:number; createdAt:number; previousAt:number|null; count24h:number};
 export type OiPoint = {time:number; base:string; mark:string|null; markAt:number|null};
+export type ChartOiPoint = OiPoint & {span?:{firstAt:number;open:string;low:string;high:string}};
 export type LiqPoint = {time:number; long:string; short:string};
 export type CoverageGap={startAt:number;endAt:number;reason:string};
 export type ChartHistory={nextBefore:number|null;unavailable?:boolean;asOf?:number};
-export type Chart = {instrumentId:string; bars:Bar[]; signals:Signal[]; oi:OiPoint[]; liq:LiqPoint[];
+export type Chart = {instrumentId:string; bars:Bar[]; signals:Signal[]; oi:ChartOiPoint[]; liq:LiqPoint[];
   status:string;gaps?:CoverageGap[];tickSize?:string;history?:ChartHistory};
 export type Bootstrap = {cursor:number; signals:Signal[]; signalAlternatives?:Signal[]; settings:SettingsVersion;
   workspace:{version:number; value:Workspace}; sources:Partial<Record<Exchange,SourceState>>};

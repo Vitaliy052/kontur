@@ -1,28 +1,35 @@
 import {useEffect,useState} from 'react';
 import type {ChartFrame} from '../../../../../packages/contracts/src/time.ts';
 import type {Chart} from '../../../../../packages/contracts/src/wire.ts';
-import {fetchChartArchive,mergeChartBars} from './chart-data.ts';
+import {fetchChartArchive,mergeChartBars,mergeChartOi} from './chart-data.ts';
+import {fetchRecentChart,readRecentChart,recentChartDepth,recentChartFrames} from './recent-chart.ts';
 
 export function useChartHistory(id:string,frame:ChartFrame,depth:number,enabled=true,panels=false) {
   const key=id+'|'+frame+'|'+depth+'|'+panels;
+  const shared=depth===recentChartDepth&&recentChartFrames.includes(frame);
+  const warmed=shared?readRecentChart(id,frame,undefined,panels):undefined;
   const [state,setState]=useState<{key:string;chart?:Chart;unavailable:boolean}>();
   useEffect(()=>{
     if(!enabled) return;
     const controller=new AbortController();
     let next:ReturnType<typeof setTimeout>;
+    const seed=shared?readRecentChart(id,frame,undefined,panels):undefined;
+    if(seed) setState({key,chart:seed,unavailable:false});
     let gotHistory=false;
     async function refresh() {
       try{
-        const chart=await fetchChartArchive(id,undefined,controller.signal,frame,undefined,gotHistory?3:depth,panels);
+        const chart=!gotHistory&&shared?await fetchRecentChart(id,frame,undefined,panels):
+          await fetchChartArchive(id,undefined,controller.signal,frame,undefined,gotHistory?3:depth,panels);
         if(controller.signal.aborted) return;
         const unavailable=chart.history?.unavailable??false;
         if(chart.bars.length&&!unavailable) gotHistory=true;
         setState(prev=>{
           const previous=prev?.key===key?prev.chart:undefined;
           if(!previous) return {key,chart,unavailable};
+          const bars=mergeChartBars(previous.bars,chart.bars).slice(-depth);
           return {key,unavailable,chart:{...chart,history:previous.history&&{
             ...previous.history,asOf:chart.history?.asOf??previous.history.asOf},
-            bars:mergeChartBars(previous.bars,chart.bars).slice(-depth),
+            bars,oi:panels?mergeChartOi(previous.oi,chart.oi).filter(point=>point.time>=(bars[0]?.openAt??Infinity)):chart.oi,
             signals:chart.signals.length?[...new Map([...previous.signals,...chart.signals].map(signal=>[signal.id,signal])).values()]:previous.signals}};
         });
       }catch{
@@ -33,6 +40,6 @@ export function useChartHistory(id:string,frame:ChartFrame,depth:number,enabled=
     }
     void refresh();
     return ()=>{clearTimeout(next);controller.abort();};
-  },[id,frame,depth,key,enabled,panels]);
-  return enabled&&state?.key===key?state:undefined;
+  },[id,frame,depth,key,enabled,panels,shared]);
+  return enabled?(state?.key===key?state:warmed&&{key,chart:warmed,unavailable:false}):undefined;
 }

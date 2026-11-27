@@ -18,12 +18,22 @@ function distance(shape:Shape,x:number,y:number) {
   const t=length?Math.max(0,Math.min(1,((x-from.x)*dx+(y-from.y)*dy)/length)):0;
   return Math.hypot(x-from.x-t*dx,y-from.y-t*dy);
 }
+function targetAt(shapes:Shape[],point:Pixel|null,right:number) {
+  if(!point||point.x<0||point.x>right||point.y<0) return undefined;
+  let closest=8,target:Drawing|undefined;
+  for(const shape of shapes) {
+    const gap=distance(shape,point.x,point.y);
+    if(gap<=closest) {closest=gap;target=shape.drawing;}
+  }
+  return target;
+}
 
 export function createDrawingLayer(project:(p:Coordinate)=>Pixel|null,priceY:(price:string)=>number|null,rightEdge:()=>number) {
   let drawings:Drawing[]=[];
   let redraw:(()=>void)|undefined;
   let draft:DrawingDraft|undefined;
   let cursor:Pixel|null=null;
+  let hoveredId:string|undefined;
   function shapes(width:number):Shape[] {
     return drawings.flatMap(drawing=>{
       const value=drawing.value;
@@ -47,14 +57,14 @@ export function createDrawingLayer(project:(p:Coordinate)=>Pixel|null,priceY:(pr
         context.beginPath();
         context.rect(0,0,right,mediaSize.height);
         context.clip();
-        context.lineWidth=2;
-        function paint(from:Pixel,to:Pixel,color:string,rectangle:boolean) {
+        function paint(from:Pixel,to:Pixel,color:string,rectangle:boolean,hovered=false) {
+          context.lineWidth=hovered?3.5:2;
           context.strokeStyle=color;
           if(rectangle) {
             const width=to.x-from.x,height=to.y-from.y;
             context.fillStyle=color;
             const alpha=context.globalAlpha;
-            context.globalAlpha=.13;
+            context.globalAlpha=hovered?.23:.13;
             context.fillRect(from.x,from.y,width,height);
             context.globalAlpha=alpha;
             context.strokeRect(from.x,from.y,width,height);
@@ -65,8 +75,10 @@ export function createDrawingLayer(project:(p:Coordinate)=>Pixel|null,priceY:(pr
             context.stroke();
           }
         }
-        for(const {drawing,from,to} of shapes(right)) {
-          paint(from,to,drawingColors[drawing.value.color??'white'],drawing.value.kind==='rectangle');
+        const visibleShapes=shapes(right);
+        hoveredId=targetAt(visibleShapes,cursor,right)?.id;
+        for(const {drawing,from,to} of visibleShapes) {
+          paint(from,to,drawingColors[drawing.value.color??'white'],drawing.value.kind==='rectangle',drawing.id===hoveredId);
         }
         if(draft&&cursor&&cursor.x<=right) {
           const color=drawingColors[draft.color];
@@ -88,20 +100,17 @@ export function createDrawingLayer(project:(p:Coordinate)=>Pixel|null,priceY:(pr
   return {
     primitive,
     update(next:Drawing[]) {drawings=next;redraw?.();},
-    preview(next:DrawingDraft|undefined,point:Pixel|null) {
-      const changed=Boolean(draft&&cursor||next&&point);
+    pointer(next:DrawingDraft|undefined,point:Pixel|null) {
+      const right=rightEdge();
+      const hover=point?targetAt(shapes(right),point,right)?.id:undefined;
+      const changed=hover!==hoveredId||Boolean(draft&&cursor||next&&point);
       draft=next;cursor=point;
+      hoveredId=hover;
       if(changed) redraw?.();
     },
     hit(x:number,y:number) {
       const right=rightEdge();
-      if(x<0||x>right||y<0) return undefined;
-      let closest=8,target:Drawing|undefined;
-      for(const shape of shapes(right)) {
-        const gap=distance(shape,x,y);
-        if(gap<=closest) {closest=gap;target=shape.drawing;}
-      }
-      return target;
+      return targetAt(shapes(right),{x,y},right);
     },
   };
 }
