@@ -124,9 +124,10 @@ export class Engine {
     if(pending) clearTimeout(pending.timer);
     this.barOutput.delete(id);
   }
-  reset(exchange:Exchange,at:number) {
-    this.trace?.write({kind:'gap',at,exchange});
-    for(const [id,state] of this.states) if(id.startsWith(exchange+':')) {
+  reset(exchange:Exchange,at:number,ids?:string[]) {
+    this.trace?.write({kind:'gap',at,exchange,ids});
+    const affected=ids?new Set(ids):undefined;
+    for(const [id,state] of this.states) if(id.startsWith(exchange+':')&&(!affected||affected.has(id))) {
       const partial=state.candles.interrupt(at);
       if(partial) this.publish(id,partial);
       state.baselineAt=-1;

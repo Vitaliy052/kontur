@@ -69,3 +69,57 @@ it('keeps Binance trades live through a failed history request and catalogue ref
     vi.useRealTimers();
   }
 });
+
+it('recovers only the failed group while its healthy neighbour keeps processing trades',async()=>{
+  vi.useFakeTimers();
+  const stop=new AbortController();
+  const instruments:Instrument[]=['SOLUSDT','OPUSDT'].map(symbol=>({id:'binance:usdt-perp:'+symbol,
+    exchange:'binance',symbol,base:symbol.slice(0,-4),tickSize:'0.01',qtyStep:'1',price:'1',turnover24h:'9000000',updatedAt:Date.now()}));
+  const [healthy,failed]=instruments;
+  const connections=new Map<string,{deliver:(event:MarketObservation)=>void;fail:(reason:string)=>void}>();
+  const subscribe=vi.fn<Adapter['subscribe']>(([symbol],deliver)=>{
+    let fail!:(reason:string)=>void;
+    const done=new Promise<string>(resolve=>{fail=resolve;});
+    connections.set(symbol,{deliver,fail});
+    return {ready:Promise.resolve(),done,close:()=>fail('closed')};
+  });
+  const adapter:Adapter={exchange:'binance',grouping:{size:1,rotationMs:Infinity},loadUniverse:async()=>instruments,
+    loadHistory:async()=>[],subscribe,loadFunding:async()=>new Map()};
+  const statuses:SourceState[]=[];
+  const observe=vi.fn();
+  const reset=vi.fn();
+  const groupGap=vi.fn();
+  const engine={
+    settings:{version:1,value:profile},workspaceRevision:1,
+    readiness:()=>({volume:0}),status:(_exchange:string,status:SourceState)=>statuses.push(status),
+    metrics:{queue:vi.fn()},drop:vi.fn(),observe,seedLive:vi.fn(),setScanning:vi.fn(),announceSeed:vi.fn(),repairRange:()=>null,reset,
+    store:{workspace:async()=>({value:{pins:[]}}),saveInstruments:vi.fn(),saveBars:vi.fn(),gap:vi.fn(),groupGap},
+  } as unknown as Engine;
+  const task=supervise(adapter,engine,stop.signal);
+  try{
+    await vi.advanceTimersByTimeAsync(0);
+    expect(statuses.at(-1)?.unavailableIds).toEqual([]);
+    const healthySocket=connections.get(healthy.symbol)!;
+    connections.get(failed.symbol)!.fail('Разрыв WS 1006');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(statuses.at(-1)).toMatchObject({state:'live',unavailableIds:[failed.id]});
+    expect(reset).toHaveBeenCalledExactlyOnceWith('binance',expect.any(Number),[failed.id]);
+    healthySocket.deliver({kind:'trade',instrumentId:healthy.id,eventAt:Date.now(),receivedAt:Date.now(),tradeId:'1',
+      source:'aggTrade',quality:'complete',price:'1',qtyBase:'1',quoteTurnover:'1'});
+    await vi.advanceTimersByTimeAsync(100);
+    expect(observe).toHaveBeenCalledWith(expect.objectContaining({instrumentId:healthy.id,tradeId:'1'}));
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(connections.get(healthy.symbol)).toBe(healthySocket);
+    expect(subscribe.mock.calls.map(([symbols])=>symbols)).toEqual([[healthy.symbol],[failed.symbol],[failed.symbol]]);
+    expect(groupGap).toHaveBeenCalledExactlyOnceWith('binance',expect.any(Number),expect.any(Number),'Разрыв WS 1006',[failed.id]);
+    expect(statuses.at(-1)?.unavailableIds).toEqual([failed.id]);
+    connections.get(failed.symbol)!.deliver({kind:'trade',instrumentId:failed.id,eventAt:Date.now(),receivedAt:Date.now(),tradeId:'1',
+      source:'aggTrade',quality:'complete',price:'1',qtyBase:'1',quoteTurnover:'1'});
+    await vi.advanceTimersByTimeAsync(100);
+    expect(statuses.at(-1)?.unavailableIds).toEqual([]);
+  }finally{
+    stop.abort();
+    await task;
+    vi.useRealTimers();
+  }
+});

@@ -12,7 +12,7 @@ h1,h2,p{margin:0}
 .brand-mark{display:grid;place-items:center;background:#244238;border:1px solid #3b806a;color:#8af0ce;width:34px;height:34px;border-radius:8px;font-weight:750;font-size:18px}
 .top{position:sticky;z-index:1;top:0;background:#10171e;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:32px;padding:12px 25px;min-height:62px}
 .top nav,.top-end,.actions,.segment{display:flex;align-items:center;gap:7px}
-.top nav button{border-color:transparent}
+.top nav button{border-color:transparent;white-space:nowrap}
 .top-end{margin-left:auto;gap:15px}
 .live{color:#f0c583;white-space:nowrap;font-size:12px}
 .live.connected{color:var(--accent)}
@@ -43,6 +43,9 @@ h1,h2,p{margin:0}
 .evidence:hover,.ticker:hover{background:none;text-decoration:underline}
 .chart{height:228px;min-width:0;position:relative}
 .chart-surface{height:100%;width:100%}
+.chart-feed-notice{position:absolute;z-index:1;top:5px;left:36px;max-width:calc(100% - 96px);display:flex;flex-wrap:wrap;gap:2px 8px;
+  padding:4px 6px;border:1px solid #5e4b34;border-radius:5px;background:#1c222bec;color:#f0c583;font-size:11px;line-height:1.25;pointer-events:none}
+.chart-feed-notice span+span{color:#d9e3ec}
 .drawing-tools{position:absolute;top:5px;left:4px;z-index:2;display:grid;gap:2px;padding:2px;
   background:#121a23ed;border:1px solid #2a3642;border-radius:5px}
 .drawing-tools button{padding:0;width:22px;height:20px;line-height:1;font-size:15px;border-radius:3px}
@@ -102,6 +105,7 @@ h1,h2,p{margin:0}
 .primary{background:#77e7bd;color:#09231c;border-color:#77e7bd;font-weight:700}
 .primary:hover{background:#96f4d1;color:#09231c}
 @media(max-width:1050px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:900px){.top{flex-wrap:wrap;gap:8px 16px}.top nav{order:3;width:100%;overflow-x:auto}}
 @media(max-width:630px){.tiles,.tiles.grid-4{grid-template-columns:minmax(0,1fr)}.top{gap:10px;padding:9px 12px;flex-wrap:wrap}.top button{padding:5px 8px}.top-end{gap:8px}.content{padding:16px 12px}.toolbar{gap:10px}.actions{margin-left:0}.chart{height:216px}}
 .card-actions{display:flex;align-items:center;gap:5px}
 .card-actions button{border:none;background:transparent;padding:4px 5px;color:var(--muted)}

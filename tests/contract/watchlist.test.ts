@@ -4,6 +4,8 @@ import {registerWatchlistRoutes} from '../../apps/server/src/api/watchlist.ts';
 import type {Adapter} from '../../apps/server/src/exchanges/adapter.ts';
 import type {Store} from '../../apps/server/src/storage/store.ts';
 import {binanceCatalog} from '../../apps/server/src/exchanges/binance/normalize.ts';
+import {instrumentId} from '../../packages/contracts/src/market.ts';
+import type {Bar,Instrument} from '../../packages/contracts/src/market.ts';
 
 it('extracts exchange deal counts and the 24-hour trading range without estimating missing values',()=>{
   const instrument={
@@ -15,6 +17,20 @@ it('extracts exchange deal counts and the 24-hour trading range without estimati
   expect(row.trades24h).toBe(17);
   expect(row.volatility24h).toBeCloseTo(25);
   expect(binanceCatalog([instrument],[],1)[0]).toMatchObject({trades24h:null,volatility24h:null});
+});
+
+it('returns quote turnover for the last 24 hours alongside watchlist metrics',async()=>{
+  const app=Fastify();
+  const adapter={} as Adapter;
+  const store={watchlist:async()=>[
+    {id:instrumentId('binance','BTCUSDT'),turnover24h:'5320000.75'},
+    {id:instrumentId('binance','ETHUSDT'),turnover24h:null},
+  ]} as unknown as Store;
+  registerWatchlistRoutes(app,store,{binance:adapter,bybit:adapter},new AbortController().signal);
+  try{
+    const response=await app.inject('/api/watchlist?exchange=binance');
+    expect(response.json()).toMatchObject([{turnover24h:'5320000.75'},{turnover24h:null}]);
+  }finally{await app.close();}
 });
 
 it('requests coarser real OI snapshots for a wider chart and preserves the exclusive cutoff',async()=>{
@@ -36,4 +52,29 @@ it('requests coarser real OI snapshots for a wider chart and preserves the exclu
     await app.inject('/api/chart-oi?'+query);
     expect(loadOiHistory).toHaveBeenCalledOnce();
   }finally{await app.close();}
+});
+
+it('calculates NATR for both exchanges when their watchlists are requested together',async()=>{
+  const app=Fastify();
+  const stop=new AbortController();
+  const adapter={} as Adapter;
+  const store={watchlist:async(exchange:Instrument['exchange'])=>Array.from({length:14},(_,index)=>({
+    id:instrumentId(exchange,'COIN'+index+'USDT'),exchange,symbol:'COIN'+index+'USDT',
+  }))} as unknown as Store;
+  let release!:()=>void;
+  const pending=new Promise<void>(resolve=>{release=resolve;});
+  registerWatchlistRoutes(app,store,{binance:adapter,bybit:adapter},stop.signal,async(_id,before)=>{
+    await pending;
+    return Array.from({length:16},(_,i):Bar=>({openAt:before-(16-i)*300_000,open:'100',high:'101',low:'99',close:'100',
+      turnover:'1',final:true,quality:'complete',revision:0}));
+  });
+  try{
+    await app.inject('/api/watchlist?exchange=binance');
+    await app.inject('/api/watchlist?exchange=bybit');
+    release();
+    const binance=await app.inject('/api/watchlist?exchange=binance');
+    const bybit=await app.inject('/api/watchlist?exchange=bybit');
+    expect(binance.json()[0].natr5m).toBeCloseTo(2);
+    expect(bybit.json()[0].natr5m).toBeCloseTo(2);
+  }finally{release();stop.abort();await app.close();}
 });

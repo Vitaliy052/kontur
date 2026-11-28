@@ -34,7 +34,7 @@ export type Instrument = {
   price:string | null; turnover24h:string | null; priceChange24h?:number|null; updatedAt:number;
   trades24h?:number|null; volatility24h?:number|null;
 };
-export type WatchlistRow=Pick<Instrument,'id'|'exchange'|'symbol'>&{
+export type WatchlistRow=Pick<Instrument,'id'|'exchange'|'symbol'|'turnover24h'>&{
   priceChange24h:number|null;trades24h:number|null;volatility24h:number|null;natr5m:number|null;
 };
 export function dailyPriceRange(high?:string,low?:string) {
@@ -47,5 +47,5 @@ export type InstrumentMetrics = {turnover24h:string|null;priceChange24h:number|n
 export const instrumentId = (exchange:Exchange,symbol:string) => exchange+':usdt-perp:'+symbol;
 export type SourceState = {
   state:'connecting'|'subscribing'|'warming'|'live'|'recovering'|'off'; at:number; active:number; selected:number; ready:number;
-  reason?:string; readyByRule?:Partial<Record<RuleId,number>>; lagMs?:number;
+  reason?:string; readyByRule?:Partial<Record<RuleId,number>>; lagMs?:number; unavailableIds?:string[];
 };

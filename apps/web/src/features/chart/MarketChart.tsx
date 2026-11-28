@@ -33,10 +33,10 @@ const emptyLiq:LiqPoint[]=[];
 export type MarketChartProps={bars:Bar[];signals:Signal[];expanded?:boolean;oi?:ChartOiPoint[];liq?:LiqPoint[];drawings?:Drawing[];draft?:DrawingDraft;
   panelMode?:'oi'|'all';
   focus?:number;tickSize?:string;frame?:ChartFrame;eventAt?:number;windowBars?:number;windowRevision?:number;
-  onEarlier?:()=>void;onZoomOut?:()=>void;onPoint?:(p:Coordinate)=>void;onRemove?:(drawing:Drawing)=>void;tools?:ReactNode};
+  onEarlier?:()=>void;onZoomOut?:()=>void;onPoint?:(p:Coordinate)=>void;onRemove?:(drawing:Drawing)=>void;tools?:ReactNode;notice?:ReactNode};
 
 export function MarketChart({bars,signals,expanded=false,panelMode='all',oi=emptyOi,liq=emptyLiq,drawings=emptyDrawings,draft,focus=0,
-  tickSize,frame='3m',eventAt,windowBars=60,windowRevision=0,onPoint,onRemove,onEarlier,onZoomOut,tools}:MarketChartProps) {
+  tickSize,frame='3m',eventAt,windowBars=60,windowRevision=0,onPoint,onRemove,onEarlier,onZoomOut,tools,notice}:MarketChartProps) {
   const [measurement,setMeasurement]=useState<PriceMeasurement|null>(null);
   const host=useRef<HTMLDivElement>(null);
   const eventGuide=useRef<HTMLDivElement>(null);
@@ -308,6 +308,7 @@ export function MarketChart({bars,signals,expanded=false,panelMode='all',oi=empt
   },[focus]);
   return <div className={'chart'+(expanded?' expanded':'')} aria-label="Свечи и оборот, МСК" data-drawing-chart={tools?true:undefined}>
     <div className="chart-surface" ref={host}/>
+    {notice}
     {eventAt!==undefined&&<div ref={eventGuide} className="chart-event-guide" hidden aria-label="Момент сигнала"/>}
     {measurement&&<RulerOverlay measurement={measurement}/>}
     {tools}

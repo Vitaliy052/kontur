@@ -21,6 +21,7 @@ export function binanceAdapter(config=binanceTransport):Adapter {
   }
   return {
     exchange:'binance',
+    grouping:{size:60,rotationMs:config.rotationMs-15*60_000},
     async loadFunding(signal) {
       return binanceFunding(await rest.get<unknown[]>('/fapi/v1/premiumIndex',10,signal));
     },
@@ -66,11 +67,14 @@ export function binanceAdapter(config=binanceTransport):Adapter {
       }
       await Promise.allSettled(inFlight);
     },
-    subscribe(symbols,onEvent,signal) {
+    subscribe(symbols,onEvent,signal,scoped=false) {
       const allowed=new Set(symbols);
       const streams=batches(symbols,config.streamsPerConnection).map((group,index)=>{
-        const topics=group.map(s=>s.toLowerCase()+'@aggTrade');
-        if(index===0) topics.push('!forceOrder@arr','!markPrice@arr@1s');
+        const topics=group.flatMap(symbol=>{
+          const s=symbol.toLowerCase();
+          return scoped?[s+'@aggTrade',s+'@forceOrder',s+'@markPrice@1s']:[s+'@aggTrade'];
+        });
+        if(!scoped&&index===0) topics.push('!forceOrder@arr','!markPrice@arr@1s');
         const url=new URL(config.ws);
         const query=url.href+(url.search?'&':'?')+'streams='+topics.join('/');
         const subscribeInUrl=url.pathname==='/market/stream'&&!url.searchParams.has('streams')&&!url.hash&&query.length<=7500;

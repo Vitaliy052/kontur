@@ -141,6 +141,11 @@ export class Store {
     await this.pool.query('INSERT INTO coverage_gaps(exchange,start_at,end_at,reason,instrument_id) VALUES($1,$2,$3,$4,$5)',
       [exchange,startAt,endAt,reason,instrumentId]);
   }
+  async groupGap(exchange:Exchange,startAt:number,endAt:number,reason:string,ids:string[]) {
+    if(!ids.length) return;
+    await this.pool.query(`INSERT INTO coverage_gaps(exchange,start_at,end_at,reason,instrument_id)
+      SELECT $1,$2,$3,$4,id FROM unnest($5::text[]) AS group_ids(id)`,[exchange,startAt,endAt,reason,ids]);
+  }
   async gaps(id:string,from:number,to:number) {
     const {rows}=await this.pool.query(`SELECT start_at,end_at,reason FROM coverage_gaps WHERE exchange=split_part($1,':',1)
       AND (instrument_id IS NULL OR instrument_id=$1) AND end_at>=$2 AND start_at<$3 ORDER BY start_at DESC LIMIT 30`,[id,from,to]);

@@ -18,6 +18,8 @@ import {createTrace} from '../../../tools/replay/session.ts';
 import {limitArchiveRequests,queueNativeRequests} from './market/chart-history.ts';
 import {createInstrumentMetrics} from './market/instrument-metrics.ts';
 import type {Adapter} from './exchanges/adapter.ts';
+import {frameBucket,frameMs} from '../../../packages/contracts/src/time.ts';
+import type {Bar} from '../../../packages/contracts/src/market.ts';
 
 const host=process.env.HOST??'127.0.0.1';
 const port=Number(process.env.PORT??4178);
@@ -62,10 +64,29 @@ const native=mode==='live'?queueNativeRequests((id,before,limit,frame)=>{
   const adapter:Adapter=exchange==='binance'?adapters.binance:adapters.bybit;
   return adapter.loadChartBars?.(symbol,before,limit,AbortSignal.any([stop.signal,AbortSignal.timeout(12_000)]),frame)??Promise.resolve([]);
 }):undefined;
+const chartCurrentCache=new Map<string,{expires:number;value:Promise<{bars:Bar[];asOf:number}|null>}>();
 const app=createApp({origin,ownerHash,secureCookie,sessions:store,ready:async()=>{await pool.query('SELECT 1');},data:{
   bootstrap:()=>engine.bootstrap(),
   chart:(...args)=>engine.chart(...args),
   chartArchive:(id,before,limit,view)=>engine.chart(id,before,limit,{days:30,load:archive,native,...view}),
+  chartCurrent:async(id,frame)=>{
+    if(!native) return null;
+    const key=id+'|'+frame;
+    const cached=chartCurrentCache.get(key);
+    if(cached&&cached.expires>Date.now()) return cached.value;
+    const asOf=Date.now();
+    const entry={expires:Infinity,value:(async()=>{
+      if((await store.chartInstrument(id))?.status!=='trading') return null;
+      const bars=await native(id,frameBucket(asOf,frame)+frameMs(frame),3,frame);
+      return {bars,asOf};
+    })()};
+    chartCurrentCache.set(key,entry);
+    if(chartCurrentCache.size>128) chartCurrentCache.delete(chartCurrentCache.keys().next().value!);
+    void entry.value.then(()=>{entry.expires=Date.now()+4000;},()=>{
+      if(chartCurrentCache.get(key)===entry) chartCurrentCache.delete(key);
+    });
+    return entry.value;
+  },
   feed:(...args)=>store.feed(...args),feedCursor:()=>store.feedCursor(),
 }});
 engine=new Engine(store,await store.currentSettings(),app);

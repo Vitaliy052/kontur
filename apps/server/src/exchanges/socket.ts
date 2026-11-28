@@ -34,7 +34,7 @@ export function openSocket(options:Subscription, signal:AbortSignal):Stream {
     socket.terminate();
   }
   const abort=()=>finish('Остановка потока');
-  const deadline=setTimeout(()=>finish('Таймаут подтверждения подписки'),18_000);
+  let deadline=setTimeout(()=>finish('Таймаут открытия WebSocket'),18_000);
   const rotation=setTimeout(()=>finish('Плановое переподключение'),options.rotationMs);
   const liveness=setInterval(()=>{
     if(Date.now()-healthAt>options.freshMs) finish('Поток не присылает рыночные сообщения');
@@ -43,12 +43,16 @@ export function openSocket(options:Subscription, signal:AbortSignal):Stream {
     if(socket.readyState===WebSocket.OPEN) socket.send(JSON.stringify(options.heartbeat));
   },20_000):undefined;
   socket.on('open',()=>{
+    clearTimeout(deadline);
     function sendNext() {
       if(stopped) return;
       socket.send(JSON.stringify(options.commands[index++]));
       if(index<options.commands.length) commands=setTimeout(sendNext,300);
     }
-    if(options.commands.length) sendNext();
+    if(options.commands.length) {
+      deadline=setTimeout(()=>finish('Таймаут подтверждения подписки'),18_000);
+      sendNext();
+    }
     else {
       subscribed=true;
       clearTimeout(deadline);

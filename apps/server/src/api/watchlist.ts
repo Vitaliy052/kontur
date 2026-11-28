@@ -41,7 +41,9 @@ export function registerWatchlistRoutes(app:FastifyInstance,store:Store,adapters
   }
   function requestNatr(exchange:Exchange,rows:Instrument[],priority:string[]) {
     const now=Date.now();
-    if(!native||stop.aborted||!rows.length||scheduled.size>=12||now-(admittedAt.get(exchange)??-Infinity)<6000) return;
+    // Leave room for the other exchange when the market grid requests both at once.
+    let pending=[...scheduled].filter(id=>id.startsWith(exchange+':')).length;
+    if(!native||stop.aborted||!rows.length||pending>=6||now-(admittedAt.get(exchange)??-Infinity)<6000) return;
     admittedAt.set(exchange,now);
     const before=frameBucket(now,'5m');
     const catalogue=new Set(rows.map(row=>row.id));
@@ -49,14 +51,15 @@ export function registerWatchlistRoutes(app:FastifyInstance,store:Store,adapters
       const hit=natrCache.get(id);
       if(!catalogue.has(id)||scheduled.has(id)||hit?.before===before&&(!hit.retryAt||hit.retryAt>now)) return;
       scheduled.add(id);
+      pending++;
       waiting.push({id,before});
     }
     for(const id of priority) {
-      if(scheduled.size>=6) break;
+      if(pending>=3) break;
       schedule(id);
     }
     let index=(nextSymbol.get(exchange)??0)%rows.length;
-    for(let scanned=0;scanned<rows.length&&scheduled.size<12;scanned++) {
+    for(let scanned=0;scanned<rows.length&&pending<6;scanned++) {
       schedule(rows[index].id);
       index=(index+1)%rows.length;
     }
@@ -69,8 +72,8 @@ export function registerWatchlistRoutes(app:FastifyInstance,store:Store,adapters
     const {exchange,priority}=query.data;
     const market=await store.watchlist(exchange);
     requestNatr(exchange,market,priority);
-    return market.map(({id,symbol,exchange,priceChange24h,trades24h,volatility24h}):WatchlistRow=>({
-      id,symbol,exchange,priceChange24h:priceChange24h??null,trades24h:trades24h??null,
+    return market.map(({id,symbol,exchange,priceChange24h,trades24h,volatility24h,turnover24h}):WatchlistRow=>({
+      id,symbol,exchange,turnover24h:turnover24h??null,priceChange24h:priceChange24h??null,trades24h:trades24h??null,
       volatility24h:volatility24h??null,natr5m:natrCache.get(id)?.value??null,
     }));
   });

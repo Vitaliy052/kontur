@@ -40,6 +40,7 @@ export function bybitAdapter(config=bybitTransport):Adapter & {
   }
   return {
     exchange:'bybit',
+    grouping:{size:50,rotationMs:config.rotationMs-15*60_000},
     async loadFunding(signal) {
       return bybitFunding((await market('tickers',{},signal)).list);
     },

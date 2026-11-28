@@ -6,36 +6,38 @@ import type {RuleId} from '../../../../../packages/contracts/src/settings.ts';
 import {DrawingChart} from './DrawingTools.tsx';
 import {fetchChartArchive,mergeChartBars,mergeChartOi} from './chart-data.ts';
 import {useChartHistory} from './use-chart-history.ts';
-import {useLiveBars} from './use-live-bars.ts';
+import {ChartFeedNotice,useChartFallback,useFallbackBars} from './use-chart-fallback.tsx';
 import {useOiArchive} from './use-oi-archive.ts';
 import {recentChartDepth,recentChartFrames} from './recent-chart.ts';
 
 const empty:Bar[]=[];
-const windowBars=60;
 type History={bars:Bar[];oi:ChartOiPoint[];signals:Signal[];nextBefore:number|null};
 
-export function ScreenerChart({id,chart,signals,hiddenRules,frame='3m',withOi=false}:{
-  id:string;chart?:Chart;signals:Signal[];hiddenRules:ReadonlySet<RuleId>;frame?:ChartFrame;withOi?:boolean;
+export function ScreenerChart({id,chart,signals,hiddenRules,frame='3m',withOi=false,overview=false}:{
+  id:string;chart?:Chart;signals?:Signal[];hiddenRules?:ReadonlySet<RuleId>;frame?:ChartFrame;withOi?:boolean;overview?:boolean;
 }) {
   const [history,setHistory]=useState<History>();
   const request=useRef<AbortController|null>(null);
   const retryAfter=useRef(0);
   useEffect(()=>()=>request.current?.abort(),[]);
+  const fallback=useChartFallback(id,frame);
+  const feedNotice=fallback.status?<ChartFeedNotice status={fallback.status} lastTradeAt={fallback.lastTradeAt}/>:undefined;
   const snapshot=chart?.bars??empty;
+  const windowBars=overview?96:60;
   const needsHistory=frame!=='3m'||snapshot.length<windowBars;
   const depth=frame==='3m'?100:recentChartFrames.includes(frame)?recentChartDepth:200;
-  const initial=useChartHistory(id,frame,depth,needsHistory&&(frame!=='3m'||chart!==undefined),withOi);
+  const initial=useChartHistory(id,frame,depth,needsHistory&&(frame!=='3m'||chart!==undefined||overview),withOi,!fallback.degraded);
   const fetched=initial?.chart?.bars??empty;
   const current=useMemo(()=>frame==='3m'?mergeChartBars(fetched,snapshot):fetched,[frame,fetched,snapshot]);
   const archived=useMemo(()=>history?.bars.length?mergeChartBars(history.bars,current):current,[history?.bars,current]);
-  const bars=useLiveBars(archived,frame==='3m'?undefined:snapshot.at(-1),frame,initial?.chart?.history?.asOf);
-  const backfill=useOiArchive(id,frame,withOi?archived[0]?.openAt:undefined);
+  const bars=useFallbackBars(archived,frame,fallback.bars,frame==='3m'?undefined:snapshot.at(-1),initial?.chart?.history?.asOf);
+  const backfill=useOiArchive(id,frame,withOi?bars[0]?.openAt:undefined);
   const liveOi=chart?.instrumentId===id?chart.oi:undefined;
   const oi=useMemo(()=>withOi?mergeChartOi(backfill,
     mergeChartOi(mergeChartOi(history?.oi,initial?.chart?.oi),liveOi)):undefined,
     [withOi,backfill,history?.oi,initial?.chart?.oi,liveOi]);
   const before=history?history.nextBefore:current[0]?.openAt;
-  const markers=[...history?.signals??[],...initial?.chart?.signals??[],...signals].filter(signal=>!hiddenRules.has(signal.ruleId));
+  const markers=overview?[]:[...history?.signals??[],...initial?.chart?.signals??[],...signals??[]].filter(signal=>!hiddenRules?.has(signal.ruleId));
 
   async function loadEarlier() {
     if(before==null||request.current||Date.now()<retryAfter.current) return;
@@ -62,10 +64,11 @@ export function ScreenerChart({id,chart,signals,hiddenRules,frame='3m',withOi=fa
   }
 
   const earlier=before==null?undefined:()=>void loadEarlier();
-  if((needsHistory&&!initial?.chart&&!initial?.unavailable)||!current.length) return <div className="chart chart-placeholder">
+  if(!fallback.bars?.size&&((needsHistory&&!initial?.chart&&!initial?.unavailable)||!current.length)) return <div className="chart chart-placeholder">
     {initial?.unavailable?'История временно недоступна':initial?.chart?'Свечей пока нет':'Загружаю свечи…'}
+    {feedNotice}
   </div>;
   return <DrawingChart id={id} bars={bars} signals={markers} tickSize={initial?.chart?.tickSize??chart?.tickSize}
     frame={frame} windowBars={windowBars} onEarlier={earlier} onZoomOut={history?undefined:earlier}
-    expanded={withOi} panelMode={withOi?'oi':'all'} oi={oi}/>;
+    expanded={withOi} panelMode={withOi?'oi':'all'} oi={oi} notice={feedNotice}/>;
 }

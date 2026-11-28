@@ -1,0 +1,106 @@
+import {expect,test} from '@playwright/test';
+import type {Page} from '@playwright/test';
+import {profile} from '../../packages/contracts/src/profile.ts';
+import {instrumentId} from '../../packages/contracts/src/market.ts';
+import type {Exchange,WatchlistRow} from '../../packages/contracts/src/market.ts';
+import {frameBucket,frameMs} from '../../packages/contracts/src/time.ts';
+import type {ChartFrame} from '../../packages/contracts/src/time.ts';
+
+const at=Date.UTC(2026,10,27,12);
+const row=(exchange:Exchange,symbol:string,priceChange24h:number,volatility24h:number,natr5m:number|null,turnover24h:string|null=null):WatchlistRow=>({
+  id:instrumentId(exchange,symbol),exchange,symbol,priceChange24h,volatility24h,natr5m,turnover24h,trades24h:null,
+});
+const markets={
+  binance:[row('binance','FASTUSDT',14,25,null,'5320000.75'),row('binance','DROPUSDT',-11,30,1.5)],
+  bybit:[row('bybit','FASTUSDT',12,10,null),row('bybit','WIDEUSDT',3,47,2.3),row('bybit','QUIETUSDT',-2,7,.5)],
+};
+
+async function mockMarket(page:Page,rows:Record<Exchange,WatchlistRow[]>) {
+  const subscriptions:string[][]=[];
+  await page.routeWebSocket('**/ws',socket=>socket.onMessage(raw=>{
+    const message=JSON.parse(String(raw));
+    if(message.type==='chart.subscribe') subscriptions.push(message.ids);
+  }));
+  await page.route('**/api/**',route=>{
+    const url=new URL(route.request().url());
+    switch(url.pathname) {
+      case '/api/session': return route.fulfill({json:{csrf:'test'}});
+      case '/api/bootstrap': return route.fulfill({json:{cursor:0,settings:{version:1,effectiveAt:at,value:profile},
+        workspace:{version:1,value:{pins:[],size:9,exchanges:['binance','bybit']}},sources:{},signals:[]}});
+      case '/api/watchlist': return route.fulfill({json:rows[url.searchParams.get('exchange') as Exchange]});
+      case '/api/chart': {
+        const frame=(url.searchParams.get('frame')??'3m') as ChartFrame;
+        const bars=Array.from({length:80},(_,i)=>({openAt:frameBucket(at,frame)-(79-i)*frameMs(frame),
+          open:'100',high:'103',low:'99',close:i%2?'101':'102',turnover:'2000',final:true,quality:'complete',revision:0}));
+        return route.fulfill({json:{instrumentId:url.searchParams.get('instrumentId'),bars,signals:[],oi:[],liq:[],
+          status:'Наблюдение',history:{nextBefore:null,asOf:at}}});
+      }
+      default: return route.fulfill({json:[]});
+    }
+  });
+  await page.goto('/');
+  return subscriptions;
+}
+
+test('ranks charts without signals and opens a market at the selected timeframe',async({page})=>{
+  const subscriptions=await mockMarket(page,markets);
+  await expect(page.getByText('Сигналов пока нет')).toBeVisible();
+  await page.getByRole('button',{name:'Сетка',exact:true}).click({timeout:4000});
+  const cards=page.getByTestId('market-grid-card');
+  const tickers=cards.getByRole('heading');
+  await expect(tickers).toHaveText(['FASTUSDT','WIDEUSDT']);
+  await expect(cards.first().locator('.exchange')).toHaveText('Binance');
+  const volume=cards.first().locator('.market-grid-metrics > div').filter({hasText:'Объём 24 ч'});
+  await expect(volume.locator('dd')).toHaveText('5.32M');
+  await expect(volume.locator('dd')).toHaveAttribute('title',/USDT$/);
+  await expect(cards.last().locator('.market-grid-metrics > div').filter({hasText:'Объём 24 ч'}).locator('dd')).toHaveText('—');
+  await expect(cards.first().locator('.chart canvas').first()).toBeVisible();
+  await page.getByRole('button',{name:'Падение цены'}).click();
+  await expect(tickers).toHaveText(['DROPUSDT','QUIETUSDT']);
+  await page.getByRole('button',{name:'Волатильность',exact:true}).click();
+  await expect(tickers).toHaveText(['WIDEUSDT','DROPUSDT','FASTUSDT','QUIETUSDT']);
+  await page.getByRole('button',{name:'NATR',exact:true}).click();
+  await expect(tickers).toHaveText(['WIDEUSDT','DROPUSDT','QUIETUSDT']);
+  await expect(page.getByText('NATR рассчитан для 3 из 5 инструментов')).toBeVisible();
+  await page.getByRole('group',{name:'Биржа сетки'}).getByRole('button',{name:'Bybit'}).click();
+  await expect(tickers).toHaveText(['WIDEUSDT','QUIETUSDT']);
+  await expect.poll(()=>subscriptions.at(-1)).toEqual(['bybit:usdt-perp:QUIETUSDT','bybit:usdt-perp:WIDEUSDT']);
+  await page.getByRole('group',{name:'Таймфрейм сетки'}).getByRole('button',{name:'15м'}).click();
+  await page.getByRole('button',{name:'Развернуть график WIDEUSDT · Bybit'}).click();
+  const expanded=page.getByRole('complementary',{name:'График инструмента'});
+  await expect(expanded.getByRole('button',{name:'15м'})).toHaveAttribute('aria-pressed','true');
+  await expect(expanded.locator('.chart canvas').first()).toBeVisible();
+  await expanded.getByRole('button',{name:'Закрыть'}).click();
+  await page.getByRole('button',{name:'Скринер',exact:true}).click();
+  await expect(cards).toHaveCount(0);
+  await expect.poll(()=>subscriptions.at(-1)).toEqual([]);
+});
+
+test('pages through up to 24 ranked charts and subscribes to the visible instruments',async({page})=>{
+  const symbol=(rank:number)=>`COIN${String(rank).padStart(2,'0')}USDT`;
+  const rows=Array.from({length:26},(_,index)=>row('binance',symbol(index+1),26-index,index+1,null));
+  const subscriptions=await mockMarket(page,{binance:rows.slice().reverse(),bybit:[]});
+  await page.getByRole('button',{name:'Сетка',exact:true}).click();
+  const pager=page.getByRole('navigation',{name:'Страницы сетки'});
+  const next=pager.getByRole('button',{name:'Следующая страница'});
+  const previous=pager.getByRole('button',{name:'Предыдущая страница'});
+  const tickers=page.getByTestId('market-grid-card').getByRole('heading');
+  await expect(pager.getByText('Страница 1 из 3')).toBeVisible();
+  await expect(previous).toBeDisabled();
+  await expect(tickers).toHaveText(rows.slice(0,8).map(row=>row.symbol));
+  await next.click();
+  await expect(tickers).toHaveText(rows.slice(8,16).map(row=>row.symbol));
+  await expect.poll(()=>subscriptions.at(-1)).toEqual(rows.slice(8,16).map(row=>row.id));
+  await pager.getByRole('button',{name:'3',exact:true}).click();
+  await expect(pager.getByText('Страница 3 из 3')).toBeVisible();
+  await expect(tickers).toHaveText(rows.slice(16,24).map(row=>row.symbol));
+  await expect(next).toBeDisabled();
+  await previous.click();
+  await expect(tickers).toHaveText(rows.slice(8,16).map(row=>row.symbol));
+  await page.getByRole('button',{name:'Волатильность',exact:true}).click();
+  await expect(pager.getByText('Страница 1 из 3')).toBeVisible();
+  await expect(tickers).toHaveText(rows.slice(-8).reverse().map(row=>row.symbol));
+  await pager.getByRole('button',{name:'3',exact:true}).click();
+  await page.getByRole('group',{name:'Биржа сетки'}).getByRole('button',{name:'Binance'}).click();
+  await expect(pager.getByText('Страница 1 из 3')).toBeVisible();
+});

@@ -1,14 +1,16 @@
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import type {ChartFrame} from '../../../../../packages/contracts/src/time.ts';
 import type {Chart} from '../../../../../packages/contracts/src/wire.ts';
 import {fetchChartArchive,mergeChartBars,mergeChartOi} from './chart-data.ts';
 import {fetchRecentChart,readRecentChart,recentChartDepth,recentChartFrames} from './recent-chart.ts';
 
-export function useChartHistory(id:string,frame:ChartFrame,depth:number,enabled=true,panels=false) {
+export function useChartHistory(id:string,frame:ChartFrame,depth:number,enabled=true,panels=false,refreshCurrent=true) {
   const key=id+'|'+frame+'|'+depth+'|'+panels;
   const shared=depth===recentChartDepth&&recentChartFrames.includes(frame);
   const warmed=shared?readRecentChart(id,frame,undefined,panels):undefined;
   const [state,setState]=useState<{key:string;chart?:Chart;unavailable:boolean}>();
+  const currentEnabled=useRef(refreshCurrent);
+  currentEnabled.current=refreshCurrent;
   useEffect(()=>{
     if(!enabled) return;
     const controller=new AbortController();
@@ -17,6 +19,10 @@ export function useChartHistory(id:string,frame:ChartFrame,depth:number,enabled=
     if(seed) setState({key,chart:seed,unavailable:false});
     let gotHistory=false;
     async function refresh() {
+      if(gotHistory&&!currentEnabled.current) {
+        next=setTimeout(()=>void refresh(),8000);
+        return;
+      }
       try{
         const chart=!gotHistory&&shared?await fetchRecentChart(id,frame,undefined,panels):
           await fetchChartArchive(id,undefined,controller.signal,frame,undefined,gotHistory?3:depth,panels);
