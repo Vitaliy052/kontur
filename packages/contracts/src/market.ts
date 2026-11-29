@@ -2,14 +2,17 @@ import {z} from 'zod';
 import {frameMs} from './time.ts';
 import type {ChartFrame} from './time.ts';
 import type {RuleId} from './settings.ts';
+import {symbolCharacter} from './symbols.ts';
 export {bucket,intervalMs} from './time.ts';
 
 export const decimalText = z.string().regex(/^\d{1,32}(\.\d{1,24})?$/);
 export const signedDecimalText = z.string().regex(/^-?\d{1,32}(\.\d{1,24})?$/);
 export const exchangeSchema = z.enum(['binance','bybit']);
 export type Exchange = z.infer<typeof exchangeSchema>;
-export const symbolSchema = z.string().regex(/^[A-Z0-9]{2,40}$/);
-export const instrumentSchema = z.string().regex(/^(binance|bybit):usdt-perp:[A-Z0-9]{2,40}$/);
+const symbolPattern=symbolCharacter+'{2,40}';
+export const symbolSchema=z.string().regex(new RegExp(`^${symbolPattern}$`,'u'));
+export const symbolQuerySchema=z.string().regex(new RegExp(`^${symbolCharacter}{0,40}$`,'u'));
+export const instrumentSchema=z.string().regex(new RegExp(`^(binance|bybit):usdt-perp:${symbolPattern}$`,'u'));
 export const timeSchema = z.number().int().nonnegative().max(8_640_000_000_000_000);
 export const qualitySchema = z.enum(['complete','partial','corrected']);
 const baseBarSchema = z.object({

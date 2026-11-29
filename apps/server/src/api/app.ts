@@ -128,7 +128,7 @@ export function createApp(options:{origin:string;ownerHash:string;secureCookie:b
       return reply.code(503).send({error:'Свежие свечи временно недоступны'});
     });
     app.get('/api/chart',async (request,reply) => {
-      const q=z.object({instrumentId:z.string().regex(/^(binance|bybit):usdt-perp:[A-Z0-9]{2,40}$/),
+      const q=z.object({instrumentId:instrumentSchema,
         before:z.coerce.number().int().positive().optional(),limit:z.coerce.number().int().min(1).max(1500).optional(),
         archive:z.literal('1').optional(),frame:z.enum(chartFrames).default('3m'),
         at:z.coerce.number().int().positive().max(8_640_000_000_000_000).optional(),panels:z.enum(['0','1']).default('1')}).safeParse(request.query);

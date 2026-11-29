@@ -12,7 +12,7 @@ import {registerOwnerRoutes} from './api/owner.ts';
 import {registerWatchlistRoutes} from './api/watchlist.ts';
 import {bybitAdapter,bybitTransport} from './exchanges/bybit/adapter.ts';
 import {registerListings} from './listings/index.ts';
-import {bucket} from '../../../packages/contracts/src/market.ts';
+import {bucket,symbolSchema} from '../../../packages/contracts/src/market.ts';
 import {runReplay} from '../../../tools/replay/run.ts';
 import {createTrace} from '../../../tools/replay/session.ts';
 import {limitArchiveRequests,queueNativeRequests} from './market/chart-history.ts';
@@ -38,7 +38,7 @@ if(!database||!ownerHash) throw Error('Нужны DATABASE_URL и OWNER_PASSWORD
 const rawCap=process.env.BINANCE_DIAGNOSTIC_CAP;
 const cap=rawCap?Number(rawCap):undefined;
 const symbol=process.env.BINANCE_DIAGNOSTIC_SYMBOL;
-if((cap!==undefined&&(!Number.isInteger(cap)||cap<1||!local))||(symbol!==undefined&&(!/^[A-Z0-9]{2,40}$/.test(symbol)||!local))) {
+if((cap!==undefined&&(!Number.isInteger(cap)||cap<1||!local))||(symbol!==undefined&&(!symbolSchema.safeParse(symbol).success||!local))) {
   throw Error('Диагностические ограничения Binance доступны на локальном стенде');
 }
 
@@ -90,6 +90,7 @@ const app=createApp({origin,ownerHash,secureCookie,sessions:store,ready:async()=
   feed:(...args)=>store.feed(...args),feedCursor:()=>store.feedCursor(),
 }});
 engine=new Engine(store,await store.currentSettings(),app);
+if(mode==='live') await store.pruneSignals(Date.now());
 await engine.recover();
 const trace=mode==='live'&&process.env.KONTUR_RECORD_PATH
   ? await createTrace(process.env.KONTUR_RECORD_PATH,Number(process.env.KONTUR_RECORD_MAX_BYTES??256*1024*1024)):undefined;
@@ -119,12 +120,17 @@ void background.catch(error=>{if(!stop.signal.aborted) console.error('Скане
 let maintenance=Promise.resolve();
 let maintaining=false;
 let pruneAt=Date.now()+60_000;
+let pruneSignalsAt=pruneAt;
 const ticker=setInterval(()=>{
   if(maintaining) return;
   maintaining=true;
   const now=Date.now();
   maintenance=(async()=>{
     await engine.maintenance(now,mode==='live');
+    if(mode==='live'&&now>=pruneSignalsAt) {
+      pruneSignalsAt=now+60_000;
+      await store.pruneSignals(now);
+    }
     if(mode==='live'&&now>=pruneAt) {
       pruneAt=now+60*60_000;
       await store.prune(now,barDays,panelDays);

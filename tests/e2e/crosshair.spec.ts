@@ -32,11 +32,12 @@ test('the free crosshair follows each pixel in tiles and expanded panes',async({
   await page.getByRole('button',{name:'Войти'}).click();
   const card=page.getByTestId('signal-card').filter({hasText:'SOLUSDT'});
   const tile=card.locator('.chart');
-  const paneCanvas='tr > td:nth-child(2) > div > canvas:first-child';
+  const paneCanvas='tr:not(:last-child) > td:nth-child(2) > div > canvas:first-child';
   await checkPointer(page,tile,tile.locator(paneCanvas).first());
 
   await card.getByRole('button',{name:'Развернуть график SOLUSDT'}).click();
   const expanded=page.getByRole('complementary',{name:'График инструмента'}).locator('.chart');
   const panes=expanded.locator(paneCanvas);
-  for(const index of [0,1,2]) await checkPointer(page,expanded,panes.nth(index));
+  await expect(panes).toHaveCount(2);
+  for(const index of [0,1]) await checkPointer(page,expanded,panes.nth(index));
 });

@@ -7,11 +7,16 @@ const toggle = z.object({enabled:z.boolean(), cooldownSec:cooldown});
 const priceRule = toggle.extend({windowSec:seconds, referenceAgeSec:seconds, percent:decimalText});
 export const ruleSchema = z.enum(['volume','price_fast','price_slow','drop_fast','drop_slow','oi','liq','pump']);
 export type RuleId = z.infer<typeof ruleSchema>;
+const marketFiltersSchema=z.strictObject({
+  turnover24h:decimalText,priceCap:decimalText.nullable(),
+  exceptions:z.array(symbolSchema).max(500).refine(a=>new Set(a).size===a.length),
+});
+export type MarketFilters=z.infer<typeof marketFiltersSchema>;
 
 export const settingsSchema = z.strictObject({
   exchanges:z.array(exchangeSchema).max(2).refine(a => new Set(a).size===a.length),
-  turnover24h:decimalText, priceCap:decimalText.nullable(),
-  exceptions:z.array(symbolSchema).max(500).refine(a => new Set(a).size===a.length),
+  ...marketFiltersSchema.shape,
+  marketFilters:z.strictObject({binance:marketFiltersSchema,bybit:marketFiltersSchema}).partial().optional(),
   chartDepth:z.number().int().min(20).max(500),
   volume:toggle.extend({bars:z.number().int().min(1).max(499), minimum:decimalText, multiplier:decimalText, method:z.enum(['median','mean'])}),
   price_fast:priceRule, price_slow:priceRule, drop_fast:priceRule, drop_slow:priceRule,

@@ -4,24 +4,29 @@ import {api,mutation} from '../../api.ts';
 import {MarketChart} from './MarketChart.tsx';
 import type {MarketChartProps} from './MarketChart.tsx';
 import {drawingColors,hotkeyLabel,toolLabels,tools,usableKey} from './annotations.ts';
-import type {Annotation,Coordinate,Drawing,DrawingColor,DrawingHotkeys,DrawingTool} from './annotations.ts';
+import type {Annotation,Coordinate,Drawing,DrawingColor,DrawingTool} from './annotations.ts';
 
 const empty:Drawing[]=[];
+const shortcuts=[...tools,'gridZoom'] as const;
+type Shortcut=typeof shortcuts[number];
+type ShortcutKeys=Partial<Record<Shortcut,string>>;
 const DrawingContext=createContext<{
   drawings:Record<string,Drawing[]>;load:(id:string)=>Promise<Drawing[]>;
   add:(id:string,value:Annotation)=>Promise<void>;remove:(id:string,drawing:Drawing)=>Promise<void>;
-  keys:DrawingHotkeys;bind:(tool:DrawingTool,key?:string)=>void;
+  keys:ShortcutKeys;bind:(tool:Shortcut,key?:string)=>void;
   color:DrawingColor;choose:(color:DrawingColor)=>void;collapsed:boolean;toggle:()=>void;
 }|null>(null);
 
-function savedKeys():DrawingHotkeys {
+function savedKeys():ShortcutKeys {
   try{
-    const value=JSON.parse(localStorage.getItem('kontur.drawingKeys')??'{}') as (DrawingHotkeys&{level?:string})|null;
-    return Object.fromEntries(tools.flatMap(tool=>{
+    const value=JSON.parse(localStorage.getItem('kontur.drawingKeys')??'{}') as (ShortcutKeys&{level?:string})|null;
+    const keys:ShortcutKeys=Object.fromEntries(shortcuts.flatMap(tool=>{
       const code=value?.[tool]??(tool==='ray'?value?.level:undefined);
       return code&&usableKey(code)?[[tool,code]]:[];
     }));
-  }catch{return {};}
+    if(!Object.hasOwn(value??{},'gridZoom')&&!Object.values(keys).includes('KeyZ')) keys.gridZoom='KeyZ';
+    return keys;
+  }catch{return {gridZoom:'KeyZ'};}
 }
 
 export function DrawingProvider({csrf,children}:{csrf:string;children:ReactNode}) {
@@ -53,11 +58,11 @@ export function DrawingProvider({csrf,children}:{csrf:string;children:ReactNode}
     }
     setDrawings(prev=>({...prev,[id]:(prev[id]??[]).filter(item=>item.id!==drawing.id)}));
   }
-  function bind(tool:DrawingTool,key?:string) {
+  function bind(tool:Shortcut,key?:string) {
     const next={...keys};
-    for(const kind of tools) if(kind===tool||next[kind]===key) delete next[kind];
+    for(const kind of shortcuts) if(kind===tool||next[kind]===key) delete next[kind];
     if(key) next[tool]=key;
-    setKeys(next);localStorage.setItem('kontur.drawingKeys',JSON.stringify(next));
+    setKeys(next);localStorage.setItem('kontur.drawingKeys',JSON.stringify({...next,gridZoom:next.gridZoom??null}));
   }
   function choose(next:DrawingColor) {
     setColor(next);localStorage.setItem('kontur.drawingColor',next);
@@ -68,12 +73,14 @@ export function DrawingProvider({csrf,children}:{csrf:string;children:ReactNode}
   return <DrawingContext.Provider value={{drawings,load,add,remove,keys,bind,color,choose,collapsed,toggle}}>{children}</DrawingContext.Provider>;
 }
 
-export function DrawingHotkeySettings() {
+export function useChartZoomHotkey() {return useContext(DrawingContext)?.keys.gridZoom;}
+
+export function ChartHotkeySettings() {
   const {keys,bind}=useContext(DrawingContext)!;
   return <section className="settings-block">
-    <div className="section-title"><h2>Горячие клавиши рисования</h2></div>
+    <div className="section-title"><h2>Горячие клавиши</h2></div>
     <p>Выбери поле и нажми букву или цифру. Backspace очищает назначение.</p>
-    <div className="fields">{tools.map(tool=><label key={tool}>{toolLabels[tool]}
+    <div className="fields">{shortcuts.map(tool=><label key={tool}>{tool==='gridZoom'?'Общий масштаб графиков':toolLabels[tool]}
       <input readOnly value={keys[tool]?hotkeyLabel(keys[tool]):''} placeholder="Не назначена"
         onKeyDown={event=>{
           if(event.ctrlKey||event.metaKey||event.altKey||event.shiftKey) return;

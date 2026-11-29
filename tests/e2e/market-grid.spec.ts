@@ -15,7 +15,7 @@ const markets={
   bybit:[row('bybit','FASTUSDT',12,10,null),row('bybit','WIDEUSDT',3,47,2.3),row('bybit','QUIETUSDT',-2,7,.5)],
 };
 
-async function mockMarket(page:Page,rows:Record<Exchange,WatchlistRow[]>) {
+async function mockMarket(page:Page,rows:Record<Exchange,WatchlistRow[]>,pins:string[]=[]) {
   const subscriptions:string[][]=[];
   await page.routeWebSocket('**/ws',socket=>socket.onMessage(raw=>{
     const message=JSON.parse(String(raw));
@@ -26,7 +26,7 @@ async function mockMarket(page:Page,rows:Record<Exchange,WatchlistRow[]>) {
     switch(url.pathname) {
       case '/api/session': return route.fulfill({json:{csrf:'test'}});
       case '/api/bootstrap': return route.fulfill({json:{cursor:0,settings:{version:1,effectiveAt:at,value:profile},
-        workspace:{version:1,value:{pins:[],size:9,exchanges:['binance','bybit']}},sources:{},signals:[]}});
+        workspace:{version:1,value:{pins,size:9,exchanges:['binance','bybit']}},sources:{},signals:[]}});
       case '/api/watchlist': return route.fulfill({json:rows[url.searchParams.get('exchange') as Exchange]});
       case '/api/chart': {
         const frame=(url.searchParams.get('frame')??'3m') as ChartFrame;
@@ -103,4 +103,69 @@ test('pages through up to 24 ranked charts and subscribes to the visible instrum
   await pager.getByRole('button',{name:'3',exact:true}).click();
   await page.getByRole('group',{name:'Биржа сетки'}).getByRole('button',{name:'Binance'}).click();
   await expect(pager.getByText('Страница 1 из 3')).toBeVisible();
+});
+
+test('synchronizes zoom only when enabled and uses the shortcut set in settings',async({page})=>{
+  await mockMarket(page,markets);
+  await page.getByRole('button',{name:'Настройки',exact:true}).click();
+  const turnover='Минимум оборота 24 ч, USDT';
+  const binance=page.getByRole('group',{name:'Binance',exact:true});
+  const bybit=page.getByRole('group',{name:'Bybit',exact:true});
+  await expect(binance.getByLabel(turnover)).toHaveValue('3000000');
+  await binance.getByLabel(turnover).fill('5000000');
+  await expect(bybit.getByLabel(turnover)).toHaveValue('3000000');
+  await expect(page.getByLabel('Глубина графика, свечи')).toHaveCount(0);
+  const shortcut=page.getByRole('textbox',{name:'Общий масштаб графиков'});
+  await expect(shortcut).toHaveValue('Z');
+  await shortcut.press('V');
+  await expect(shortcut).toHaveValue('V');
+  await page.getByRole('button',{name:'Сетка',exact:true}).click();
+  const mode=page.getByRole('button',{name:/Масштаб графиков/});
+  const cards=page.getByTestId('market-grid-card');
+  const plot='.chart-surface tr:first-child > td:nth-child(2) > div > canvas:first-child';
+  const first=cards.nth(0).locator(plot),second=cards.nth(1).locator(plot);
+  const pixels=(canvas:ReturnType<Page['locator']>)=>canvas.evaluate(element=>(element as HTMLCanvasElement).toDataURL());
+  await expect(second).toBeVisible();
+  await expect(mode).toHaveAttribute('aria-pressed','false');
+  await page.keyboard.press('v');
+  await expect(mode).toHaveAttribute('aria-pressed','true');
+  const hoverPlot=async()=>{
+    const box=(await first.boundingBox())!;
+    await page.mouse.move(box.x+box.width*.6,box.y+box.height*.5);
+  };
+  await hoverPlot();
+  const before=await pixels(second);
+  await page.mouse.wheel(0,-420);
+  await expect.poll(()=>pixels(second)).not.toEqual(before);
+  await mode.click();
+  await expect(mode).toHaveAttribute('aria-pressed','false');
+  await hoverPlot();
+  const after=await pixels(second),beforeLocal=await pixels(first);
+  await page.mouse.wheel(0,240);
+  await expect.poll(()=>pixels(first)).not.toEqual(beforeLocal);
+  expect(await pixels(second)).toEqual(after);
+  await page.getByRole('button',{name:'Скринер',exact:true}).click();
+  await expect(mode).toHaveAttribute('aria-pressed','false');
+  await page.keyboard.press('v');
+  await expect(mode).toHaveAttribute('aria-pressed','true');
+});
+
+test('the screener button synchronizes zoom between visible chart cards',async({page})=>{
+  await mockMarket(page,markets,[markets.binance[0].id,markets.bybit[1].id]);
+  const timeframe=page.getByRole('group',{name:'Таймфрейм скринера'});
+  await timeframe.getByRole('button',{name:'5м',exact:true}).click();
+  const mode=page.getByRole('button',{name:/Масштаб графиков/});
+  await expect(mode).toHaveAttribute('aria-pressed','false');
+  await mode.click();
+  await expect(mode).toHaveAttribute('aria-pressed','true');
+  const plot='.chart-surface tr:first-child > td:nth-child(2) > div > canvas:first-child';
+  const cards=page.getByTestId('signal-card');
+  const first=cards.nth(0).locator(plot),second=cards.nth(1).locator(plot);
+  await expect(second).toBeVisible();
+  const box=(await first.boundingBox())!;
+  const image=()=>second.evaluate(el=>(el as HTMLCanvasElement).toDataURL());
+  const before=await image();
+  await page.mouse.move(box.x+box.width*.6,box.y+box.height*.5);
+  await page.mouse.wheel(0,-420);
+  await expect.poll(image).not.toEqual(before);
 });

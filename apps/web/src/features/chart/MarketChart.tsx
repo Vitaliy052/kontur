@@ -5,7 +5,7 @@ import type {IChartApi,IPriceLine,ISeriesApi,ISeriesMarkersPluginApi,Logical,Tim
 import type {Bar} from '../../../../../packages/contracts/src/market.ts';
 import {frameBucket,frameMs} from '../../../../../packages/contracts/src/time.ts';
 import type {ChartFrame} from '../../../../../packages/contracts/src/time.ts';
-import type {ChartOiPoint,LiqPoint,Signal} from '../../../../../packages/contracts/src/wire.ts';
+import type {ChartOiPoint,Signal} from '../../../../../packages/contracts/src/wire.ts';
 import type {Coordinate,Drawing,DrawingDraft} from './annotations.ts';
 import {drawingColors} from './annotations.ts';
 import {createDrawingLayer} from './drawing-layer.ts';
@@ -25,17 +25,17 @@ type ChartHandles={
   api:IChartApi;candles:ISeriesApi<'Candlestick'>;volume:ISeriesApi<'Histogram'>;marks:ISeriesMarkersPluginApi<Time>;
   drawingLayer:ReturnType<typeof createDrawingLayer>;
   refreshDrawingPointer:()=>void;
-  oi?:ISeriesApi<'Line'>;long?:ISeriesApi<'Histogram'>;short?:ISeriesApi<'Histogram'>;
+  oi?:ISeriesApi<'Line'>;
 };
 const emptyDrawings:Drawing[]=[];
 const emptyOi:ChartOiPoint[]=[];
-const emptyLiq:LiqPoint[]=[];
-export type MarketChartProps={bars:Bar[];signals:Signal[];expanded?:boolean;oi?:ChartOiPoint[];liq?:LiqPoint[];drawings?:Drawing[];draft?:DrawingDraft;
-  panelMode?:'oi'|'all';
+export type SharedChartZoom={span?:number;onChange:(span:number)=>void};
+export type MarketChartProps={bars:Bar[];signals:Signal[];expanded?:boolean;oi?:ChartOiPoint[];drawings?:Drawing[];draft?:DrawingDraft;
+  sharedZoom?:SharedChartZoom;
   focus?:number;tickSize?:string;frame?:ChartFrame;eventAt?:number;windowBars?:number;windowRevision?:number;
   onEarlier?:()=>void;onZoomOut?:()=>void;onPoint?:(p:Coordinate)=>void;onRemove?:(drawing:Drawing)=>void;tools?:ReactNode;notice?:ReactNode};
 
-export function MarketChart({bars,signals,expanded=false,panelMode='all',oi=emptyOi,liq=emptyLiq,drawings=emptyDrawings,draft,focus=0,
+export function MarketChart({bars,signals,expanded=false,oi=emptyOi,sharedZoom,drawings=emptyDrawings,draft,focus=0,
   tickSize,frame='3m',eventAt,windowBars=60,windowRevision=0,onPoint,onRemove,onEarlier,onZoomOut,tools,notice}:MarketChartProps) {
   const [measurement,setMeasurement]=useState<PriceMeasurement|null>(null);
   const host=useRef<HTMLDivElement>(null);
@@ -51,7 +51,9 @@ export function MarketChart({bars,signals,expanded=false,panelMode='all',oi=empt
   const viewportRevision=useRef(-1);
   const manualViewport=useRef(false);
   const format=useRef<{tickSize:string|undefined;price:ReturnType<typeof chartPriceFormat>}|undefined>(undefined);
-  const panelData=useRef<{bars:Bar[];oi:ChartOiPoint[];liq:LiqPoint[]}|undefined>(undefined);
+  const panelData=useRef<{bars:Bar[];oi:ChartOiPoint[]}|undefined>(undefined);
+  const zoom=useRef(sharedZoom);
+  zoom.current=sharedZoom;
   action.current=onPoint;
   pendingDraft.current=draft;
   remove.current=onRemove;
@@ -116,12 +118,7 @@ export function MarketChart({bars,signals,expanded=false,panelMode='all',oi=empt
     if(expanded) {
       chart.oi=api.addSeries(LineSeries,{color:'#c49df6',lineWidth:1,priceLineVisible:false,crosshairMarkerVisible:false,
         priceFormat:{type:'volume'}},1);
-      if(panelMode==='all') {
-        chart.long=api.addSeries(HistogramSeries,{color:'#ef9279',priceLineVisible:false,priceFormat:{type:'volume'}},2);
-        chart.short=api.addSeries(HistogramSeries,{color:'#6bb1f4',priceLineVisible:false,priceFormat:{type:'volume'}},2);
-      }
-      const [main,openInterest,liquidations]=api.panes();
-      liquidations?.setStretchFactor(1.3);
+      const [main,openInterest]=api.panes();
       if(main&&openInterest) detachOiPane=syncOiPane(surface,main,openInterest);
     }
     function plotPoint(event:MouseEvent) {
@@ -132,9 +129,28 @@ export function MarketChart({bars,signals,expanded=false,panelMode='all',oi=empt
     }
     let pressed:{x:number;y:number}|null=null;
     let panStart:number|null=null;
+    let axisPointer:number|undefined;
+    let pendingZoom:number|undefined;
+    const touches=new Set<number>();
+    function reportZoomAfterInput() {
+      if(!zoom.current||pendingZoom!==undefined) return;
+      const before=scale.getVisibleLogicalRange();
+      if(!before) return;
+      pendingZoom=requestAnimationFrame(()=>{
+        pendingZoom=undefined;
+        const range=scale.getVisibleLogicalRange();
+        if(!range) return;
+        const span=range.to-range.from;
+        if(Math.abs(span-(before.to-before.from))>.01) zoom.current?.onChange(span);
+      });
+    }
     const onPointerDown=(event:PointerEvent)=>{
       pressed=event.button===0&&action.current?plotPoint(event):null;
       panStart=expanded&&event.button===0?event.clientX:null;
+      if(!zoom.current) return;
+      if(event.pointerType==='touch') touches.add(event.pointerId);
+      const pane=candles.getPane().getHTMLElement()?.getBoundingClientRect();
+      if(event.button===0&&pane&&event.clientY>=pane.bottom) axisPointer=event.pointerId;
     };
     const onClick=(event:MouseEvent)=>{
       const point=plotPoint(event),start=pressed;
@@ -152,13 +168,20 @@ export function MarketChart({bars,signals,expanded=false,panelMode='all',oi=empt
       const drawing=point&&layer.hit(point.x,point.y);
       if(drawing&&remove.current) {event.preventDefault();remove.current(drawing);}
     };
-    surface.addEventListener('pointerdown',onPointerDown);
+    surface.addEventListener('pointerdown',onPointerDown,true);
     const onPointerMove=(event:PointerEvent)=>{
+      if(axisPointer===event.pointerId||touches.size>1) reportZoomAfterInput();
       if(panStart!==null&&(event.buttons&1)&&Math.abs(event.clientX-panStart)>3) manualViewport.current=true;
       cursor=plotPoint(event);refreshDrawingPointer();
     };
-    const onPointerLeave=()=>{cursor=null;refreshDrawingPointer();};
-    surface.addEventListener('pointermove',onPointerMove);
+    const onPointerEnd=(event:PointerEvent)=>{
+      touches.delete(event.pointerId);
+      if(axisPointer===event.pointerId) axisPointer=undefined;
+    };
+    const onPointerLeave=(event:PointerEvent)=>{onPointerEnd(event);cursor=null;refreshDrawingPointer();};
+    surface.addEventListener('pointermove',onPointerMove,true);
+    surface.addEventListener('pointerup',onPointerEnd);
+    surface.addEventListener('pointercancel',onPointerEnd);
     surface.addEventListener('pointerleave',onPointerLeave);
     surface.addEventListener('click',onClick);
     surface.addEventListener('contextmenu',onContextMenu);
@@ -170,6 +193,7 @@ export function MarketChart({bars,signals,expanded=false,panelMode='all',oi=empt
       }
     });
     const onWheel=(event:WheelEvent)=>{
+      if(event.deltaY) reportZoomAfterInput();
       if(expanded&&(event.deltaX||event.deltaY)) manualViewport.current=true;
       if(event.deltaY>0&&previous.current.length) zoomOut.current?.();
     };
@@ -183,9 +207,12 @@ export function MarketChart({bars,signals,expanded=false,panelMode='all',oi=empt
     handles.current=chart;
     return ()=>{
       clearTimeout(historyTimer);
+      if(pendingZoom!==undefined) cancelAnimationFrame(pendingZoom);
       surface.removeEventListener('wheel',onWheel,true);
-      surface.removeEventListener('pointerdown',onPointerDown);
-      surface.removeEventListener('pointermove',onPointerMove);
+      surface.removeEventListener('pointerdown',onPointerDown,true);
+      surface.removeEventListener('pointermove',onPointerMove,true);
+      surface.removeEventListener('pointerup',onPointerEnd);
+      surface.removeEventListener('pointercancel',onPointerEnd);
       surface.removeEventListener('pointerleave',onPointerLeave);
       surface.removeEventListener('click',onClick);
       surface.removeEventListener('contextmenu',onContextMenu);
@@ -195,7 +222,7 @@ export function MarketChart({bars,signals,expanded=false,panelMode='all',oi=empt
       previous.current=[];format.current=undefined;panelData.current=undefined;viewportRevision.current=-1;
       manualViewport.current=false;handles.current=null;api.remove();
     };
-  },[expanded,frame,panelMode]);
+  },[expanded,frame]);
   useEffect(()=>{
     const h=handles.current;
     if(!h) return;
@@ -237,13 +264,8 @@ export function MarketChart({bars,signals,expanded=false,panelMode='all',oi=empt
     if(expanded) {
       const prior=panelData.current;
       const timesChanged=!prior||prior.bars.length!==bars.length||bars.some((bar,i)=>bar.openAt!==prior.bars[i].openAt);
-      if(!prior||timesChanged||prior.oi!==oi||prior.liq!==liq) {
-        const data=chartPanels(bars,oi,liq,frame);
-        h.oi?.setData(data.oi);
-        h.long?.setData(data.long);
-        h.short?.setData(data.short);
-      }
-      panelData.current={bars,oi,liq};
+      if(!prior||timesChanged||prior.oi!==oi) h.oi?.setData(chartPanels(bars,oi,[],frame).oi);
+      panelData.current={bars,oi};
     }
     previous.current=bars;
     if(initial) viewportRevision.current=windowRevision;
@@ -264,7 +286,15 @@ export function MarketChart({bars,signals,expanded=false,panelMode='all',oi=empt
     h.marks.setMarkers(chartSignalMarkers(bars,signals,frame).map(marker=>({
       ...marker,position:'aboveBar',shape:'circle',color:'#ffd281',
     })));
-  },[bars,signals,expanded,frame,eventAt,tickSize,windowBars,windowRevision,oi,liq,panelMode]);
+  },[bars,signals,expanded,frame,eventAt,tickSize,windowBars,windowRevision,oi]);
+  useEffect(()=>{
+    const span=sharedZoom?.span;
+    const scale=handles.current?.api.timeScale();
+    const range=scale?.getVisibleLogicalRange();
+    if(span&&scale&&range&&Math.abs(span-(range.to-range.from))>.01) {
+      scale.setVisibleLogicalRange({from:(range.to-span) as Logical,to:range.to});
+    }
+  },[sharedZoom?.span,frame]);
   useEffect(()=>{
     const h=handles.current;
     const line=eventGuide.current;
@@ -299,8 +329,8 @@ export function MarketChart({bars,signals,expanded=false,panelMode='all',oi=empt
       if(handles.current!==h) return;
       for(const line of lines) h.candles.removePriceLine(line);
     };
-  },[drawings,expanded,frame,eventAt,panelMode]);
-  useEffect(()=>{handles.current?.refreshDrawingPointer();},[draft,expanded,frame,panelMode]);
+  },[drawings,expanded,frame,eventAt]);
+  useEffect(()=>{handles.current?.refreshDrawingPointer();},[draft,expanded,frame]);
   useEffect(()=>{
     if(!focus) return;
     manualViewport.current=false;

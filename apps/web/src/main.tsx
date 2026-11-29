@@ -4,11 +4,13 @@ import type {FormEvent} from 'react';
 import {createRoot} from 'react-dom/client';
 import type {Bootstrap,Chart,ServerMessage,Signal} from '../../../packages/contracts/src/wire.ts';
 import type {Bar,Instrument,Exchange} from '../../../packages/contracts/src/market.ts';
+import {normalizeSymbolQuery} from '../../../packages/contracts/src/symbols.ts';
 import type {RuleId,Workspace} from '../../../packages/contracts/src/settings.ts';
 import {ScreenerChart} from './features/chart/ScreenerChart.tsx';
 import {Watchlist} from './features/watchlist/Watchlist.tsx';
 import {mergeChartOi} from './features/chart/chart-data.ts';
 import {Timeframes} from './features/chart/Timeframes.tsx';
+import {ChartZoomButton,useSharedChartZoom} from './features/chart/SharedZoom.tsx';
 import {chartFrames} from '../../../packages/contracts/src/time.ts';
 import type {ChartFrame} from '../../../packages/contracts/src/time.ts';
 import {InstrumentPanel} from './features/chart/InstrumentPanel.tsx';
@@ -17,6 +19,7 @@ import {ChartFeedContext} from './features/chart/use-chart-fallback.tsx';
 import {ruleLabels as labels,Settings} from './features/settings/Settings.tsx';
 import {visibleOrder,visibleSignals} from './features/screener/order.ts';
 import {CardMetrics} from './features/screener/CardMetrics.tsx';
+import {SignalAlertRing,useSignalAlerts} from './features/screener/SignalAlerts.tsx';
 import {Listings} from './features/listings/Listings.tsx';
 import {MarketGrid,useMarketGrid} from './features/market-grid/MarketGrid.tsx';
 import {api,mutation} from './api.ts';
@@ -83,6 +86,7 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
   const [watchId,setWatchId]=useState('');
   const [tab,setTab]=useState<Tab>('screener');
   const market=useMarketGrid(tab==='market');
+  const screenerZoom=useSharedChartZoom();
   const [recent,setRecent]=useState<Signal[]>([]);
   const [pumpRevisions,setPumpRevisions]=useState<Record<string,number>>({});
   const [ticker,setTicker]=useState('');
@@ -104,6 +108,8 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
   const signalsByInstrument=useMemo(()=>visibleSignals(screenerSignals,hiddenRules),[screenerSignals,hiddenRules]);
   const ranked=[...signalsByInstrument.keys()];
   const visible=visibleOrder(pins,ranked,filter,grid,paused?frozen.filter(id=>pins.includes(id)||signalsByInstrument.has(id)):null);
+  const signalAlerts=useSignalAlerts(visible,tab==='screener'&&!paused,hiddenRules);
+  const receiveAlert=signalAlerts.receive;
   const first=visible[0];
   usePreloadCharts(tab==='screener'&&!detail&&charts[first]?.bars.length>=30?first:undefined,frame,undefined,false);
   const marketIds=market.leaders.map(row=>row.id);
@@ -139,6 +145,7 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
       if(stopped) return;
       const ws=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws');
       let resync=false;
+      let feedReady=false;
       socket.current=ws;
       ws.onopen=()=>{
         setConnection('В эфире');
@@ -161,10 +168,14 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
         if(stopped||socket.current!==ws) return;
         const message=JSON.parse(event.data) as ServerMessage;
         switch(message.type) {
+          case 'feed.ready':
+            feedReady=true;
+            break;
           case 'signal.created': {
             const s=message.signal;
             if(s.seq<=cursor.current) break;
             cursor.current=s.seq;
+            if(feedReady) receiveAlert(s);
             setScreenerSignals(old=>[s,...old.filter(i=>i.instrumentId!==s.instrumentId||i.ruleId!==s.ruleId)]);
             setRecent(old=>[s,...old.filter(i=>i.id!==s.id)].slice(0,200));
             setUnseen(x=>x+1);
@@ -229,7 +240,7 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
     };
     void load();
     return ()=>{stopped=true;clearTimeout(retry);clearTimeout(chartRefresh);socket.current?.close();};
-  },[onLogout]);
+  },[onLogout,receiveAlert]);
   useEffect(()=>{
     const ws=socket.current;
     if(!ws||ws.readyState!==WebSocket.OPEN) return;
@@ -315,6 +326,9 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
       </div>}
       {tab==='screener'&&<div className="dashboard-timeframes">
         <Timeframes value={frame} label="Таймфрейм скринера" onChange={next=>{setFrame(next);localStorage.setItem('kontur.chartFrame',next);}}/>
+        <ChartZoomButton enabled={screenerZoom.enabled} onToggle={screenerZoom.toggle} shortcutsEnabled={!detail}/>
+        {signalAlerts.preferences.sound!=='off'&&!signalAlerts.soundReady&&<button type="button" className="signal-sound-enable"
+          onClick={()=>void signalAlerts.enableSound()}>Включить звук</button>}
       </div>}
       {tab==='screener'&&<div className="signal-filters" role="group" aria-label="Сигналы скринера">
         <span>Сигналы</span>{signalRules.map(rule=><button key={rule} aria-pressed={!hiddenRules.has(rule)}
@@ -328,20 +342,21 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
       </details>)}</div>}
       {error&&<p className="error" role="alert">{error}</p>}
       {tab==='screener'&&showPins&&<section className="pin-panel" aria-label="Закреплённые инструменты">
-        <label>Найти инструмент<input value={ticker} onChange={e=>setTicker(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,40))} placeholder="Например, BTCUSDT"/></label>
+        <label>Найти инструмент<input value={ticker} onChange={e=>setTicker(normalizeSymbolQuery(e.target.value))} placeholder="Например, BTCUSDT"/></label>
         <div className="pin-list">{pins.map((id,i)=><div key={id}><button onClick={()=>pin(id)}>Убрать {symbol(id)} · {exchangeName(id)}</button>
           {i>0&&<button onClick={()=>movePin(id)} aria-label={'Переместить выше '+symbol(id)}>↑</button>}</div>)}</div>
         <div className="pin-list">{matches.filter(({value})=>!pins.includes(value.id)).slice(0,12).map(({value,status})=><button key={value.id}
           onClick={()=>pin(value.id)}>+ {value.symbol} · {exchangeName(value.id)}{status==='trading'?'':' · архив'}</button>)}</div>
       </section>}
-      {tab==='settings'&&data&&<Settings initial={data.settings} csrf={csrf} onSaved={settings=>setData(prev=>prev&&({...prev,settings}))}/>}
+      {tab==='settings'&&data&&<Settings initial={data.settings} csrf={csrf} signalAlerts={signalAlerts}
+        onSaved={settings=>setData(prev=>prev&&({...prev,settings}))}/>}
       {tab==='watchlist'&&<Watchlist selected={watchId} onSelect={setWatchId} chart={charts[watchId]}
         onOpen={(id,frame)=>setDetail({id,frame})}/>}
-      {tab==='market'&&<MarketGrid market={market} charts={charts} onOpen={(id,frame)=>setDetail({id,frame})}/>}
+      {tab==='market'&&<MarketGrid market={market} charts={charts} shortcutsEnabled={!detail} onOpen={(id,frame)=>setDetail({id,frame})}/>}
       {tab==='listings'&&<Listings csrf={csrf}/>}
       {tab==='history'&&<section className="journal">
         <div className="history-filters">
-          <label>Тикер<input value={historyFilter.symbol} onChange={e=>setHistoryFilter({...historyFilter,symbol:e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'')})}/></label>
+          <label>Тикер<input value={historyFilter.symbol} onChange={e=>setHistoryFilter({...historyFilter,symbol:normalizeSymbolQuery(e.target.value)})}/></label>
           <label>Правило<select value={historyFilter.rule} onChange={e=>setHistoryFilter({...historyFilter,rule:e.target.value})}><option value="">Все правила</option>
             {Object.entries(labels).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
           <label>С даты<input type="date" value={historyFilter.from} onChange={e=>setHistoryFilter({...historyFilter,from:e.target.value})}/></label>
@@ -359,7 +374,10 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
           const chart=charts[id];
           const markers=[...(chart?.signals??[]),...recent.filter(x=>x.instrumentId===id)];
           const unique=[...new Map(markers.map(x=>[x.id,x])).values()];
-          return <article className="signal-card" data-testid="signal-card" key={id}>
+          const highlight=signalAlerts.highlights.get(id);
+          const alertColor=highlight&&signalAlerts.preferences.color;
+          return <article className="signal-card" data-testid="signal-card" data-signal-color={alertColor}
+            aria-label={alertColor?'Новый сигнал '+symbol(id):undefined} key={id}>
             <div className="card-head"><div className="identity"><button className="ticker" onClick={()=>void navigator.clipboard?.writeText(symbol(id))} title="Копировать тикер">{symbol(id)}</button>
               <span className="exchange">{exchangeName(id)}</span></div>
               <div className="card-actions">{s&&<time>{timestamp.format(s.marketAt)}</time>}
@@ -369,15 +387,17 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
               </div></div>
             {s&&<button className="evidence" onClick={()=>setDetail({id,signal:s,frame})}>{labels[s.ruleId]}{s.ruleId==='volume'?' ×'+number(s.evidence.multiple)+' · '+number(s.evidence.turnover)+' USDT':
               s.ruleId==='liq'?' · '+number(s.evidence.total)+' USDT':' · '+number(s.evidence.percent)+'%'}</button>}
-            <ScreenerChart key={frame} id={id} chart={chart} signals={unique} hiddenRules={hiddenRules} frame={frame}/>
+            <ScreenerChart key={frame} id={id} chart={chart} signals={unique} hiddenRules={hiddenRules} frame={frame}
+              sharedZoom={screenerZoom.forChart(id)}/>
             <CardMetrics id={id} count={s?.count24h} status={chart?.status}/>
+            {highlight&&<SignalAlertRing key={highlight.seq} startedAt={highlight.startedAt}/>}
           </article>;
         })}</section>:<section className="empty"><div className="waiting-icon" aria-hidden="true">⌁</div>
           <h2>{data?(hiddenRules.size?'Нет сигналов по выбранным правилам':'Сигналов пока нет'):'Загружаю скринер'}</h2>
           <p>{data?(hiddenRules.size?'Включи нужные сигналы в верхней панели.':'Карточки появятся, когда инструмент пересечёт порог.'):'Получаю последние события и состояние источников.'}</p></section>)}
     </main>
     {detail&&<InstrumentPanel key={detail.id+'|'+(detail.signal?.id??'live')} id={detail.id} signal={detail.signal} chart={charts[detail.id]} initialFrame={detail.frame}
-      startLive={detail.startLive} hiddenRules={tab==='screener'?hiddenRules:undefined}
+      startLive={detail.startLive} hiddenRules={tab==='screener'?hiddenRules:undefined} showSignalMarkers={tab!=='watchlist'}
       revision={detail.signal?pumpRevisions[detail.signal.id]??0:0} onClose={()=>setDetail(undefined)}/>}
   </div></ChartFeedContext.Provider></DrawingProvider>;
 }

@@ -4,6 +4,7 @@ import type {Chart,ChartOiPoint,Signal} from '../../../../../packages/contracts/
 import type {ChartFrame} from '../../../../../packages/contracts/src/time.ts';
 import type {RuleId} from '../../../../../packages/contracts/src/settings.ts';
 import {DrawingChart} from './DrawingTools.tsx';
+import type {SharedChartZoom} from './MarketChart.tsx';
 import {fetchChartArchive,mergeChartBars,mergeChartOi} from './chart-data.ts';
 import {useChartHistory} from './use-chart-history.ts';
 import {ChartFeedNotice,useChartFallback,useFallbackBars} from './use-chart-fallback.tsx';
@@ -13,8 +14,9 @@ import {recentChartDepth,recentChartFrames} from './recent-chart.ts';
 const empty:Bar[]=[];
 type History={bars:Bar[];oi:ChartOiPoint[];signals:Signal[];nextBefore:number|null};
 
-export function ScreenerChart({id,chart,signals,hiddenRules,frame='3m',withOi=false,overview=false}:{
+export function ScreenerChart({id,chart,signals,hiddenRules,frame='3m',withOi=false,overview=false,showSignalMarkers=!overview,sharedZoom}:{
   id:string;chart?:Chart;signals?:Signal[];hiddenRules?:ReadonlySet<RuleId>;frame?:ChartFrame;withOi?:boolean;overview?:boolean;
+  showSignalMarkers?:boolean;sharedZoom?:SharedChartZoom;
 }) {
   const [history,setHistory]=useState<History>();
   const request=useRef<AbortController|null>(null);
@@ -37,7 +39,7 @@ export function ScreenerChart({id,chart,signals,hiddenRules,frame='3m',withOi=fa
     mergeChartOi(mergeChartOi(history?.oi,initial?.chart?.oi),liveOi)):undefined,
     [withOi,backfill,history?.oi,initial?.chart?.oi,liveOi]);
   const before=history?history.nextBefore:current[0]?.openAt;
-  const markers=overview?[]:[...history?.signals??[],...initial?.chart?.signals??[],...signals??[]].filter(signal=>!hiddenRules?.has(signal.ruleId));
+  const markers=showSignalMarkers?[...history?.signals??[],...initial?.chart?.signals??[],...signals??[]].filter(signal=>!hiddenRules?.has(signal.ruleId)):[];
 
   async function loadEarlier() {
     if(before==null||request.current||Date.now()<retryAfter.current) return;
@@ -70,5 +72,5 @@ export function ScreenerChart({id,chart,signals,hiddenRules,frame='3m',withOi=fa
   </div>;
   return <DrawingChart id={id} bars={bars} signals={markers} tickSize={initial?.chart?.tickSize??chart?.tickSize}
     frame={frame} windowBars={windowBars} onEarlier={earlier} onZoomOut={history?undefined:earlier}
-    expanded={withOi} panelMode={withOi?'oi':'all'} oi={oi} notice={feedNotice}/>;
+    expanded={withOi} oi={oi} notice={feedNotice} sharedZoom={sharedZoom}/>;
 }

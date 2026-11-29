@@ -3,7 +3,6 @@ export type {Annotation,Coordinate,Drawing} from '../../../../../packages/contra
 
 export type DrawingTool=Exclude<Annotation['kind'],'level'>;
 export type DrawingColor=NonNullable<Annotation['color']>;
-export type DrawingHotkeys=Partial<Record<DrawingTool,string>>;
 export const tools=['ray','trend','rectangle'] as const;
 export const toolLabels:Record<DrawingTool,string>={ray:'Горизонтальный луч',trend:'Трендовая линия',rectangle:'Прямоугольник'};
 export type DrawingDraft={kind:DrawingTool;color:DrawingColor;from?:Coordinate};

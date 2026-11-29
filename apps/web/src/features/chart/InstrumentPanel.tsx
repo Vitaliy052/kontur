@@ -15,13 +15,10 @@ import {fetchRecentChart,readRecentChart,recentChartDepth,recentChartFrames,useP
 
 const gapTime=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const shortNumber=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
-function mergePoints<T extends {time:number}>(older:T[]=[],current:T[]=[]) {
-  return [...new Map([...older,...current].map(point=>[point.time,point])).values()].sort((a,b)=>a.time-b.time);
-}
 
-export function InstrumentPanel({id,chart,signal,revision,onClose,initialFrame='3m',startLive=false,hiddenRules}:{
+export function InstrumentPanel({id,chart,signal,revision,onClose,initialFrame='3m',startLive=false,hiddenRules,showSignalMarkers=true}:{
   id:string;chart:Chart|undefined;signal?:Signal;revision:number;onClose:()=>void;initialFrame?:ChartFrame;startLive?:boolean;
-  hiddenRules?:ReadonlySet<RuleId>;
+  hiddenRules?:ReadonlySet<RuleId>;showSignalMarkers?:boolean;
 }) {
   const [frame,setFrame]=useState(initialFrame);
   const [context,setContext]=useState<Chart>();
@@ -60,7 +57,7 @@ export function InstrumentPanel({id,chart,signal,revision,onClose,initialFrame='
         if(prev?.scope!==scope) return {scope,chart:data};
         const previous=prev.chart;
         return {scope,chart:{...data,bars:mergeChartBars(data.bars,previous.bars),signals:[...data.signals,...previous.signals],
-          oi:mergeChartOi(data.oi,previous.oi),liq:mergePoints(data.liq,previous.liq),gaps:[...(data.gaps??[]),...(previous.gaps??[])]}};
+          oi:mergeChartOi(data.oi,previous.oi),gaps:[...(data.gaps??[]),...(previous.gaps??[])]}};
       });
       if(data.history?.unavailable) {
         setRetry({before});
@@ -114,7 +111,6 @@ export function InstrumentPanel({id,chart,signal,revision,onClose,initialFrame='
   const liveOi=historical||frame==='3m'?undefined:chart?.oi;
   const oi=useMemo(()=>mergeChartOi(backfill,mergeChartOi(mergeChartOi(pages?.oi,current?.oi),liveOi))
     .filter(point=>at===undefined||point.time<=at),[backfill,pages?.oi,current?.oi,liveOi,at]);
-  const liq=useMemo(()=>mergePoints(pages?.liq,current?.liq).filter(point=>at===undefined||point.time<=at),[pages?.liq,current?.liq,at]);
   const gaps=[...new Map([...(pages?.gaps??[]),...(current?.gaps??[])].map(gap=>[gap.startAt+':'+gap.endAt,gap])).values()];
   const nextBefore=pages?.history?.nextBefore;
   const markers=historical?(signal?[signal]:[]):[...chart?.signals??[],...current?.signals??[],...pages?.signals??[]]
@@ -144,15 +140,14 @@ export function InstrumentPanel({id,chart,signal,revision,onClose,initialFrame='
         {loadingHistory?'Загрузка…':retry?'Повторить загрузку':earlier?'Ранее':'Начало доступной истории'}</button>
       <button onClick={()=>{setHistorical(false);setFocus(x=>x+1);}}>К текущей свече</button>
     </div>
-    {(ready||fallback.bars?.size)&&bars.length>0?<DrawingChart key={scope} id={id} bars={bars} signals={markers}
+    {(ready||fallback.bars?.size)&&bars.length>0?<DrawingChart key={scope} id={id} bars={bars} signals={showSignalMarkers?markers:[]}
       focus={focus} expanded tickSize={chart?.tickSize??pages?.tickSize??native?.chart?.tickSize}
       frame={frame} eventAt={at} windowBars={windowBars} windowRevision={pages&&(warmed||archiveReady)?1:0} onEarlier={earlier}
-      oi={oi} liq={liq} notice={feedNotice}/>:<div className="chart expanded chart-placeholder" role="status">
+      oi={oi} notice={feedNotice}/>:<div className="chart expanded chart-placeholder" role="status">
       {retry?'История временно недоступна':ready?'Свечей пока нет':'Загружаю свечи…'}
       {feedNotice}
     </div>}
-    <div className="panel-legend"><span>Объём · USDT</span><span>{oi.length?'OI · последний замер свечи':'OI · нет замеров'}</span>
-      <span>Ликвидации · USDT {id.startsWith('binance:')?'· крупнейший снимок за секунду':'· цена банкротства'}</span></div>
+    <div className="panel-legend"><span>Объём · USDT</span><span>{oi.length?'OI · последний замер свечи':'OI · нет замеров'}</span></div>
     {gaps.length ? <details className="chart-help"><summary>Пробелы в данных · {gaps.length}</summary>
       <ul>{gaps.map(gap=><li key={gap.startAt+':'+gap.endAt}>
         {gapTime.format(gap.startAt)}–{gapTime.format(gap.endAt)} МСК · {gap.reason}

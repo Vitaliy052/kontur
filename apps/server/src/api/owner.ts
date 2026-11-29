@@ -2,9 +2,10 @@ import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
 import type {FastifyInstance} from 'fastify';
 import type {Store} from '../storage/store.ts';
+import {signalRetentionMs} from '../storage/store.ts';
 import type {Engine} from '../market/engine.ts';
 import type {InstrumentMetrics} from '../../../../packages/contracts/src/market.ts';
-import {exchangeSchema,instrumentSchema,symbolSchema} from '../../../../packages/contracts/src/market.ts';
+import {exchangeSchema,instrumentSchema,symbolQuerySchema} from '../../../../packages/contracts/src/market.ts';
 import {drawingSchema} from '../../../../packages/contracts/src/drawings.ts';
 import {ruleSchema,settingsSchema,workspaceSchema} from '../../../../packages/contracts/src/settings.ts';
 
@@ -30,7 +31,7 @@ export function registerOwnerRoutes(app:FastifyInstance,store:Store,engine:Engin
     return result;
   });
   app.get('/api/instruments',async (request,reply)=>{
-    const q=z.object({q:z.string().regex(/^[A-Z0-9]{0,40}$/).default('')}).safeParse(request.query);
+    const q=z.object({q:symbolQuerySchema.default('')}).safeParse(request.query);
     if(!q.success) return reply.code(400).send({error:'Некорректный тикер'});
     return store.listInstruments(q.data.q);
   });
@@ -40,7 +41,7 @@ export function registerOwnerRoutes(app:FastifyInstance,store:Store,engine:Engin
     return instrumentMetrics(q.data.instrumentId);
   });
   app.get('/api/signals',async (request,reply)=>{
-    const q=z.object({exchange:exchangeSchema.optional(),symbol:symbolSchema.optional(),rule:ruleSchema.optional(),
+    const q=z.object({exchange:exchangeSchema.optional(),symbol:symbolQuerySchema.optional(),rule:ruleSchema.optional(),
       from:z.coerce.number().int().nonnegative().optional(),to:z.coerce.number().int().nonnegative().optional(),
       limit:z.coerce.number().int().min(1).max(200).default(100),
       beforeSeq:z.coerce.number().int().positive().optional(),afterSeq:z.coerce.number().int().nonnegative().optional()}).safeParse(request.query);
@@ -50,9 +51,10 @@ export function registerOwnerRoutes(app:FastifyInstance,store:Store,engine:Engin
       ($1::text IS NULL OR split_part(instrument_id,':',1)=$1) AND
       ($2::text IS NULL OR split_part(instrument_id,':',3)=$2) AND
       ($3::text IS NULL OR rule_id=$3) AND
-      ($4::bigint IS NULL OR market_at>=$4) AND ($5::bigint IS NULL OR market_at<=$5) AND
+      market_at>=$4 AND ($5::bigint IS NULL OR market_at<=$5) AND
       ($6::bigint IS NULL OR seq<$6) AND ($7::bigint IS NULL OR seq>$7)
-      ORDER BY seq ${afterSeq===undefined?'DESC':'ASC'} LIMIT $8`,[exchange,symbol,rule,from,to,beforeSeq,afterSeq,limit]);
+      ORDER BY seq ${afterSeq===undefined?'DESC':'ASC'} LIMIT $8`,
+      [exchange,symbol||undefined,rule,Math.max(from??0,Date.now()-signalRetentionMs),to,beforeSeq,afterSeq,limit]);
     return {signals:rows.map(x=>x.value),cursor:rows.at(-1)?.value.seq??null};
   });
   app.get('/api/signals/:id',async (request,reply)=>{
@@ -60,7 +62,7 @@ export function registerOwnerRoutes(app:FastifyInstance,store:Store,engine:Engin
     if(!p.success) return reply.code(400).send({error:'Некорректный идентификатор'});
     const {rows:[row]}=await store.pool.query(`SELECT s.value,s.context,s.panel_context,v.value AS settings,p.value AS episode
       FROM signals s JOIN settings_versions v ON s.settings_version=v.version
-      LEFT JOIN pump_episodes p ON p.id=s.id WHERE s.id=$1`,[p.data.id]);
+      LEFT JOIN pump_episodes p ON p.id=s.id WHERE s.id=$1 AND s.market_at>=$2`,[p.data.id,Date.now()-signalRetentionMs]);
     if(!row) return reply.code(404).send({error:'Событие не найдено'});
     return {signal:row.value,context:row.context,panels:row.panel_context,settings:row.settings,episode:row.episode};
   });

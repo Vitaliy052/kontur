@@ -56,7 +56,7 @@ export function binanceAdapter(config=binanceTransport):Adapter {
         const symbol=ids[i++%ids.length];
         const delay=Math.max(60_000/(config.weightPerMin*0.7),config.targetOiPeriodSec*1000/ids.length);
         if(inFlight.size>=4) await Promise.race(inFlight);
-        const work=rest.get<unknown>('/fapi/v1/openInterest?symbol='+symbol,1,signal).then(body=>{
+        const work=rest.get<unknown>('/fapi/v1/openInterest?'+new URLSearchParams({symbol}),1,signal).then(body=>{
           const event=binanceOi(body,symbol,Date.now());
           if(event) onEvent(event);
         }).catch(error=>{
@@ -76,7 +76,7 @@ export function binanceAdapter(config=binanceTransport):Adapter {
         });
         if(!scoped&&index===0) topics.push('!forceOrder@arr','!markPrice@arr@1s');
         const url=new URL(config.ws);
-        const query=url.href+(url.search?'&':'?')+'streams='+topics.join('/');
+        const query=new URL(url.href+(url.search?'&':'?')+'streams='+topics.join('/')).href;
         const subscribeInUrl=url.pathname==='/market/stream'&&!url.searchParams.has('streams')&&!url.hash&&query.length<=7500;
         const commands=subscribeInUrl?[]:batches(topics,config.subscriptionBatch).map((params,i)=>({method:'SUBSCRIBE',params,id:i+1}));
         const waiting=new Set(commands.map(x=>x.id));

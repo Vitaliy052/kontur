@@ -43,8 +43,10 @@ test('native timeframe candles render live, screener rules stay local, and cards
       case '/api/instrument-metrics': return route.fulfill({json:{turnover24h:'5320000',priceChange24h:-2.5,natr5m:1.14,
         correlationBtc:0.72,funding:{rate:-0.000207,nextAt:Date.now()+7_200_000}}});
       case '/api/watchlist': return route.fulfill({json:[
-        {id,exchange:'binance',symbol:'BTCUSDT',trades24h:20000,priceChange24h:3,volatility24h:6,natr5m:1.4},
-        {id:'binance:usdt-perp:ETHUSDT',exchange:'binance',symbol:'ETHUSDT',trades24h:10000,priceChange24h:-2,volatility24h:5,natr5m:.8},
+        {id,exchange:'binance',symbol:'BTCUSDT',turnover24h:'5320000',trades24h:20000,priceChange24h:3,volatility24h:6,natr5m:1.4},
+        {id:'binance:usdt-perp:ETHUSDT',exchange:'binance',symbol:'ETHUSDT',turnover24h:'4000000',trades24h:10000,priceChange24h:-2,volatility24h:5,natr5m:.8},
+        ...Array.from({length:65},(_,i)=>({id:'binance:usdt-perp:FILL'+i+'USDT',exchange:'binance',symbol:'FILL'+i+'USDT',
+          turnover24h:'1000',trades24h:100-i,priceChange24h:null,volatility24h:null,natr5m:null})),
       ]});
       case '/api/chart-oi': return route.fulfill({json:[]});
       case '/api/chart': {
@@ -93,6 +95,7 @@ test('native timeframe candles render live, screener rules stay local, and cards
   const inspector=page.getByRole('complementary',{name:'График инструмента'});
   const inspectorFrames=inspector.getByRole('group',{name:'Таймфрейм раскрытого графика'});
   const plot=inspector.locator('.chart-surface tr > td:nth-child(2) > div > canvas:first-child').first();
+  const panes=inspector.locator('.chart-surface tr:not(:last-child) > td:nth-child(2) > div > canvas:first-child');
   async function rayX() {
     return plot.evaluate(element=>{
       const canvas=element as HTMLCanvasElement;
@@ -137,12 +140,14 @@ test('native timeframe candles render live, screener rules stay local, and cards
   allowInitialHistory();
   await expect(surface(card)).toBeVisible();
   const footer=card.locator('footer');
-  await expect(footer.getByTitle(/Оборот за 24 ч/)).toHaveText('5.32M');
-  await expect(footer.getByTitle(/NATR 5м/)).toHaveText('1,14%');
-  await expect(footer.getByTitle(/Изменение цены за 24 ч/)).toHaveText(/2,5%/);
-  await expect(footer.getByTitle(/Ставка фандинга/)).toHaveText(/0,0207%/);
-  await expect(footer.getByTitle(/До следующего фандинга/)).toHaveText(/\d{2}:\d{2}/);
-  await expect(footer.getByTitle(/Корреляция с BTCUSDT/)).toHaveText('0,72');
+  for(const value of ['5.32M','1,14%',/2,5%/,/0,0207%/,/\d{2}:\d{2}/,'0,72'])
+    await expect(footer.getByText(value,{exact:true})).toBeVisible();
+  const natr=footer.getByText('1,14%',{exact:true});
+  await natr.hover();
+  await expect(page.getByRole('tooltip')).toHaveText(/NATR 5м/,{timeout:500});
+  await natr.focus();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
   expect(await footer.locator(':scope > span').evaluateAll(items=>{
     const centers=items.map(el=>{const box=el.getBoundingClientRect();return box.top+box.height/2;});
     return Math.max(...centers)-Math.min(...centers);
@@ -170,6 +175,7 @@ test('native timeframe candles render live, screener rules stay local, and cards
   });
   await inspectorFrames.getByRole('button',{name:'5м',exact:true}).click();
   await expect(surface(inspector)).toBeVisible();
+  await expect(panes).toHaveCount(2);
   await page.unroute('**/api/chart?**');
   await inspector.getByRole('button',{name:'Закрыть',exact:true}).click();
 
@@ -189,10 +195,17 @@ test('native timeframe candles render live, screener rules stay local, and cards
   await inspector.getByRole('button',{name:'На момент события'}).click();
   const guide=inspector.locator('.chart-event-guide');
   await expect(guide).toBeVisible();
+  await expect(panes).toHaveCount(2);
   await keepsPosition(async()=>Number.parseFloat(await guide.evaluate(el=>(el as HTMLElement).style.left)));
   await page.getByRole('navigation',{name:'Разделы'}).getByRole('button',{name:'Список наблюдения',exact:true}).click();
   const watch=page.getByRole('region',{name:'Список наблюдения'});
   await expect(watch.getByRole('heading',{name:'BTCUSDT'})).toBeVisible();
+  const table=watch.getByRole('table');
+  await expect(table.locator('tbody tr')).toHaveCount(60);
+  await expect(table.getByRole('button',{name:'BTC',exact:true})).toBeVisible();
+  await page.context().grantPermissions(['clipboard-read','clipboard-write']);
+  await watch.getByRole('heading',{name:'BTCUSDT'}).getByRole('button').click();
+  await expect.poll(()=>page.evaluate(()=>navigator.clipboard.readText())).toBe('BTCUSDT');
   const plots=watch.locator('.watch-plot');
   await expect(plots).toHaveCount(4);
   for(const frame of ['1m','5m','15m','4h'] as const) {
@@ -200,7 +213,26 @@ test('native timeframe candles render live, screener rules stay local, and cards
     await expect(surface(tile)).toBeVisible();
   }
   const minutePlot=watch.getByRole('region',{name:'1м',exact:true});
+  const hasYellowMarkers=(tile:Locator)=>tile.locator('.chart-surface tr:first-child > td:nth-child(2) > div > canvas:first-child')
+    .evaluate(el=>{
+      const canvas=el as HTMLCanvasElement;
+      const {data}=canvas.getContext('2d')!.getImageData(0,0,canvas.width,canvas.height);
+      for(let i=0;i<data.length;i+=4) if(data[i]===255&&data[i+1]===210&&data[i+2]===129) return true;
+      return false;
+    });
+  const metrics=minutePlot.locator('header').getByRole('group',{name:'Показатели монеты'});
+  await expect(metrics.locator(':scope > span')).toHaveCount(6);
+  await expect(metrics.getByText('5.32M')).toBeVisible();
+  expect(await hasYellowMarkers(minutePlot)).toBe(false);
+  await expect(metrics.getByText('Объём 24 ч',{exact:true})).toHaveCount(0);
+  await metrics.getByText('5.32M').hover();
+  await expect(page.getByRole('tooltip')).toHaveText(/Оборот за 24 ч/,{timeout:500});
+  await expect(watch.getByRole('group',{name:'Показатели монеты'})).toHaveCount(1);
   const fiveMinutePlot=watch.getByRole('region',{name:'5м',exact:true});
+  const minuteBox=(await minutePlot.locator('.chart').boundingBox())!;
+  const fiveMinuteBox=(await fiveMinutePlot.locator('.chart').boundingBox())!;
+  expect(minuteBox.y).toBeCloseTo(fiveMinuteBox.y,0);
+  expect(minuteBox.height).toBeCloseTo(fiveMinuteBox.height,0);
   const paneRows=(tile:Locator)=>tile.locator('.chart-surface table tr');
   async function oiShare(tile:Locator) {
     const rows=paneRows(tile);
@@ -226,22 +258,29 @@ test('native timeframe candles render live, screener rules stay local, and cards
   await expect.poll(async()=>await oiImages()!==beforeOi).toBe(true);
   await watch.getByRole('button',{name:'Отметить флажком ETHUSDT'}).click();
   await watch.getByRole('button',{name:'Сначала отмеченные монеты'}).click();
-  await expect(watch.locator('tbody tr').first()).toContainText('ETHUSDT');
+  await expect(watch.locator('tbody tr').first()).toContainText('ETH');
   await watch.getByRole('button',{name:'Избранное',exact:true}).click();
-  await expect(watch.getByRole('button',{name:'BTCUSDT',exact:true})).toHaveCount(0);
+  await expect(table.getByRole('button',{name:'BTC',exact:true})).toHaveCount(0);
   await watch.getByRole('button',{name:'Избранное',exact:true}).click();
   await watch.getByRole('button',{name:'Сделки',exact:false}).click();
-  await expect(watch.locator('tbody tr').first()).toContainText('BTCUSDT');
+  await expect(watch.locator('tbody tr').first()).toContainText('BTC');
   await watch.getByText('Фильтры по показателям').click();
+  await watch.getByLabel('Объём 24 ч от, USDT').fill('5000000');
+  await expect(table.locator('tbody tr')).toHaveCount(1);
+  await expect(table.getByRole('button',{name:'BTC',exact:true})).toBeVisible();
+  await watch.getByLabel('Объём 24 ч от, USDT').clear();
   await watch.getByLabel('NATR от, %').fill('1');
-  await expect(watch.getByRole('button',{name:'ETHUSDT',exact:true})).toHaveCount(0);
+  await expect(table.getByRole('button',{name:'ETH',exact:true})).toHaveCount(0);
   await watch.getByLabel('NATR от, %').clear();
+  await watch.getByLabel('Поиск монеты').fill('FILL64USDT');
+  await expect(table.getByRole('button',{name:'FILL64',exact:true})).toBeVisible();
   await watch.getByLabel('Поиск монеты').fill('ETH');
-  await watch.getByRole('button',{name:'ETHUSDT',exact:true}).click();
+  await table.getByRole('button',{name:'ETH',exact:true}).click();
   await expect(watch.getByRole('heading',{name:'ETHUSDT'})).toBeVisible();
   await watch.getByRole('button',{name:'Развернуть 4 часа'}).click();
   await expect(inspectorFrames.getByRole('button',{name:'4 часа',exact:true})).toHaveAttribute('aria-pressed','true');
   await expect(surface(inspector)).toBeVisible();
+  expect(await hasYellowMarkers(inspector)).toBe(false);
   expect(await oiShare(inspector)).toBeCloseTo(await oiShare(fiveMinutePlot),2);
   expect(errors).toEqual([]);
 });

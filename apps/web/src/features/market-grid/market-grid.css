@@ -5,6 +5,7 @@
 .market-grid-heading h1{font-size:27px;font-weight:710;letter-spacing:-.03em}
 .market-grid-heading p{margin-top:2px;color:var(--muted);font-size:13px}
 .market-grid-controls{margin-top:12px}
+.market-grid-chart-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
 .market-grid-controls .segment{flex-wrap:wrap}
 .market-grid-rankings button{white-space:nowrap}
 .market-grid-meta{margin:8px 0;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}

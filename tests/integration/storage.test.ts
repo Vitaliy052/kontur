@@ -23,3 +23,21 @@ it('commits one feed event under concurrent replay and keeps exact evidence afte
   expect(events.find(x=>x.episodeKey===String(prefix))).toMatchObject({evidence:{turnover:'400000'}});
   expect(await store.commit({...item,episodeKey:String(prefix+1),marketAt:prefix+1},[],300)).toBeNull();
 });
+
+it('prunes signals older than 48 hours while preserving the feed cursor and active pump state',async()=>{
+  const store=new Store(pool!);
+  const now=Date.now(),cutoff=now-48*3600_000;
+  const stale=await store.commit({...candidate,instrumentId:'binance:usdt-perp:RETENTIONUSDT',ruleId:'pump',marketAt:cutoff-1},[],0);
+  expect(stale).not.toBeNull();
+  await pool!.query('INSERT INTO pump_episodes(id,instrument_id,opened_at,value) VALUES($1,$2,$3,$4)',
+    [stale!.id,stale!.instrumentId,stale!.marketAt,{id:stale!.id}]);
+  const boundary=await store.commit({...candidate,instrumentId:'bybit:usdt-perp:RETENTIONUSDT',marketAt:cutoff},[],0);
+  try {
+    await store.pruneSignals(now);
+    const ids=(await store.feed(stale!.seq-1,200)).map(signal=>signal.id);
+    expect(ids).not.toContain(stale!.id);
+    expect(ids).toContain(boundary!.id);
+    expect(await store.feedCursor()).toBeGreaterThanOrEqual(boundary!.seq);
+    expect(await store.openPumps()).toContainEqual({id:stale!.id});
+  }finally{await pool!.query('DELETE FROM pump_episodes WHERE id=$1',[stale!.id]);}
+});

@@ -7,6 +7,8 @@ import type {Candidate,ChartOiPoint,LiqPoint,OiPoint,Signal} from '../../../../p
 import {createPump} from '../rules/pump.ts';
 import type {PumpEpisode} from '../rules/pump.ts';
 
+export const signalRetentionMs=48*3600_000;
+
 export class Store {
   readonly pool:Pool;
   constructor(pool:Pool) {this.pool=pool;}
@@ -242,6 +244,12 @@ export class Store {
   async pumpCooldown(id:string) {
     const {rows:[row]}=await this.pool.query('SELECT value FROM pump_episodes WHERE instrument_id=$1 ORDER BY opened_at DESC LIMIT 1',[id]);
     return (row?.value?.coolUntil??0) as number;
+  }
+  async pruneSignals(now:number) {
+    await this.pool.query(`WITH expired_episodes AS (
+      DELETE FROM pump_episodes WHERE opened_at<$1 AND closed_at IS NOT NULL
+        AND (value->>'coolUntil')::bigint<=$2
+    ) DELETE FROM signals WHERE market_at<$1`,[now-signalRetentionMs,now]);
   }
   async prune(now:number,barDays:number,panelDays:number) {
     const day=86400_000;

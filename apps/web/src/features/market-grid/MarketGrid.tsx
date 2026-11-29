@@ -5,6 +5,7 @@ import type {ChartFrame} from '../../../../../packages/contracts/src/time.ts';
 import type {Chart} from '../../../../../packages/contracts/src/wire.ts';
 import {api} from '../../api.ts';
 import {ScreenerChart} from '../chart/ScreenerChart.tsx';
+import {ChartZoomButton,useSharedChartZoom} from '../chart/SharedZoom.tsx';
 import {Timeframes} from '../chart/Timeframes.tsx';
 import './market-grid.css';
 
@@ -26,6 +27,7 @@ export function useMarketGrid(active:boolean) {
   const [venue,setVenue]=useState<Venue>('all');
   const [ranking,setRanking]=useState<Ranking>('gain');
   const [page,setPage]=useState(1);
+  const chartZoom=useSharedChartZoom();
   const [frame,setFrame]=useState<ChartFrame>(()=>chartFrames.find(frame=>frame===localStorage.getItem('kontur.marketGrid.frame'))??'5m');
   const [snapshots,setSnapshots]=useState<Partial<Record<Exchange,Snapshot>>>({});
   const selected=venue==='all'?exchanges:[venue];
@@ -76,6 +78,7 @@ export function useMarketGrid(active:boolean) {
   const pending=selected.some(exchange=>!snapshots[exchange]);
   const failed=selected.filter(exchange=>snapshots[exchange]?.failed).map(exchange=>exchangeNames[exchange]);
   return {venue,ranking,frame,page:currentPage,pageCount,leaders,pending,failed,updatedAt,natrCount,total:roster.length,
+    chartZoom,
     changeVenue:(next:Venue)=>{
       if(next===venue) return;
       setVenue(next);
@@ -104,10 +107,11 @@ const signed=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2,signDisplay:
 const compact=new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:2});
 const percent=(value:number|null,format=decimal)=>value===null?'—':format.format(value)+'%';
 
-export function MarketGrid({market,charts,onOpen}:{
-  market:ReturnType<typeof useMarketGrid>;charts:Record<string,Chart>;onOpen:(id:string,frame:ChartFrame)=>void;
+export function MarketGrid({market,charts,onOpen,shortcutsEnabled}:{
+  market:ReturnType<typeof useMarketGrid>;charts:Record<string,Chart>;onOpen:(id:string,frame:ChartFrame)=>void;shortcutsEnabled:boolean;
 }) {
-  const {ranking,venue,frame,page,pageCount,leaders,pending,failed,updatedAt,natrCount,total}=market;
+  const {ranking,venue,frame,page,pageCount,leaders,pending,failed,updatedAt,natrCount,total,chartZoom}=market;
+  const {enabled,toggle,forChart}=chartZoom;
   return <section className="market-grid" aria-labelledby="market-grid-title">
     <header className="market-grid-heading">
       <div><h1 id="market-grid-title">Сетка</h1><p>Лидеры рынка бессрочных контрактов USDT</p></div>
@@ -121,7 +125,10 @@ export function MarketGrid({market,charts,onOpen}:{
         {(Object.keys(rankings) as Ranking[]).map(key=><button key={key} title={rankings[key].title}
           aria-pressed={ranking===key} onClick={()=>market.changeRanking(key)}>{rankings[key].label}</button>)}
       </div>
-      <Timeframes value={frame} label="Таймфрейм сетки" onChange={market.changeFrame}/>
+      <div className="market-grid-chart-controls">
+        <Timeframes value={frame} label="Таймфрейм сетки" onChange={market.changeFrame}/>
+        <ChartZoomButton enabled={enabled} onToggle={toggle} shortcutsEnabled={shortcutsEnabled}/>
+      </div>
     </div>
     <div className="market-grid-meta">
       <span>{ranking==='natr'?`NATR рассчитан для ${natrCount} из ${total} инструментов`:rankings[ranking].title}</span>
@@ -146,7 +153,7 @@ export function MarketGrid({market,charts,onOpen}:{
           <div><dt title="Объём торгов за 24 часа в USDT">Объём 24 ч</dt>
             <dd title={turnover===null?undefined:decimal.format(turnover)+' USDT'}>{turnover===null?'—':compact.format(turnover)}</dd></div>
         </dl>
-        <ScreenerChart key={frame} id={row.id} chart={charts[row.id]} frame={frame} overview/>
+        <ScreenerChart key={frame} id={row.id} chart={charts[row.id]} frame={frame} overview sharedZoom={forChart(row.id)}/>
       </article>;
     })}</div>:<div className="empty market-grid-empty" role="status">
       {pending?'Загружаю рынок…':failed.length&&!total?'Данные рынка временно недоступны':

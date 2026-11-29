@@ -1,8 +1,11 @@
 import {useState} from 'react';
 import {profile} from '../../../../../packages/contracts/src/profile.ts';
-import type {RuleId,SettingsVersion,Settings as Model} from '../../../../../packages/contracts/src/settings.ts';
+import type {Exchange} from '../../../../../packages/contracts/src/market.ts';
+import type {MarketFilters,RuleId,SettingsVersion,Settings as Model} from '../../../../../packages/contracts/src/settings.ts';
 import {api,mutation} from '../../api.ts';
-import {DrawingHotkeySettings} from '../chart/DrawingTools.tsx';
+import {ChartHotkeySettings} from '../chart/DrawingTools.tsx';
+import {SignalAlertSettings} from '../screener/SignalAlerts.tsx';
+import type {SignalAlerts} from '../screener/SignalAlerts.tsx';
 
 export const ruleLabels:Record<RuleId,string>={volume:'Всплеск объёма',price_fast:'Быстрый рост',price_slow:'Медленный рост',drop_fast:'Быстрое падение',
   drop_slow:'Медленное падение',oi:'Рост OI',liq:'Ликвидации',pump:'Памп'};
@@ -22,35 +25,60 @@ const hints:Record<RuleId,string>={
   liq:'Нулевой порог доли OI или размаха отключает эту проверку.',
   pump:'Для начала эпизода одновременно нужны рост цены, оборот и прирост открытого интереса.',
 };
-export function Settings({initial,csrf,onSaved}:{initial:SettingsVersion;csrf:string;onSaved:(version:SettingsVersion)=>void}) {
+const exchanges=[['binance','Binance'],['bybit','Bybit']] as const;
+type MarketDraft=Omit<MarketFilters,'exceptions'>&{exceptions:string};
+
+function marketDrafts(value:Model):Record<Exchange,MarketDraft> {
+  function draft(exchange:Exchange) {
+    const {turnover24h,priceCap,exceptions}=value.marketFilters?.[exchange]??value;
+    return {turnover24h,priceCap,exceptions:exceptions.join(', ')};
+  }
+  return {binance:draft('binance'),bybit:draft('bybit')};
+}
+
+const parseMarket=(draft:MarketDraft):MarketFilters=>({...draft,exceptions:draft.exceptions.toUpperCase().split(/[\s,]+/).filter(Boolean)});
+
+export function Settings({initial,csrf,onSaved,signalAlerts}:{
+  initial:SettingsVersion;csrf:string;onSaved:(version:SettingsVersion)=>void;signalAlerts:SignalAlerts;
+}) {
   const [version,setVersion]=useState(initial.version);
   const [value,setValue]=useState<Model>(()=>structuredClone(initial.value));
-  const [exceptions,setExceptions]=useState(initial.value.exceptions.join(', '));
+  const [markets,setMarkets]=useState(()=>marketDrafts(initial.value));
   const [message,setMessage]=useState('');
   const [working,setWorking]=useState(false);
   const update=<K extends keyof Model>(key:K,next:Model[K])=>setValue(prev=>({...prev,[key]:next}));
+  const updateMarket=(exchange:Exchange,patch:Partial<MarketDraft>)=>setMarkets(prev=>({...prev,[exchange]:{...prev[exchange],...patch}}));
   async function save() {
     setWorking(true);setMessage('');
     try{
       const next=await api<SettingsVersion>('settings',mutation(csrf,'PUT',{expectedVersion:version,
-        value:{...value,exceptions:exceptions.toUpperCase().split(/[\s,]+/).filter(Boolean)}}));
-      setVersion(next.version);setValue(next.value);onSaved(next);setMessage('Сохранена версия '+next.version);
+        value:{...value,marketFilters:{binance:parseMarket(markets.binance),bybit:parseMarket(markets.bybit)}}}));
+      setVersion(next.version);setValue(next.value);setMarkets(marketDrafts(next.value));onSaved(next);setMessage('Сохранена версия '+next.version);
     }catch(e){setMessage((e as Error).message);}
     finally{setWorking(false);}
   }
   return <form className="settings" onSubmit={event=>{event.preventDefault();void save();}}>
     <section className="settings-block">
-      <div className="section-title"><h2>Рынок и графики</h2><span>Версия {version}</span></div>
-      <div className="fields">
-        <label>Минимум оборота 24 ч, USDT<input required value={value.turnover24h} onChange={e=>update('turnover24h',e.target.value)} inputMode="decimal"/></label>
-        <label>Потолок цены, USDT<input value={value.priceCap??''} placeholder="Без потолка" onChange={e=>update('priceCap',e.target.value||null)} inputMode="decimal"/></label>
-        <label>Исключения по цене<input value={exceptions} onChange={e=>setExceptions(e.target.value)}/></label>
-        <label>Глубина графика, свечи<input required type="number" min="20" max="500" value={value.chartDepth} onChange={e=>update('chartDepth',+e.target.value)}/></label>
-      </div>
-      <div className="choices">{(['binance','bybit'] as const).map(exchange=><label key={exchange}><input type="checkbox" checked={value.exchanges.includes(exchange)}
-        onChange={e=>update('exchanges',e.target.checked?[...value.exchanges,exchange]:value.exchanges.filter(x=>x!==exchange))}/>{exchange==='binance'?'Binance':'Bybit'}</label>)}</div>
+      <div className="section-title"><h2>Рынок</h2><span>Версия {version}</span></div>
+      <div className="market-settings">{exchanges.map(([exchange,label])=>{
+        const market=markets[exchange];
+        return <fieldset key={exchange}>
+          <legend>{label}</legend>
+          <label className="market-settings-toggle"><input type="checkbox" checked={value.exchanges.includes(exchange)}
+            onChange={e=>update('exchanges',e.target.checked?[...value.exchanges,exchange]:value.exchanges.filter(x=>x!==exchange))}/> Включено</label>
+          <div className="fields">
+            <label>Минимум оборота 24 ч, USDT<input required value={market.turnover24h} inputMode="decimal"
+              onChange={e=>updateMarket(exchange,{turnover24h:e.target.value})}/></label>
+            <label>Потолок цены, USDT<input value={market.priceCap??''} placeholder="Без потолка" inputMode="decimal"
+              onChange={e=>updateMarket(exchange,{priceCap:e.target.value||null})}/></label>
+            <label>Исключения по цене<input value={market.exceptions}
+              onChange={e=>updateMarket(exchange,{exceptions:e.target.value})}/></label>
+          </div>
+        </fieldset>;
+      })}</div>
     </section>
-    <DrawingHotkeySettings/>
+    <SignalAlertSettings alerts={signalAlerts}/>
+    <ChartHotkeySettings/>
     {(Object.keys(ruleLabels) as RuleId[]).map(rule=><section className="settings-block" key={rule}>
       <div className="section-title"><h2>{ruleLabels[rule]}</h2><label><input type="checkbox" checked={value[rule].enabled}
         onChange={e=>update(rule,{...value[rule],enabled:e.target.checked})}/> Включено</label></div>
@@ -64,9 +92,9 @@ export function Settings({initial,csrf,onSaved}:{initial:SettingsVersion;csrf:st
     </section>)}
     <div className="settings-actions">
       <button type="submit" className="primary" disabled={working}>Сохранить настройки</button>
-      <button type="button" onClick={()=>{setValue(structuredClone(profile));setExceptions(profile.exceptions.join(', '));setMessage('Стартовый профиль загружен в черновик');}}>Стартовый профиль</button>
+      <button type="button" onClick={()=>{setValue(structuredClone(profile));setMarkets(marketDrafts(profile));setMessage('Стартовый профиль загружен в черновик');}}>Стартовый профиль</button>
       <button type="button" onClick={()=>void api<SettingsVersion>('settings').then(next=>{setVersion(next.version);setValue(next.value);
-        setExceptions(next.value.exceptions.join(', '));setMessage('Загружена версия '+next.version);}).catch(e=>setMessage(e.message))}>Обновить из БД</button>
+        setMarkets(marketDrafts(next.value));setMessage('Загружена версия '+next.version);}).catch(e=>setMessage(e.message))}>Обновить из БД</button>
       {message&&<span role="status">{message}</span>}
     </div>
   </form>;
