@@ -1,10 +1,11 @@
-import {useEffect,useMemo,useRef,useState} from 'react';
-import {usePreloadCharts} from './features/chart/recent-chart.ts';
+import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
+import {recentChartDepth,usePreloadCharts} from './features/chart/recent-chart.ts';
 import type {FormEvent} from 'react';
 import {createRoot} from 'react-dom/client';
 import type {Bootstrap,Chart,ServerMessage,Signal} from '../../../packages/contracts/src/wire.ts';
-import type {Bar,Instrument,Exchange} from '../../../packages/contracts/src/market.ts';
+import type {Bar,Instrument} from '../../../packages/contracts/src/market.ts';
 import {normalizeSymbolQuery} from '../../../packages/contracts/src/symbols.ts';
+import {screenerChartDepth,watchlistChartDepth} from '../../../packages/contracts/src/profile.ts';
 import type {RuleId,Workspace} from '../../../packages/contracts/src/settings.ts';
 import {ScreenerChart} from './features/chart/ScreenerChart.tsx';
 import {Watchlist} from './features/watchlist/Watchlist.tsx';
@@ -14,7 +15,9 @@ import {ChartZoomButton,useSharedChartZoom} from './features/chart/SharedZoom.ts
 import {chartFrames} from '../../../packages/contracts/src/time.ts';
 import type {ChartFrame} from '../../../packages/contracts/src/time.ts';
 import {InstrumentPanel} from './features/chart/InstrumentPanel.tsx';
-import {DrawingProvider} from './features/chart/DrawingTools.tsx';
+import {ExpandedInstrument} from './features/chart/ExpandedInstrument.tsx';
+import {ChartOpenButtons} from './features/chart/ChartOpenButtons.tsx';
+import {DrawingProvider,useChartShortcut} from './features/chart/DrawingTools.tsx';
 import {ChartFeedContext} from './features/chart/use-chart-fallback.tsx';
 import {ruleLabels as labels,Settings} from './features/settings/Settings.tsx';
 import {visibleOrder,visibleSignals} from './features/screener/order.ts';
@@ -31,6 +34,10 @@ const signalRules=Object.keys(labels) as RuleId[];
 function exchangeName(id:string){return id.startsWith('binance:')?'Binance':'Bybit';}
 function symbol(id:string){return id.split(':')[2];}
 function Brand(){return <div className="brand"><span className="brand-mark" aria-hidden="true">К</span><span>Контур</span></div>;}
+function ScreenerMarkerShortcut({onToggle}:{onToggle:()=>void}){
+  useChartShortcut('signalMarkers',true,onToggle);
+  return null;
+}
 function Login({onLogin}:{onLogin:(csrf:string)=>void}) {
   const [error,setError]=useState('');
   const [waiting,setWaiting]=useState(false);
@@ -63,7 +70,9 @@ const mergePoints=<T extends {time:number}>(a:T[],b:T[])=>[...new Map([...a,...b
   .sort((x,y)=>x.time-y.time).slice(-20_000);
 const blankChart=(id:string):Chart=>({instrumentId:id,bars:[],signals:[],oi:[],liq:[],status:'Наблюдение'});
 type Tab='screener'|'market'|'watchlist'|'history'|'listings'|'settings';
-type Detail={id:string;signal?:Signal;frame:ChartFrame;startLive?:boolean};
+const exchangeOptions=[['all','Все биржи'],['binance','Binance'],['bybit','Bybit']] as const;
+type ExchangeFilter=typeof exchangeOptions[number][0];
+type Detail={id:string;signal?:Signal;frame:ChartFrame;startLive?:boolean;expanded?:boolean};
 function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
   const [data,setData]=useState<Bootstrap>();
   const [charts,setCharts]=useState<Record<string,Chart>>({});
@@ -76,11 +85,14 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
   });
   const [paused,setPaused]=useState(false);
   const [frozen,setFrozen]=useState<string[]>([]);
-  const [filter,setFilter]=useState('all');
+  const [journalExchange,setJournalExchange]=useState<ExchangeFilter>('all');
   const [hiddenRules,setHiddenRules]=useState(()=>{
     const saved=localStorage.getItem('kontur.hiddenRules')?.split(',')??[];
     return new Set(signalRules.filter(rule=>saved.includes(rule)));
   });
+  const [signalMarkers,setSignalMarkers]=useState(()=>localStorage.getItem('kontur.screenerSignalMarkers')!=='false');
+  const toggleSignalMarkers=useCallback(()=>setSignalMarkers(visible=>!visible),[]);
+  useEffect(()=>localStorage.setItem('kontur.screenerSignalMarkers',String(signalMarkers)),[signalMarkers]);
   const [screenerSignals,setScreenerSignals]=useState<Signal[]>([]);
   const [detail,setDetail]=useState<Detail>();
   const [watchId,setWatchId]=useState('');
@@ -105,13 +117,17 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
   const chartDeltas=useRef(new Map<string,Chart>());
   const lastTrades=useRef(new Map<string,number>());
   const pins=data?.workspace.value.pins??[];
+  const exchanges=data?.workspace.value.exchanges;
+  const filter=exchanges?.length===1?exchanges[0]:'all';
   const signalsByInstrument=useMemo(()=>visibleSignals(screenerSignals,hiddenRules),[screenerSignals,hiddenRules]);
   const ranked=[...signalsByInstrument.keys()];
   const visible=visibleOrder(pins,ranked,filter,grid,paused?frozen.filter(id=>pins.includes(id)||signalsByInstrument.has(id)):null);
   const signalAlerts=useSignalAlerts(visible,tab==='screener'&&!paused,hiddenRules);
   const receiveAlert=signalAlerts.receive;
   const first=visible[0];
-  usePreloadCharts(tab==='screener'&&!detail&&charts[first]?.bars.length>=30?first:undefined,frame,undefined,false);
+  const cardDepth=data?.settings.value.screenerChartDepth??screenerChartDepth.initial;
+  const watchlistDepth=data?.settings.value.watchlistChartDepth??watchlistChartDepth.initial;
+  usePreloadCharts(tab==='screener'&&!detail&&cardDepth<=recentChartDepth&&charts[first]?.bars.length>=30?first:undefined,frame,undefined,false);
   const marketIds=market.leaders.map(row=>row.id);
   const subscribed=tab==='market'?[...new Set(detail?[...marketIds,detail.id]:marketIds)].sort():
     tab==='watchlist'?[detail?.id??watchId].filter(Boolean):
@@ -135,7 +151,7 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
         cursor.current=snapshot.cursor;
         setData(snapshot);
         setGrid(snapshot.workspace.value.size);
-        setFilter(snapshot.workspace.value.exchanges.length===1?snapshot.workspace.value.exchanges[0]:'all');
+        setJournalExchange(snapshot.workspace.value.exchanges.length===1?snapshot.workspace.value.exchanges[0]:'all');
         setRecent(snapshot.signals);
         setScreenerSignals([...snapshot.signals,...snapshot.signalAlternatives??[]].sort((a,b)=>b.seq-a.seq));
         connect(false);
@@ -272,14 +288,14 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
     void saveWorkspace({pins:next});
   }
   useEffect(()=>{
-    if(!showPins) return;
+    if(tab!=='settings'||!showPins) return;
     let stopped=false;
     const timer=setTimeout(()=>{void api<typeof matches>('instruments?q='+encodeURIComponent(ticker)).then(rows=>{if(!stopped)setMatches(rows);}).catch(e=>{if(!stopped)setError(e.message);});},150);
     return ()=>{stopped=true;clearTimeout(timer);};
-  },[showPins,ticker]);
+  },[showPins,tab,ticker]);
   async function loadHistory(beforeSeq?:number) {
     const query=new URLSearchParams({limit:'60'});
-    if(filter!=='all') query.set('exchange',filter);
+    if(journalExchange!=='all') query.set('exchange',journalExchange);
     if(historyFilter.symbol) query.set('symbol',historyFilter.symbol);
     if(historyFilter.rule) query.set('rule',historyFilter.rule);
     if(historyFilter.from) query.set('from',String(Date.parse(historyFilter.from+'T00:00:00+03:00')));
@@ -291,7 +307,7 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
       setNextPage(page.signals.length===60?page.cursor:null);
     }catch(e){setError((e as Error).message);}
   }
-  useEffect(()=>{if(tab==='history') void loadHistory();},[tab,filter,historyFilter]);
+  useEffect(()=>{if(tab==='history') void loadHistory();},[tab,journalExchange,historyFilter]);
 
   async function logout(){
     try{await api('logout',{method:'POST',headers:{'x-csrf-token':csrf}});onLogout();}
@@ -303,56 +319,59 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
     setHiddenRules(next);
     localStorage.setItem('kontur.hiddenRules',[...next].join(','));
   }
-  return <DrawingProvider csrf={csrf}><ChartFeedContext.Provider value={{sources:data?.sources??{},
+  return <DrawingProvider csrf={csrf}>{tab==='screener'&&<ScreenerMarkerShortcut onToggle={toggleSignalMarkers}/>}
+    <ChartFeedContext.Provider value={{sources:data?.sources??{},
     socketInterrupted:connection==='Связь прервана',lastTrades:lastTrades.current}}><div className="shell">
     <header className="top"><Brand/><nav aria-label="Разделы">{([
       ['screener','Скринер'],['market','Сетка'],['watchlist','Список наблюдения'],['history','Журнал'],['listings','Листинги'],['settings','Настройки'],
     ] as const).map(([key,label])=><button key={key} className={tab===key?'active':''} aria-current={tab===key?'page':undefined}
-      onClick={()=>{setTab(key);setDetail(undefined);if(key==='history')setUnseen(0);}}>
+      onClick={()=>{setTab(key);setDetail(undefined);if(key!=='settings')setShowPins(false);if(key==='history')setUnseen(0);}}>
       {label}{key==='history'&&unseen>0&&tab!=='history'?' · '+Math.min(unseen,99):''}</button>)}</nav>
       <div className="top-end"><span className={'live '+(connection==='В эфире'?'connected':'')}>{connection}</span><button onClick={()=>void logout()}>Выйти</button></div>
     </header>
-    <main className={'content'+(tab==='watchlist'?' content-watchlist':tab==='market'?' content-market-grid':'')}>
-      {tab!=='listings'&&tab!=='watchlist'&&tab!=='market'&&<div className="toolbar"><div><h1>{{screener:'Скринер',history:'Журнал сигналов',settings:'Настройки'}[tab]}</h1>
-        {tab==='screener'&&<p>Бессрочные контракты USDT</p>}</div>
-        {(tab==='screener'||tab==='history')&&<div className="segment" aria-label="Биржа">{['all','binance','bybit'].map(id=><button key={id} aria-pressed={filter===id} onClick={()=>{
-          setFilter(id);if(tab==='screener') void saveWorkspace({exchanges:id==='all'?['binance','bybit']:[id as Exchange]});
-        }}>{id==='all'?'Все биржи':id==='binance'?'Binance':'Bybit'}</button>)}</div>}
-        {tab==='screener'&&<div className="actions"><div className="segment" aria-label="Сетка">
-          {([4,9] as const).map(size=><button key={size} aria-pressed={grid===size}
-            onClick={()=>void saveWorkspace({size}).then(next=>{if(next)setGrid(size);})}>{size===4?'2×2':'3×3'}</button>)}</div>
-          <button aria-expanded={showPins} onClick={()=>setShowPins(!showPins)}>Закрепления {pins.length>grid?'· +'+(pins.length-grid):''}</button>
-          <button aria-pressed={paused} onClick={()=>{if(!paused)setFrozen(visibleOrder(pins,ranked,'all',9,null));setPaused(!paused);}}>{paused?'Возобновить':'Пауза'}</button></div>}
+    <main className={'content'+(tab==='watchlist'?' content-watchlist':tab==='market'?' content-market-grid':tab==='screener'?' content-screener':'')}>
+      {(tab==='history'||tab==='settings')&&<div className="toolbar"><h1>{tab==='history'?'Журнал сигналов':'Настройки'}</h1>
+        {tab==='history'&&<div className="segment" role="group" aria-label="Биржа журнала">{exchangeOptions.map(([id,label])=>
+          <button key={id} aria-pressed={journalExchange===id} onClick={()=>setJournalExchange(id)}>{label}</button>)}</div>}
       </div>}
-      {tab==='screener'&&<div className="dashboard-timeframes">
+      {tab==='screener'&&<div className="screener-toolbar" role="group" aria-label="Управление графиками скринера">
         <Timeframes value={frame} label="Таймфрейм скринера" onChange={next=>{setFrame(next);localStorage.setItem('kontur.chartFrame',next);}}/>
         <ChartZoomButton enabled={screenerZoom.enabled} onToggle={screenerZoom.toggle} shortcutsEnabled={!detail}/>
-        {signalAlerts.preferences.sound!=='off'&&!signalAlerts.soundReady&&<button type="button" className="signal-sound-enable"
-          onClick={()=>void signalAlerts.enableSound()}>Включить звук</button>}
+        <div className="segment" role="group" aria-label="Сетка">
+          {([4,9] as const).map(size=><button key={size} aria-pressed={grid===size}
+            onClick={()=>void saveWorkspace({size}).then(next=>{if(next)setGrid(size);})}>{size===4?'2×2':'3×3'}</button>)}</div>
       </div>}
-      {tab==='screener'&&<div className="signal-filters" role="group" aria-label="Сигналы скринера">
-        <span>Сигналы</span>{signalRules.map(rule=><button key={rule} aria-pressed={!hiddenRules.has(rule)}
-          onClick={()=>toggleRule(rule)}>{labels[rule]}</button>)}
-      </div>}
-      {tab==='screener'&&<div className="status-row">{Object.entries(data?.sources??{}).map(([exchange,status])=><details key={exchange}>
-        <summary title={status.reason}><i className={status.state==='live'&&(status.lagMs??0)<15_000?'green':''}/>{exchange==='binance'?'Binance':'Bybit'} · {({live:'Поток',off:'Выключено',warming:'Прогрев',subscribing:'Подписка',connecting:'Подключение',recovering:'Восстановление'})[status.state]} · {status.selected} в отборе
-          {status.reason?' · '+status.reason:''}{status.lagMs!==undefined&&status.lagMs>=5000?' · рынок отстаёт на '+Math.round(status.lagMs/1000)+' с':''}</summary>
-        <div className="source-detail"><span>{status.active} активных контрактов</span>{Object.entries(status.readyByRule??{}).map(([rule,ready])=><span key={rule}>
-          {labels[rule as Signal['ruleId']]} · {ready}/{status.selected} готово</span>)}</div>
-      </details>)}</div>}
       {error&&<p className="error" role="alert">{error}</p>}
-      {tab==='screener'&&showPins&&<section className="pin-panel" aria-label="Закреплённые инструменты">
-        <label>Найти инструмент<input value={ticker} onChange={e=>setTicker(normalizeSymbolQuery(e.target.value))} placeholder="Например, BTCUSDT"/></label>
-        <div className="pin-list">{pins.map((id,i)=><div key={id}><button onClick={()=>pin(id)}>Убрать {symbol(id)} · {exchangeName(id)}</button>
-          {i>0&&<button onClick={()=>movePin(id)} aria-label={'Переместить выше '+symbol(id)}>↑</button>}</div>)}</div>
-        <div className="pin-list">{matches.filter(({value})=>!pins.includes(value.id)).slice(0,12).map(({value,status})=><button key={value.id}
-          onClick={()=>pin(value.id)}>+ {value.symbol} · {exchangeName(value.id)}{status==='trading'?'':' · архив'}</button>)}</div>
-      </section>}
       {tab==='settings'&&data&&<Settings initial={data.settings} csrf={csrf} signalAlerts={signalAlerts}
-        onSaved={settings=>setData(prev=>prev&&({...prev,settings}))}/>}
-      {tab==='watchlist'&&<Watchlist selected={watchId} onSelect={setWatchId} chart={charts[watchId]}
+        onSaved={settings=>setData(prev=>prev&&({...prev,settings}))} hiddenRules={hiddenRules} onToggleRule={toggleRule}
+        exchangeSelection={<div className="settings-exchanges">
+          <h3>Биржи на карточках скринера</h3>
+          <div className="segment" role="group" aria-label="Биржи на карточках скринера">{exchangeOptions.map(([id,label])=>
+            <button type="button" key={id} aria-pressed={filter===id} onClick={()=>{
+              if(id!==filter)void saveWorkspace({exchanges:id==='all'?['binance','bybit']:[id]});
+            }}>{label}</button>)}</div>
+        </div>}
+        chartControls={<>
+          <div className="settings-chart-actions">
+            <button type="button" aria-expanded={showPins} aria-controls="screener-pins"
+              onClick={()=>setShowPins(!showPins)}>Закрепления {pins.length>grid?'· +'+(pins.length-grid):''}</button>
+            <button type="button" aria-pressed={paused} onClick={()=>{
+              if(!paused)setFrozen(visibleOrder(pins,ranked,'all',9,null));
+              setPaused(!paused);
+            }}>{paused?'Возобновить':'Пауза'}</button>
+          </div>
+          {showPins&&<section className="pin-panel" id="screener-pins" aria-label="Закреплённые инструменты">
+            <label>Найти инструмент<input value={ticker} onChange={e=>setTicker(normalizeSymbolQuery(e.target.value))} placeholder="Например, BTCUSDT"/></label>
+            <div className="pin-list">{pins.map((id,i)=><div key={id}><button type="button" onClick={()=>pin(id)}>Убрать {symbol(id)} · {exchangeName(id)}</button>
+              {i>0&&<button type="button" onClick={()=>movePin(id)} aria-label={'Переместить выше '+symbol(id)}>↑</button>}</div>)}</div>
+            <div className="pin-list">{matches.filter(({value})=>!pins.includes(value.id)).slice(0,12).map(({value,status})=><button type="button" key={value.id}
+              onClick={()=>pin(value.id)}>+ {value.symbol} · {exchangeName(value.id)}{status==='trading'?'':' · архив'}</button>)}</div>
+          </section>}
+        </>}/>}
+      {tab==='watchlist'&&<Watchlist selected={watchId} onSelect={setWatchId} chart={charts[watchId]} initialDepth={watchlistDepth}
         onOpen={(id,frame)=>setDetail({id,frame})}/>}
-      {tab==='market'&&<MarketGrid market={market} charts={charts} shortcutsEnabled={!detail} onOpen={(id,frame)=>setDetail({id,frame})}/>}
+      {tab==='market'&&<MarketGrid market={market} charts={charts} shortcutsEnabled={!detail}
+        onOpen={(id,frame)=>setDetail({id,frame})} onOpenExpanded={(id,frame)=>setDetail({id,frame,expanded:true})}/>}
       {tab==='listings'&&<Listings csrf={csrf}/>}
       {tab==='history'&&<section className="journal">
         <div className="history-filters">
@@ -362,10 +381,17 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
           <label>С даты<input type="date" value={historyFilter.from} onChange={e=>setHistoryFilter({...historyFilter,from:e.target.value})}/></label>
           <label>По дату<input type="date" value={historyFilter.to} onChange={e=>setHistoryFilter({...historyFilter,to:e.target.value})}/></label>
         </div>
-        {history.map(s=><button key={s.id} className="history-row" onClick={()=>setDetail({id:s.instrumentId,signal:s,frame,startLive:true})}>
-          <strong>{symbol(s.instrumentId)}</strong><span>{exchangeName(s.instrumentId)}</span><span>{labels[s.ruleId]}</span>
-          <time>{new Date(s.marketAt).toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow'})} · {timestamp.format(s.marketAt)} МСК</time>
-        </button>)}{!history.length&&<p>Сигналов по этим фильтрам нет</p>}
+        {history.map(s=>{
+          const open=()=>setDetail({id:s.instrumentId,signal:s,frame,startLive:true});
+          return <div key={s.id} className="journal-entry">
+            <button type="button" className="history-row" onClick={open}>
+              <strong>{symbol(s.instrumentId)}</strong><span>{exchangeName(s.instrumentId)}</span><span>{labels[s.ruleId]}</span>
+              <time>{new Date(s.marketAt).toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow'})} · {timestamp.format(s.marketAt)} МСК</time>
+            </button>
+            <ChartOpenButtons label={'Развернуть график '+symbol(s.instrumentId)} onOpen={open}
+              onOpenExpanded={()=>setDetail({id:s.instrumentId,signal:s,frame,expanded:true})}/>
+          </div>;
+        })}{!history.length&&<p>Сигналов по этим фильтрам нет</p>}
         {nextPage&&<button onClick={()=>void loadHistory(nextPage)}>Показать ранее</button>}
       </section>}
       {tab==='screener'&&(
@@ -383,22 +409,29 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
               <div className="card-actions">{s&&<time>{timestamp.format(s.marketAt)}</time>}
                 <button onClick={()=>pin(id)} title={pins.includes(id)?'Открепить':'Закрепить'} aria-label={pins.includes(id)?'Открепить '+symbol(id):'Закрепить '+symbol(id)}>
                   {pins.includes(id)?'◆':'◇'}</button>
-                <button onClick={()=>setDetail({id,frame})} aria-label={'Развернуть график '+symbol(id)} title="Развернуть график">↗</button>
+                <ChartOpenButtons label={'Развернуть график '+symbol(id)} onOpen={()=>setDetail({id,frame})}
+                  onOpenExpanded={()=>setDetail({id,frame,expanded:true})}/>
               </div></div>
             {s&&<button className="evidence" onClick={()=>setDetail({id,signal:s,frame})}>{labels[s.ruleId]}{s.ruleId==='volume'?' ×'+number(s.evidence.multiple)+' · '+number(s.evidence.turnover)+' USDT':
               s.ruleId==='liq'?' · '+number(s.evidence.total)+' USDT':' · '+number(s.evidence.percent)+'%'}</button>}
             <ScreenerChart key={frame} id={id} chart={chart} signals={unique} hiddenRules={hiddenRules} frame={frame}
-              sharedZoom={screenerZoom.forChart(id)}/>
+              cardDepth={cardDepth} showSignalMarkers={signalMarkers} sharedZoom={screenerZoom.forChart(id)}/>
             <CardMetrics id={id} count={s?.count24h} status={chart?.status}/>
             {highlight&&<SignalAlertRing key={highlight.seq} startedAt={highlight.startedAt}/>}
           </article>;
         })}</section>:<section className="empty"><div className="waiting-icon" aria-hidden="true">⌁</div>
           <h2>{data?(hiddenRules.size?'Нет сигналов по выбранным правилам':'Сигналов пока нет'):'Загружаю скринер'}</h2>
-          <p>{data?(hiddenRules.size?'Включи нужные сигналы в верхней панели.':'Карточки появятся, когда инструмент пересечёт порог.'):'Получаю последние события и состояние источников.'}</p></section>)}
+          <p>{data?(hiddenRules.size?'Включите нужные сигналы в разделе «Настройки → Сигналы».':'Карточки появятся, когда инструмент пересечёт порог.'):'Получаю последние события и состояние источников.'}</p></section>)}
     </main>
-    {detail&&<InstrumentPanel key={detail.id+'|'+(detail.signal?.id??'live')} id={detail.id} signal={detail.signal} chart={charts[detail.id]} initialFrame={detail.frame}
-      startLive={detail.startLive} hiddenRules={tab==='screener'?hiddenRules:undefined} showSignalMarkers={tab!=='watchlist'}
-      revision={detail.signal?pumpRevisions[detail.signal.id]??0:0} onClose={()=>setDetail(undefined)}/>}
+    {detail&&(detail.expanded?<ExpandedInstrument key={detail.id+'|'+(detail.signal?.id??'live')}
+      id={detail.id} signal={detail.signal} chart={charts[detail.id]}
+      onClose={()=>setDetail(undefined)}
+      onOpenSingle={(id,frame,historical)=>setDetail({id,frame,signal:detail.signal,startLive:!historical})}/>:
+    <InstrumentPanel key={detail.id+'|'+(detail.signal?.id??'live')} id={detail.id} signal={detail.signal} chart={charts[detail.id]} initialFrame={detail.frame}
+      initialDepth={tab==='watchlist'?watchlistDepth:undefined}
+      startLive={detail.startLive} hiddenRules={tab==='screener'?hiddenRules:undefined}
+      showSignalMarkers={tab==='screener'?signalMarkers:tab!=='watchlist'}
+      revision={detail.signal?pumpRevisions[detail.signal.id]??0:0} onClose={()=>setDetail(undefined)}/>)}
   </div></ChartFeedContext.Provider></DrawingProvider>;
 }
 function App() {

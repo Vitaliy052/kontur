@@ -4,12 +4,9 @@ import {normalizeSymbolQuery} from '../../../../../packages/contracts/src/symbol
 import type {ChartFrame} from '../../../../../packages/contracts/src/time.ts';
 import type {Chart} from '../../../../../packages/contracts/src/wire.ts';
 import {api} from '../../api.ts';
-import {ScreenerChart} from '../chart/ScreenerChart.tsx';
-import {frameLabels} from '../chart/Timeframes.tsx';
-import {CardMetrics} from '../screener/CardMetrics.tsx';
+import {InstrumentPlots} from '../chart/InstrumentPlots.tsx';
 import './watchlist.css';
 
-const frames=['1m','5m','15m','4h'] as const;
 const columns=[
   ['symbol','Монета','Сортировать по тикеру'],
   ['priceChange24h','Изм. 24 ч','Изменение цены за 24 часа'],
@@ -40,8 +37,8 @@ function Flag() {
   </svg>;
 }
 
-export function Watchlist({selected,onSelect,chart,onOpen}:{
-  selected:string;onSelect:(id:string)=>void;chart?:Chart;onOpen:(id:string,frame:ChartFrame)=>void;
+export function Watchlist({selected,onSelect,chart,onOpen,initialDepth}:{
+  selected:string;onSelect:(id:string)=>void;chart?:Chart;onOpen:(id:string,frame:ChartFrame)=>void;initialDepth:number;
 }) {
   const [exchange,setExchange]=useState<Exchange>(()=>selected.startsWith('bybit:')?'bybit':'binance');
   const [snapshot,setSnapshot]=useState<{exchange:Exchange;rows:WatchlistRow[]}>();
@@ -125,16 +122,8 @@ export function Watchlist({selected,onSelect,chart,onOpen}:{
         {current&&<span className="exchange">{current.exchange==='binance'?'Binance':'Bybit'}</span>}
         <span className="watch-copy-status" role="status">{copyStatus&&copyStatus.id===current?.id?copyStatus.message:''}</span>
       </div>
-      {current?<div className="watch-plots">{frames.map(frame=><section className="watch-plot" key={current.id+'|'+frame} aria-label={frameLabels[frame]}>
-        <header>
-          <h2>{frameLabels[frame]}</h2>
-          {frame==='1m'&&<CardMetrics id={current.id} placement="header"/>}
-          <button title="Развернуть график" aria-label={'Развернуть '+frameLabels[frame]}
-            onClick={()=>onOpen(current.id,frame)}>↗</button>
-        </header>
-        <ScreenerChart id={current.id} chart={chart} frame={frame} withOi showSignalMarkers={false}/>
-        <footer>Открытый интерес</footer>
-      </section>)}</div>:<div className="watch-placeholder">{snapshot?.exchange===exchange?'Выбери инструмент в списке':'Загружаю инструменты…'}</div>}
+      {current?<InstrumentPlots key={current.id} id={current.id} chart={chart} onOpen={onOpen} showMetrics initialDepth={initialDepth}/>:
+        <div className="watch-placeholder">{snapshot?.exchange===exchange?'Выбери инструмент в списке':'Загружаю инструменты…'}</div>}
     </div>
     <aside className="watch-sidebar">
       <header><h2>Список наблюдения</h2>

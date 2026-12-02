@@ -17,7 +17,9 @@ $origin = 'http://127.0.0.1:4178'
 
 function Get-LocalApp {
     if (-not (Test-Path -LiteralPath $appMarker)) { return $null }
-    $saved = Get-Content -LiteralPath $appMarker -Raw | ConvertFrom-Json
+    try { $saved = Get-Content -LiteralPath $appMarker -Raw | ConvertFrom-Json }
+    catch { return $null }
+    if (-not $saved -or -not $saved.PSObject.Properties['id'] -or -not $saved.PSObject.Properties['started']) { return $null }
     $process = Get-Process -Id $saved.id -ErrorAction SilentlyContinue
     if ($process -and $process.ProcessName -eq 'node' -and $process.StartTime.ToUniversalTime().Ticks.ToString() -eq $saved.started) {
         return $process
@@ -55,10 +57,13 @@ try {
     $postgres = Join-Path $pgBin 'postgres.exe'
     $node = (Get-Command node.exe -ErrorAction Stop).Source
 
+    & $pgCtl status -D '.pg/kontur-local-data' | Out-Null
+    $dbRunning = $LASTEXITCODE -eq 0
+
     if ($Action -eq 'Stop') {
         $app = Get-LocalApp
         if ($app) { Stop-Process -Id $app.Id }
-        if (Test-Path -LiteralPath (Join-Path $cluster 'postmaster.pid')) {
+        if ($dbRunning) {
             & $pgCtl -D '.pg/kontur-local-data' stop -m fast -w -t 20
             if ($LASTEXITCODE -ne 0) { throw 'Не удалось остановить локальную PostgreSQL' }
         }
@@ -107,7 +112,7 @@ try {
         throw 'Существующий .env не совпадает с конфигурацией локального Windows-стенда.'
     }
 
-    if (-not (Test-Path -LiteralPath (Join-Path $cluster 'postmaster.pid'))) {
+    if (-not $dbRunning) {
         if (Test-LocalDatabase) { throw "Порт $dbPort уже занят другим экземпляром PostgreSQL." }
         $dbStart = @{
             FilePath=$postgres; ArgumentList=@('-D', '.pg/kontur-local-data', '-h', '127.0.0.1', '-p', "$dbPort", '-c', 'shared_buffers=64MB', '-c', 'max_connections=25')
@@ -118,12 +123,31 @@ try {
         if ($db.HasExited) { throw 'PostgreSQL завершилась при запуске. См. .pg/kontur-db.err.log.' }
     }
 
-    $dbReady = $false
-    for ($attempt = 0; $attempt -lt 30; $attempt++) {
-        if (Test-LocalDatabase) { $dbReady = $true; break }
-        Start-Sleep -Milliseconds 250
+    @'
+import {Pool} from 'pg';
+import {setTimeout} from 'node:timers/promises';
+const pool = new Pool({connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 1000});
+const retryable = ['ECONNREFUSED', 'ECONNRESET', '57P03'];
+try {
+    const deadline = Date.now() + 30000;
+    for (;;) {
+        try {
+            await pool.query('SELECT 1');
+            break;
+        } catch (error) {
+            if (!retryable.includes(error.code) || Date.now() >= deadline) {
+                console.error('PostgreSQL:', error.code ?? error.message);
+                process.exitCode = 1;
+                break;
+            }
+            await setTimeout(500);
+        }
     }
-    if (-not $dbReady) { throw 'PostgreSQL не отвечает. См. .pg/kontur-db.err.log.' }
+} finally {
+    await pool.end();
+}
+'@ | & $node --env-file=.env --input-type=module -
+    if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL не отвечает. См. .pg/kontur-db.err.log.' }
 
     & $node --env-file=.env apps/server/src/storage/migrate.ts
     if ($LASTEXITCODE -ne 0) { throw 'Миграции не применены' }

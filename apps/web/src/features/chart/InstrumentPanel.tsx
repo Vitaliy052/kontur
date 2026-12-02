@@ -4,7 +4,7 @@ import type {RuleId} from '../../../../../packages/contracts/src/settings.ts';
 import {api} from '../../api.ts';
 import {ruleLabels} from '../settings/Settings.tsx';
 import {DrawingChart} from './DrawingTools.tsx';
-import {fetchChartArchive,mergeChartBars,mergeChartOi,signalBars} from './chart-data.ts';
+import {fetchChartArchive,mergeChartBars,mergeChartOi,signalBars,watchlistArchiveDays} from './chart-data.ts';
 import {Timeframes,frameLabels} from './Timeframes.tsx';
 import {frameMs} from '../../../../../packages/contracts/src/time.ts';
 import type {ChartFrame} from '../../../../../packages/contracts/src/time.ts';
@@ -12,13 +12,14 @@ import {useChartHistory} from './use-chart-history.ts';
 import {ChartFeedNotice,useChartFallback,useFallbackBars} from './use-chart-fallback.tsx';
 import {useOiArchive} from './use-oi-archive.ts';
 import {fetchRecentChart,readRecentChart,recentChartDepth,recentChartFrames,usePreloadCharts} from './recent-chart.ts';
+import {CardMetrics} from '../screener/CardMetrics.tsx';
 
 const gapTime=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const shortNumber=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
 
-export function InstrumentPanel({id,chart,signal,revision,onClose,initialFrame='3m',startLive=false,hiddenRules,showSignalMarkers=true}:{
+export function InstrumentPanel({id,chart,signal,revision,onClose,initialFrame='3m',startLive=false,hiddenRules,showSignalMarkers=true,initialDepth}:{
   id:string;chart:Chart|undefined;signal?:Signal;revision:number;onClose:()=>void;initialFrame?:ChartFrame;startLive?:boolean;
-  hiddenRules?:ReadonlySet<RuleId>;showSignalMarkers?:boolean;
+  hiddenRules?:ReadonlySet<RuleId>;showSignalMarkers?:boolean;initialDepth?:number;
 }) {
   const [frame,setFrame]=useState(initialFrame);
   const [context,setContext]=useState<Chart>();
@@ -35,13 +36,14 @@ export function InstrumentPanel({id,chart,signal,revision,onClose,initialFrame='
   const scope=frame+'|'+(at??'now');
   const activeScope=useRef(scope);
   activeScope.current=scope;
-  const fastFrame=recentChartFrames.includes(frame);
+  const fastFrame=recentChartFrames.includes(frame)&&(initialDepth??0)<=recentChartDepth;
   const warmed=fastFrame?readRecentChart(id,frame,at):undefined;
   const pages=archive?.scope===scope?archive.chart:warmed;
   const fallback=useChartFallback(id,frame,!historical);
   const feedNotice=fallback.status?<ChartFeedNotice status={fallback.status} lastTradeAt={fallback.lastTradeAt}/>:undefined;
   const native=useChartHistory(id,frame,3,!historical&&frame!=='3m'&&!!pages,true,!fallback.degraded);
-  const windowBars=Math.max(60,Math.min(fastFrame?recentChartDepth:Infinity,Math.ceil(86_400_000/frameMs(frame))));
+  const windowBars=initialDepth??Math.max(60,Math.min(fastFrame?recentChartDepth:Infinity,Math.ceil(86_400_000/frameMs(frame))));
+  const archiveDays=watchlistArchiveDays(frame,initialDepth);
   const loadHistory=useCallback(async(before?:number)=>{
     if(historyRequest.current) return;
     const request=new AbortController();
@@ -50,7 +52,7 @@ export function InstrumentPanel({id,chart,signal,revision,onClose,initialFrame='
     setError('');
     try{
       const data=before===undefined&&fastFrame?await fetchRecentChart(id,frame,at):
-        await fetchChartArchive(id,before,request.signal,frame,at);
+        await fetchChartArchive(id,before,request.signal,frame,at,before===undefined?initialDepth:undefined,true,archiveDays);
       if(request.signal.aborted||activeScope.current!==scope) return;
       setArchive(prev=>{
         if(before===undefined) return data.history?.unavailable&&prev?.scope===scope?prev:{scope,chart:data};
@@ -77,7 +79,7 @@ export function InstrumentPanel({id,chart,signal,revision,onClose,initialFrame='
         if(!request.signal.aborted) setLoadingHistory(false);
       }
     }
-  },[id,frame,at,scope,fastFrame]);
+  },[id,frame,at,scope,fastFrame,initialDepth,archiveDays]);
   useEffect(()=>{
     const seed=fastFrame?readRecentChart(id,frame,at):undefined;
     if(seed) setArchive({scope,chart:seed});
@@ -89,7 +91,7 @@ export function InstrumentPanel({id,chart,signal,revision,onClose,initialFrame='
       historyRequest.current=null;
     };
   },[loadHistory,id,frame,at,scope,fastFrame]);
-  usePreloadCharts(archiveReady&&archive?.scope===scope?id:undefined,frame,at);
+  usePreloadCharts(archiveReady&&archive?.scope===scope&&(initialDepth??0)<=recentChartDepth?id:undefined,frame,at);
   useEffect(()=>{
     if(!signal) return;
     let stopped=false;
@@ -122,6 +124,7 @@ export function InstrumentPanel({id,chart,signal,revision,onClose,initialFrame='
   return <aside className="inspector" aria-label="График инструмента">
     <div className="inspector-head"><div><h2>{ticker}</h2><span>{id.startsWith('binance:')?'Binance':'Bybit'} · {frameLabels[frame]} · МСК</span></div>
       <button onClick={onClose}>Закрыть</button></div>
+    <div className="instrument-metrics-row"><CardMetrics id={id} placement="header"/></div>
     {signal&&<div className="inspector-signal"><strong>{ruleLabels[signal.ruleId]}</strong><span>Сигнал {gapTime.format(signal.marketAt)} МСК · Версия {signal.settingsVersion} · За 24 ч {signal.count24h}</span>
       {signal.previousAt!==null&&<time>Предыдущий сигнал {new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',dateStyle:'short',timeStyle:'short'}).format(signal.previousAt)}</time>}
       {description&&<dl>{Object.entries(description).filter(([key])=>['turnover','base','multiple','percent','deltaUsdt','long','short','total','price','reference','oiPercent','rangePercent'].includes(key))
@@ -142,7 +145,8 @@ export function InstrumentPanel({id,chart,signal,revision,onClose,initialFrame='
     </div>
     {(ready||fallback.bars?.size)&&bars.length>0?<DrawingChart key={scope} id={id} bars={bars} signals={showSignalMarkers?markers:[]}
       focus={focus} expanded tickSize={chart?.tickSize??pages?.tickSize??native?.chart?.tickSize}
-      frame={frame} eventAt={at} windowBars={windowBars} windowRevision={pages&&(warmed||archiveReady)?1:0} onEarlier={earlier}
+      frame={frame} eventAt={at} windowBars={windowBars} windowRevision={pages&&(warmed||archiveReady)?1:0}
+      fitInitialWindow={initialDepth!==undefined} onEarlier={earlier}
       oi={oi} notice={feedNotice}/>:<div className="chart expanded chart-placeholder" role="status">
       {retry?'История временно недоступна':ready?'Свечей пока нет':'Загружаю свечи…'}
       {feedNotice}

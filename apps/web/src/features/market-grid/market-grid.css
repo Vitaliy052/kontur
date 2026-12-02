@@ -16,7 +16,8 @@
 .market-grid-card>header{justify-content:space-between;padding:7px 10px 5px}
 .market-grid-symbol{flex-wrap:wrap;min-width:0}
 .market-grid-symbol h2{font-size:14px;letter-spacing:.02em;overflow-wrap:anywhere}
-.market-grid-card>header button{width:26px;height:26px;padding:0;font-size:16px;flex:none}
+.market-grid-card>header>button{width:26px;height:26px;padding:0;font-size:16px;flex:none}
+.market-grid-symbol .ticker{font-size:inherit;text-align:left;overflow-wrap:anywhere}
 .market-grid-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:0 8px 5px}
 .market-grid-metrics>div{display:grid;gap:2px;padding:4px 5px;border:1px solid transparent;border-radius:5px}
 .market-grid-metrics>.selected{border-color:#305648;background:#1a2928}

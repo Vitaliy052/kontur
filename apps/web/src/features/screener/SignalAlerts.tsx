@@ -60,6 +60,14 @@ export function useSignalAlerts(visible:string[],active:boolean,hiddenRules:Read
   const pending=useRef<Signal[]>([]);
   const nextSound=useRef(0);
   const receive=useCallback((signal:Signal)=>{pending.current.push(signal);},[]);
+  const highlight=useCallback((keys:string[],seq:number)=>{
+    const startedAt=performance.now();
+    setHighlights(prior=>new Map([...prior,...keys.map(key=>[key,{seq,startedAt}] as const)]));
+    const audio=context.current;
+    if(preferences.sound!=='off'&&audio?.state==='running'&&startedAt>=nextSound.current) {
+      nextSound.current=startedAt+Math.max(soundInterval,play(audio,preferences.sound));
+    }
+  },[preferences.sound]);
 
   useEffect(()=>{
     try{localStorage.setItem(storageKey,JSON.stringify(preferences));}catch{/* Preferences remain available in this tab. */}
@@ -104,15 +112,8 @@ export function useSignalAlerts(visible:string[],active:boolean,hiddenRules:Read
     const shown=new Set(visible);
     const hits=arrivals.filter(signal=>shown.has(signal.instrumentId)&&!hiddenRules.has(signal.ruleId));
     if(!hits.length) return;
-    const startedAt=performance.now();
-    setHighlights(prior=>new Map([
-      ...prior,...hits.map(({instrumentId,seq})=>[instrumentId,{seq,startedAt}] as const),
-    ]));
-    const audio=context.current;
-    if(preferences.sound!=='off'&&audio?.state==='running'&&startedAt>=nextSound.current) {
-      nextSound.current=startedAt+Math.max(soundInterval,play(audio,preferences.sound));
-    }
-  },[active,hiddenRules,preferences.sound,visible]);
+    highlight(hits.map(s=>s.instrumentId),hits[hits.length-1].seq);
+  },[active,hiddenRules,highlight,visible]);
 
   useEffect(()=>{
     if(!highlights.size) return;
@@ -124,7 +125,7 @@ export function useSignalAlerts(visible:string[],active:boolean,hiddenRules:Read
     return ()=>clearTimeout(timer);
   },[highlights]);
 
-  return {preferences,setPreferences,soundReady,enableSound,receive,highlights,
+  return {preferences,setPreferences,soundReady,enableSound,receive,highlights,highlight,
     preview:async(sound:Sound)=>{
       if(!await enableSound()||!context.current) return false;
       play(context.current,sound);
@@ -160,6 +161,8 @@ export function SignalAlertSettings({alerts}:{alerts:SignalAlerts}) {
       <button type="button" disabled={preferences.sound==='off'} onClick={()=>{
         if(preferences.sound!=='off') void preview(preferences.sound).then(played=>setPreviewError(!played));
       }}>Прослушать</button>
+      {preferences.sound!=='off'&&!alerts.soundReady&&<button type="button" className="signal-sound-enable"
+        onClick={()=>void alerts.enableSound().then(enabled=>setPreviewError(!enabled))}>Включить звук</button>}
       {previewError&&<span role="status" className="signal-preview-error">Браузер не разрешил воспроизведение</span>}
     </div>
     <fieldset className="signal-palette">

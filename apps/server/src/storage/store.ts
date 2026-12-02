@@ -3,11 +3,13 @@ import type {Pool,PoolClient} from 'pg';
 import type {Session} from '../api/app.ts';
 import type {Bar,Exchange,Instrument} from '../../../../packages/contracts/src/market.ts';
 import type {RuleId,Settings,SettingsVersion,Workspace} from '../../../../packages/contracts/src/settings.ts';
+import {settingsSchema} from '../../../../packages/contracts/src/settings.ts';
 import type {Candidate,ChartOiPoint,LiqPoint,OiPoint,Signal} from '../../../../packages/contracts/src/wire.ts';
 import {createPump} from '../rules/pump.ts';
 import type {PumpEpisode} from '../rules/pump.ts';
 
 export const signalRetentionMs=48*3600_000;
+const storedSettingsSchema=settingsSchema.strip();
 
 export class Store {
   readonly pool:Pool;
@@ -38,7 +40,7 @@ export class Store {
   }
   async currentSettings():Promise<SettingsVersion> {
     const {rows:[row]}=await this.pool.query('SELECT * FROM settings_versions ORDER BY version DESC LIMIT 1');
-    return {version:row.version,effectiveAt:Number(row.effective_at),value:row.value};
+    return {version:row.version,effectiveAt:Number(row.effective_at),value:storedSettingsSchema.parse(row.value)};
   }
   async updateSettings(expected:number,value:Settings,effectiveAt:number,baselines:{id:string;rule:RuleId;active:boolean}[]=[]):Promise<SettingsVersion|null> {
     return this.transaction(async client=>{

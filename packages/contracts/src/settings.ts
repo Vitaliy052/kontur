@@ -1,5 +1,6 @@
 import {z} from 'zod';
 import {decimalText, exchangeSchema, instrumentSchema, symbolSchema} from './market.ts';
+import {screenerChartDepth,watchlistChartDepth} from './profile.ts';
 
 const seconds = z.number().int().min(1).max(86400);
 const cooldown = z.number().int().min(0).max(86400);
@@ -18,6 +19,8 @@ export const settingsSchema = z.strictObject({
   ...marketFiltersSchema.shape,
   marketFilters:z.strictObject({binance:marketFiltersSchema,bybit:marketFiltersSchema}).partial().optional(),
   chartDepth:z.number().int().min(20).max(500),
+  screenerChartDepth:z.number().int().min(screenerChartDepth.min).max(screenerChartDepth.max).optional(),
+  watchlistChartDepth:z.number().int().min(watchlistChartDepth.min).max(watchlistChartDepth.max).optional(),
   volume:toggle.extend({bars:z.number().int().min(1).max(499), minimum:decimalText, multiplier:decimalText, method:z.enum(['median','mean'])}),
   price_fast:priceRule, price_slow:priceRule, drop_fast:priceRule, drop_slow:priceRule,
   oi:toggle.extend({windowSec:seconds, referenceAgeSec:seconds, maxAgeSec:seconds, basisSec:seconds, percent:decimalText, minimum:decimalText, multiplier:decimalText})

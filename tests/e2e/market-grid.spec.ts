@@ -43,6 +43,11 @@ async function mockMarket(page:Page,rows:Record<Exchange,WatchlistRow[]>,pins:st
 }
 
 test('ranks charts without signals and opens a market at the selected timeframe',async({page})=>{
+  await page.addInitScript(()=>{
+    Object.defineProperty(navigator,'clipboard',{value:{writeText:async(value:string)=>{
+      sessionStorage.setItem('test.copiedTicker',value);
+    }}});
+  });
   const subscriptions=await mockMarket(page,markets);
   await expect(page.getByText('Сигналов пока нет')).toBeVisible();
   await page.getByRole('button',{name:'Сетка',exact:true}).click({timeout:4000});
@@ -50,6 +55,10 @@ test('ranks charts without signals and opens a market at the selected timeframe'
   const tickers=cards.getByRole('heading');
   await expect(tickers).toHaveText(['FASTUSDT','WIDEUSDT']);
   await expect(cards.first().locator('.exchange')).toHaveText('Binance');
+  await cards.first().getByRole('button',{name:'Копировать FASTUSDT'}).click();
+  await expect(page.getByRole('status')).toContainText('Скопирован FASTUSDT');
+  expect(await page.evaluate(()=>sessionStorage.getItem('test.copiedTicker'))).toBe('FASTUSDT');
+  await expect(page.getByRole('complementary',{name:'График инструмента'})).toHaveCount(0);
   const volume=cards.first().locator('.market-grid-metrics > div').filter({hasText:'Объём 24 ч'});
   await expect(volume.locator('dd')).toHaveText('5.32M');
   await expect(volume.locator('dd')).toHaveAttribute('title',/USDT$/);
@@ -108,6 +117,8 @@ test('pages through up to 24 ranked charts and subscribes to the visible instrum
 test('synchronizes zoom only when enabled and uses the shortcut set in settings',async({page})=>{
   await mockMarket(page,markets);
   await page.getByRole('button',{name:'Настройки',exact:true}).click();
+  const categories=page.getByRole('navigation',{name:'Разделы настроек'});
+  await categories.getByRole('button',{name:'Биржи',exact:true}).click();
   const turnover='Минимум оборота 24 ч, USDT';
   const binance=page.getByRole('group',{name:'Binance',exact:true});
   const bybit=page.getByRole('group',{name:'Bybit',exact:true});
@@ -115,6 +126,7 @@ test('synchronizes zoom only when enabled and uses the shortcut set in settings'
   await binance.getByLabel(turnover).fill('5000000');
   await expect(bybit.getByLabel(turnover)).toHaveValue('3000000');
   await expect(page.getByLabel('Глубина графика, свечи')).toHaveCount(0);
+  await categories.getByRole('button',{name:'Горячие клавиши',exact:true}).click();
   const shortcut=page.getByRole('textbox',{name:'Общий масштаб графиков'});
   await expect(shortcut).toHaveValue('Z');
   await shortcut.press('V');

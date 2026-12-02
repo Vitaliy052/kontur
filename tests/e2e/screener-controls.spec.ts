@@ -5,6 +5,7 @@ import {chartFrames,frameBucket,frameMs} from '../../packages/contracts/src/time
 import type {ChartFrame} from '../../packages/contracts/src/time.ts';
 import type {Bar} from '../../packages/contracts/src/market.ts';
 import type {Signal} from '../../packages/contracts/src/wire.ts';
+import type {Workspace} from '../../packages/contracts/src/settings.ts';
 import {frameLabels} from '../../apps/web/src/features/chart/Timeframes.tsx';
 import {recentChartDepth} from '../../apps/web/src/features/chart/recent-chart.ts';
 
@@ -19,6 +20,159 @@ const signal:Signal={instrumentId:id,ruleId:'volume',id:'volume-2',seq:2,marketA
 const alternative:Signal={...signal,id:'rise-1',seq:1,ruleId:'price_fast',evidence:{percent:'3'}};
 const surface=(parent:Locator)=>parent.locator('.chart-surface canvas').first();
 const pixels=(parent:Locator)=>surface(parent).evaluate(c=>(c as HTMLCanvasElement).toDataURL());
+const hasYellowMarkers=(tile:Locator)=>tile.locator('.chart-surface tr:first-child > td:nth-child(2) > div > canvas:first-child')
+  .evaluate(el=>{
+    const canvas=el as HTMLCanvasElement;
+    const {data}=canvas.getContext('2d')!.getImageData(0,0,canvas.width,canvas.height);
+    for(let i=0;i<data.length;i+=4) if(data[i]===255&&data[i+1]===210&&data[i+2]===129) return true;
+    return false;
+  });
+
+test('signal cards show 250 candles on an older profile and use the saved depth on new cards',async({page})=>{
+  await page.setViewportSize({width:1600,height:900});
+  const {screenerChartDepth:_depth,...legacy}=profile;
+  let settings={version:1,effectiveAt:at,value:legacy};
+  let workspace:{version:number;value:Workspace}={version:1,value:{pins:[],size:9,exchanges:['binance','bybit']}};
+  const latest=frameBucket(at,'3m');
+  const bars=Array.from({length:330},(_,i)=>({...bar(latest-(329-i)*frameMs('3m'),'103',i<329),high:'110'}));
+  const chart={instrumentId:id,bars:bars.slice(-200),signals:[signal],oi:[],liq:[],status:'Наблюдение'};
+  let socket:WebSocketRoute|undefined;
+  let generation=0;
+  await page.routeWebSocket('**/ws',ws=>{
+    socket=ws;
+    ws.onMessage(raw=>{
+      const message=JSON.parse(String(raw));
+      if(message.type==='chart.subscribe'&&message.ids.includes(id)) {
+        generation=message.generation;
+        ws.send(JSON.stringify({type:'chart.snapshot',generation,chart}));
+      }
+    });
+  });
+  await page.route('**/api/**',route=>{
+    const url=new URL(route.request().url());
+    switch(url.pathname) {
+      case '/api/session':return route.fulfill({json:{csrf:'test'}});
+      case '/api/bootstrap':return route.fulfill({json:{cursor:2,settings,sources:{binance:{state:'live',selected:208}},signals:[signal],workspace}});
+      case '/api/workspace': {
+        const {expectedVersion,value}=route.request().postDataJSON();
+        expect(expectedVersion).toBe(workspace.version);
+        workspace={version:workspace.version+1,value};
+        return route.fulfill({json:workspace});
+      }
+      case '/api/settings': {
+        const save=route.request().postDataJSON();
+        settings={version:settings.version+1,effectiveAt:at,value:save.value};
+        return route.fulfill({json:settings});
+      }
+      case '/api/signals':return route.fulfill({json:{signals:[signal],cursor:null}});
+      case '/api/chart': {
+        const limit=Number(url.searchParams.get('limit'));
+        const before=Number(url.searchParams.get('before'))||Infinity;
+        const history=bars.filter(bar=>bar.openAt<before).slice(-limit);
+        return route.fulfill({json:{...chart,bars:history,history:{nextBefore:history[0]?.openAt??null,asOf:at}}});
+      }
+      default:return route.fulfill({json:[]});
+    }
+  });
+  await page.goto('/');
+  const card=page.getByTestId('signal-card');
+  const plot=card.locator('.chart-surface tr:first-child > td:nth-child(2) > div > canvas:first-child');
+  await expect(page.getByRole('heading',{name:'Скринер',exact:true})).toHaveCount(0,{timeout:1000});
+  await expect(page.getByText('Бессрочные контракты USDT')).toHaveCount(0);
+  await expect(page.getByText(/208 в отборе/)).toHaveCount(0);
+  await expect(page.getByRole('group',{name:'Сигналы скринера'})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Все биржи',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('group',{name:'Таймфрейм скринера'})).toBeVisible();
+  await expect(page.getByRole('button',{name:/Масштаб графиков/})).toBeVisible();
+  await expect(page.getByRole('button',{name:'3×3'})).toHaveAttribute('aria-pressed','true');
+  await expect.poll(async()=> (await card.locator('.chart').boundingBox())?.height).toBeGreaterThanOrEqual(195);
+  expect((await card.boundingBox())!.y).toBeLessThan(160);
+  await page.getByRole('button',{name:'2×2'}).click();
+  const visibleCandles=()=>plot.evaluate(el=>{
+    const canvas=el as HTMLCanvasElement;
+    const {width,height}=canvas;
+    const pixels=canvas.getContext('2d')!.getImageData(0,0,width,height).data;
+    // At the top of the equal-height wicks, each candle is one distinct stroke.
+    for(let y=0;y<height;y++) {
+      let runs=0,previous=false;
+      for(let x=0;x<width;x++) {
+        const i=(y*width+x)*4;
+        const green=pixels[i]===65&&pixels[i+1]===213&&pixels[i+2]===167;
+        if(green&&!previous) runs++;
+        previous=green;
+      }
+      if(runs) return runs;
+    }
+    return 0;
+  });
+  await expect(plot).toBeVisible();
+  await expect.poll(visibleCandles).toBe(250);
+  await expect.poll(()=>hasYellowMarkers(card)).toBe(true);
+  await page.keyboard.press('m');
+  await expect.poll(()=>hasYellowMarkers(card),{timeout:2000}).toBe(false);
+  await expect(card.locator('.evidence')).toContainText('Всплеск объёма');
+  expect(await visibleCandles()).toBe(250);
+  await page.keyboard.press('m');
+  await expect.poll(()=>hasYellowMarkers(card)).toBe(true);
+
+  const area=(await plot.boundingBox())!;
+  await page.mouse.move(area.x+area.width*.6,area.y+area.height*.5);
+  await page.mouse.wheel(0,-400);
+  await expect.poll(visibleCandles).toBeLessThan(245);
+  const zoomed=await visibleCandles();
+  const original=await pixels(card);
+  socket!.send(JSON.stringify({type:'chart.patch',generation,instrumentId:id,
+    bar:{...bar(latest,'106'),high:'110',lastTradeAt:at+1,revision:1}}));
+  await expect.poll(async()=>await pixels(card)!==original).toBe(true);
+  expect(await visibleCandles()).toBe(zoomed);
+
+  const sections=page.getByRole('navigation',{name:'Разделы настроек'});
+  const openSettings=()=>page.getByRole('button',{name:'Настройки',exact:true}).click();
+  await openSettings();
+  const depth=page.getByRole('spinbutton',{name:'Свечей при открытии карточки'});
+  await expect(depth).toHaveCount(0);
+  await sections.getByRole('button',{name:'Биржи',exact:true}).click();
+  const exchanges=page.getByRole('group',{name:'Биржи на карточках скринера'});
+  await exchanges.getByRole('button',{name:'Bybit',exact:true}).click();
+  await expect(exchanges.getByRole('button',{name:'Bybit',exact:true})).toHaveAttribute('aria-pressed','true');
+  expect(workspace.value.exchanges).toEqual(['bybit']);
+  await page.getByRole('button',{name:'Скринер',exact:true}).click();
+  await expect(card).toHaveCount(0);
+  await openSettings();
+  await sections.getByRole('button',{name:'Биржи',exact:true}).click();
+  await exchanges.getByRole('button',{name:'Все биржи',exact:true}).click();
+  await expect(exchanges.getByRole('button',{name:'Все биржи',exact:true})).toHaveAttribute('aria-pressed','true');
+  await sections.getByRole('button',{name:'Графики скринера',exact:true}).click();
+  await expect(depth).toHaveValue('250');
+  await depth.fill('120');
+  await sections.getByRole('button',{name:'Горячие клавиши',exact:true}).click();
+  await expect(depth).toHaveCount(0);
+  const markerKey=page.getByRole('textbox',{name:'Метки сигналов в скринере'});
+  await expect(markerKey).toHaveValue('M');
+  await markerKey.press('KeyK');
+  await expect(markerKey).toHaveValue('K');
+  await sections.getByRole('button',{name:'Графики скринера',exact:true}).click();
+  await expect(depth).toHaveValue('120');
+  await page.getByRole('button',{name:'Сохранить настройки',exact:true}).click();
+  await expect(page.locator('.settings-actions').getByRole('status')).toContainText('Сохранена версия 2');
+  expect(settings.value).toMatchObject({screenerChartDepth:120,chartDepth:200});
+  await page.getByRole('button',{name:'Скринер',exact:true}).click();
+  await expect.poll(visibleCandles).toBe(120);
+  await expect.poll(()=>hasYellowMarkers(card)).toBe(true);
+  await page.keyboard.press('m');
+  await expect.poll(()=>hasYellowMarkers(card)).toBe(true);
+  await page.keyboard.press('k');
+  await expect.poll(()=>hasYellowMarkers(card)).toBe(false);
+  await page.getByRole('button',{name:'Журнал',exact:true}).click();
+  await page.keyboard.press('k');
+  await page.getByRole('button',{name:'Скринер',exact:true}).click();
+  await expect.poll(()=>hasYellowMarkers(card)).toBe(false);
+  await page.reload();
+  await expect.poll(visibleCandles).toBe(120);
+  await expect.poll(()=>hasYellowMarkers(card)).toBe(false);
+  await page.keyboard.press('k');
+  await expect.poll(()=>hasYellowMarkers(card)).toBe(true);
+});
 
 test('native timeframe candles render live, screener rules stay local, and cards show market metrics',async({page})=>{
   await page.setViewportSize({width:1080,height:950});
@@ -179,11 +333,19 @@ test('native timeframe candles render live, screener rules stay local, and cards
   await page.unroute('**/api/chart?**');
   await inspector.getByRole('button',{name:'Закрыть',exact:true}).click();
 
+  async function signalSettings(){
+    await page.getByRole('button',{name:'Настройки',exact:true}).click();
+    await page.getByRole('navigation',{name:'Разделы настроек'}).getByRole('button',{name:'Сигналы',exact:true}).click();
+  }
+  await signalSettings();
   await volume.click();
   await expect(volume).toHaveAttribute('aria-pressed','false');
+  await page.getByRole('button',{name:'Скринер',exact:true}).click();
   await expect(card.locator('.evidence')).toContainText('Быстрый рост');
   await page.reload();
+  await signalSettings();
   await expect(volume).toHaveAttribute('aria-pressed','false');
+  await page.getByRole('button',{name:'Скринер',exact:true}).click();
   await expect(card.locator('.evidence')).toContainText('Быстрый рост');
   await page.getByRole('button',{name:'Журнал',exact:true}).click();
   await page.locator('.history-row').filter({hasText:'Всплеск объёма'}).click();
@@ -213,13 +375,6 @@ test('native timeframe candles render live, screener rules stay local, and cards
     await expect(surface(tile)).toBeVisible();
   }
   const minutePlot=watch.getByRole('region',{name:'1м',exact:true});
-  const hasYellowMarkers=(tile:Locator)=>tile.locator('.chart-surface tr:first-child > td:nth-child(2) > div > canvas:first-child')
-    .evaluate(el=>{
-      const canvas=el as HTMLCanvasElement;
-      const {data}=canvas.getContext('2d')!.getImageData(0,0,canvas.width,canvas.height);
-      for(let i=0;i<data.length;i+=4) if(data[i]===255&&data[i+1]===210&&data[i+2]===129) return true;
-      return false;
-    });
   const metrics=minutePlot.locator('header').getByRole('group',{name:'Показатели монеты'});
   await expect(metrics.locator(':scope > span')).toHaveCount(6);
   await expect(metrics.getByText('5.32M')).toBeVisible();

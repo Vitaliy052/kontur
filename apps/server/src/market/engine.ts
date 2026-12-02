@@ -107,13 +107,13 @@ export class Engine {
     const partial=candles.before(candles.current.openAt,Math.max(20,this.settings.value.volume.bars)).filter(bar=>bar.quality==='partial');
     return partial.length?{before:partial.at(-1)!.openAt+180000,first:partial[0].openAt}:null;
   }
-  restoreBars(id:string,bars:Bar[]) {
+  restoreBars(id:string,bars:Bar[],observedAt=Date.now()) {
     return this.serial(async ()=>{
       const state=this.states.get(id);
       if(!state) return;
       const restored=state.candles.mergeHistory(bars);
       await this.store.saveBars(id,restored);
-      this.trace?.write({kind:'repair',at:Date.now(),id,bars});
+      this.trace?.write({kind:'repair',at:observedAt,id,bars});
       state.baselineAt=-1;
       for(const bar of restored) this.output.publishBar(id,bar);
     });

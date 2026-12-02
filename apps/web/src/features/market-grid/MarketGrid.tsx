@@ -7,6 +7,7 @@ import {api} from '../../api.ts';
 import {ScreenerChart} from '../chart/ScreenerChart.tsx';
 import {ChartZoomButton,useSharedChartZoom} from '../chart/SharedZoom.tsx';
 import {Timeframes} from '../chart/Timeframes.tsx';
+import {ChartOpenButtons} from '../chart/ChartOpenButtons.tsx';
 import './market-grid.css';
 
 const exchanges=['binance','bybit'] as const;
@@ -107,11 +108,26 @@ const signed=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2,signDisplay:
 const compact=new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:2});
 const percent=(value:number|null,format=decimal)=>value===null?'—':format.format(value)+'%';
 
-export function MarketGrid({market,charts,onOpen,shortcutsEnabled}:{
-  market:ReturnType<typeof useMarketGrid>;charts:Record<string,Chart>;onOpen:(id:string,frame:ChartFrame)=>void;shortcutsEnabled:boolean;
+export function MarketGrid({market,charts,onOpen,onOpenExpanded,shortcutsEnabled}:{
+  market:ReturnType<typeof useMarketGrid>;charts:Record<string,Chart>;onOpen:(id:string,frame:ChartFrame)=>void;
+  onOpenExpanded:(id:string,frame:ChartFrame)=>void;shortcutsEnabled:boolean;
 }) {
   const {ranking,venue,frame,page,pageCount,leaders,pending,failed,updatedAt,natrCount,total,chartZoom}=market;
   const {enabled,toggle,forChart}=chartZoom;
+  const [copyStatus,setCopyStatus]=useState<{message:string}>();
+  useEffect(()=>{
+    if(!copyStatus)return;
+    const timer=setTimeout(()=>setCopyStatus(undefined),2000);
+    return ()=>clearTimeout(timer);
+  },[copyStatus]);
+  async function copyTicker(symbol:string){
+    try{
+      await navigator.clipboard.writeText(symbol);
+      setCopyStatus({message:'Скопирован '+symbol});
+    }catch{
+      setCopyStatus({message:'Не удалось скопировать '+symbol});
+    }
+  }
   return <section className="market-grid" aria-labelledby="market-grid-title">
     <header className="market-grid-heading">
       <div><h1 id="market-grid-title">Сетка</h1><p>Лидеры рынка бессрочных контрактов USDT</p></div>
@@ -131,7 +147,7 @@ export function MarketGrid({market,charts,onOpen,shortcutsEnabled}:{
       </div>
     </div>
     <div className="market-grid-meta">
-      <span>{ranking==='natr'?`NATR рассчитан для ${natrCount} из ${total} инструментов`:rankings[ranking].title}</span>
+      <span role="status">{copyStatus?.message??(ranking==='natr'?`NATR рассчитан для ${natrCount} из ${total} инструментов`:rankings[ranking].title)}</span>
       {updatedAt!==undefined&&<time dateTime={new Date(updatedAt).toISOString()}>Обновлено {time.format(updatedAt)} МСК</time>}
     </div>
     {failed.length>0&&<p className="error" role="status">Не удалось обновить данные · {failed.join(', ')}</p>}
@@ -142,9 +158,11 @@ export function MarketGrid({market,charts,onOpen,shortcutsEnabled}:{
       const turnover=row.turnover24h==null?null:Number(row.turnover24h);
       return <article className="market-grid-card" data-testid="market-grid-card" key={row.id}>
         <header>
-          <div className="market-grid-symbol"><h2>{row.symbol}</h2><span className="exchange">{exchange}</span></div>
-          <button type="button" title="Развернуть график" aria-label={`Развернуть график ${row.symbol} · ${exchange}`}
-            onClick={()=>onOpen(row.id,frame)}>↗</button>
+          <div className="market-grid-symbol"><h2><button className="ticker" type="button" title="Копировать тикер"
+            aria-label={'Копировать '+row.symbol} onClick={()=>void copyTicker(row.symbol)}>{row.symbol}</button></h2>
+            <span className="exchange">{exchange}</span></div>
+          <ChartOpenButtons label={`Развернуть график ${row.symbol} · ${exchange}`}
+            onOpen={()=>onOpen(row.id,frame)} onOpenExpanded={()=>onOpenExpanded(row.id,frame)}/>
         </header>
         <dl className="market-grid-metrics">
           <div className={metric==='priceChange24h'?'selected':''}><dt>Цена 24 ч</dt><dd className={change>0?'positive':change<0?'negative':''}>{percent(row.priceChange24h,signed)}</dd></div>

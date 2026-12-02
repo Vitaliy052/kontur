@@ -4,6 +4,7 @@ import {once} from 'node:events';
 import {dirname} from 'node:path';
 import {createInterface} from 'node:readline';
 import {setTimeout as sleep} from 'node:timers/promises';
+import {isDeepStrictEqual} from 'node:util';
 import {barSchema,exchangeSchema,instrumentSchema,timeSchema,tradeSchema} from '../../packages/contracts/src/market.ts';
 import type {Bar,Exchange} from '../../packages/contracts/src/market.ts';
 import {settingsSchema} from '../../packages/contracts/src/settings.ts';
@@ -32,8 +33,10 @@ const observation=z.union([tradeSchema,
     short:z.string().regex(/^\d+(\.\d+)?$/)}),priceBasis:z.enum(['execution','bankruptcy']).optional()}),
 ]);
 const rowSchema=z.discriminatedUnion('kind',[
-  z.object({kind:z.literal('profile'),at:timeSchema,settings:z.object({version:z.number().int().positive(),effectiveAt:timeSchema,value:settingsSchema})}),
+  z.object({kind:z.literal('profile'),at:timeSchema,settings:z.object({version:z.number().int().positive(),effectiveAt:timeSchema,value:settingsSchema.strip()})}),
   z.object({kind:z.literal('seed'),at:timeSchema,id:instrumentSchema,observedAt:timeSchema,bars:z.array(barSchema).max(500),oi:z.array(oiPoint).max(20000),scanning:z.boolean()}),
+  // Old market recordings may still contain rows for the removed scanner.
+  z.object({kind:z.literal('formation-history'),at:timeSchema}),
   z.object({kind:z.literal('gap'),at:timeSchema,exchange:exchangeSchema,ids:z.array(instrumentSchema).optional()}),
   z.object({kind:z.literal('repair'),at:timeSchema,id:instrumentSchema,bars:z.array(barSchema).max(500)}),
   z.object({kind:z.literal('oi-history'),at:timeSchema,id:instrumentSchema,oi:z.array(oiPoint).max(20000)}),
@@ -84,15 +87,16 @@ export async function replayTrace(engine:Engine,path:string,speed:number,signal?
       lineNo++;
       signal?.throwIfAborted();
       if(line.length>5*1024*1024) throw Error('Превышен лимит строки записи');
-      const row=rowSchema.parse(JSON.parse(line)) as Row;
+      const row=rowSchema.parse(JSON.parse(line)) as Row|{kind:'formation-history';at:number};
       if(lineNo===1&&row.kind!=='profile') throw Error('Запись должна начинаться с профиля');
+      if(row.kind==='formation-history') continue;
       if(previous!==undefined&&Number.isFinite(speed)) await sleep(Math.max(0,(row.at-previous)/speed),undefined,{signal});
       previous=row.at;
       if(row.kind==='profile') {
         // Local DB versions belong to this replay. Never overwrite the record's evidence.
         let version=versions.get(row.settings.version);
         if(version===undefined) {
-          if(lineNo===1&&JSON.stringify(engine.settings.value)===JSON.stringify(row.settings.value)) version=engine.settings.version;
+          if(lineNo===1&&isDeepStrictEqual(engine.settings.value,row.settings.value)) version=engine.settings.version;
           else {
             const saved=await engine.saveSettings(engine.settings.version,row.settings.value);
             if(!saved) throw Error('Конфликт версии профиля replay');
@@ -108,7 +112,7 @@ export async function replayTrace(engine:Engine,path:string,speed:number,signal?
         const exchange=row.id.split(':')[0] as Exchange;
         engine.status(exchange,{state:'live',at:row.at,active:1,selected:1,ready:0,reason:'Повтор живой записи'});
       } else if(row.kind==='gap') engine.reset(row.exchange,row.at,row.ids);
-      else if(row.kind==='repair') await engine.restoreBars(row.id,row.bars);
+      else if(row.kind==='repair') await engine.restoreBars(row.id,row.bars,row.at);
       else if(row.kind==='oi-history') await engine.mergeOiHistory(row.id,row.oi);
       else if(row.kind==='tick') await engine.maintenance(row.at,true);
       else if(row.kind==='input') await engine.observe(row.event);

@@ -45,6 +45,7 @@ test('previews alert choices and restarts the fading highlight on fresh signals'
   const card=(symbol:string)=>page.getByTestId('signal-card').filter({hasText:symbol});
   await expect(card('SOLUSDT')).toBeVisible();
   await page.getByRole('button',{name:'Настройки',exact:true}).click();
+  await page.getByRole('button',{name:'Уведомления',exact:true}).click();
   await page.getByRole('radio',{name:'Сирень',exact:true}).check();
   const preview=page.locator('.signal-color-preview[data-signal-color="lilac"]');
   await expect(preview).toHaveCSS('animation-name','signal-border-pulse');
@@ -92,6 +93,7 @@ test('previews alert choices and restarts the fading highlight on fresh signals'
 
   await page.reload();
   await page.getByRole('button',{name:'Настройки',exact:true}).click();
+  await page.getByRole('button',{name:'Уведомления',exact:true}).click();
   await expect(page.getByRole('radio',{name:'Сирень',exact:true})).toBeChecked();
   await expect(page.getByLabel('Звуковой сигнал')).toHaveValue('rising');
 });

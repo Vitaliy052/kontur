@@ -20,7 +20,7 @@ export type SessionStore = {
 export type AppData = {
   bootstrap():Promise<Bootstrap>;
   chart(id:string,before?:number,limit?:number):Promise<Chart>;
-  chartArchive?(id:string,before:number|undefined,limit:number|undefined,view:{frame:ChartFrame;at?:number;panels:boolean}):Promise<Chart>;
+  chartArchive?(id:string,before:number|undefined,limit:number|undefined,view:{frame:ChartFrame;at?:number;panels:boolean;days?:number}):Promise<Chart>;
   chartCurrent?(id:string,frame:ChartFrame):Promise<{bars:Bar[];asOf:number}|null>;
   feed(afterSeq:number,limit:number):Promise<Signal[]>;
   feedCursor?():Promise<number>;
@@ -131,11 +131,12 @@ export function createApp(options:{origin:string;ownerHash:string;secureCookie:b
       const q=z.object({instrumentId:instrumentSchema,
         before:z.coerce.number().int().positive().optional(),limit:z.coerce.number().int().min(1).max(1500).optional(),
         archive:z.literal('1').optional(),frame:z.enum(chartFrames).default('3m'),
+        days:z.coerce.number().int().min(1).max(501).optional(),
         at:z.coerce.number().int().positive().max(8_640_000_000_000_000).optional(),panels:z.enum(['0','1']).default('1')}).safeParse(request.query);
       if(!q.success) return reply.code(400).send({error:'Некорректные параметры графика'});
-      const {instrumentId,before,limit,archive,frame,at,panels}=q.data;
-      if(archive==='1'&&data.chartArchive) return data.chartArchive(instrumentId,before,limit,{frame,at,panels:panels==='1'});
-      if(frame!=='3m'||at!==undefined||(limit??0)>500) return reply.code(400).send({error:'Выбери архивный режим для этого запроса'});
+      const {instrumentId,before,limit,archive,frame,at,panels,days}=q.data;
+      if(archive==='1'&&data.chartArchive) return data.chartArchive(instrumentId,before,limit,{frame,at,panels:panels==='1',...(days===undefined?{}:{days})});
+      if(frame!=='3m'||at!==undefined||days!==undefined||(limit??0)>500) return reply.code(400).send({error:'Выбери архивный режим для этого запроса'});
       return data.chart(instrumentId,before,limit);
     });
   }

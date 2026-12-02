@@ -7,12 +7,17 @@ import {drawingColors,hotkeyLabel,toolLabels,tools,usableKey} from './annotation
 import type {Annotation,Coordinate,Drawing,DrawingColor,DrawingTool} from './annotations.ts';
 
 const empty:Drawing[]=[];
-const shortcuts=[...tools,'gridZoom'] as const;
+const chartShortcutDefaults={gridZoom:'KeyZ',signalMarkers:'KeyM'} as const;
+const chartShortcutLabels={gridZoom:'Общий масштаб графиков',signalMarkers:'Метки сигналов в скринере'} as const;
+type ChartShortcut=keyof typeof chartShortcutDefaults;
+const chartShortcuts=Object.keys(chartShortcutDefaults) as ChartShortcut[];
+const shortcuts=[...tools,...chartShortcuts] as const;
 type Shortcut=typeof shortcuts[number];
 type ShortcutKeys=Partial<Record<Shortcut,string>>;
 const DrawingContext=createContext<{
   drawings:Record<string,Drawing[]>;load:(id:string)=>Promise<Drawing[]>;
   add:(id:string,value:Annotation)=>Promise<void>;remove:(id:string,drawing:Drawing)=>Promise<void>;
+  edit:(id:string,drawing:Drawing,value:Annotation)=>Promise<void>;
   keys:ShortcutKeys;bind:(tool:Shortcut,key?:string)=>void;
   color:DrawingColor;choose:(color:DrawingColor)=>void;collapsed:boolean;toggle:()=>void;
 }|null>(null);
@@ -24,30 +29,40 @@ function savedKeys():ShortcutKeys {
       const code=value?.[tool]??(tool==='ray'?value?.level:undefined);
       return code&&usableKey(code)?[[tool,code]]:[];
     }));
-    if(!Object.hasOwn(value??{},'gridZoom')&&!Object.values(keys).includes('KeyZ')) keys.gridZoom='KeyZ';
+    for(const shortcut of chartShortcuts){
+      const code=chartShortcutDefaults[shortcut];
+      if(!Object.hasOwn(value??{},shortcut)&&!Object.values(keys).includes(code)) keys[shortcut]=code;
+    }
     return keys;
-  }catch{return {gridZoom:'KeyZ'};}
+  }catch{return {...chartShortcutDefaults};}
 }
 
 export function DrawingProvider({csrf,children}:{csrf:string;children:ReactNode}) {
   const [drawings,setDrawings]=useState<Record<string,Drawing[]>>({});
   const loads=useRef(new Map<string,Promise<Drawing[]>>());
+  const revisions=useRef(new Map<string,number>());
   const [keys,setKeys]=useState(savedKeys);
   const [color,setColor]=useState<DrawingColor>(()=>localStorage.getItem('kontur.drawingColor')==='indigo'?'indigo':'white');
   const [collapsed,setCollapsed]=useState(()=>localStorage.getItem('kontur.drawingCollapsed')==='true');
   const load=useCallback((id:string)=>{
     const existing=loads.current.get(id);
     if(existing) return existing;
+    const revision=revisions.current.get(id);
     const request=api<Drawing[]>('drawings?instrumentId='+encodeURIComponent(id)).then(rows=>{
-      setDrawings(prev=>({...prev,[id]:rows}));return rows;
+      if(revisions.current.get(id)===revision) setDrawings(prev=>({...prev,[id]:rows}));
+      return rows;
     }).finally(()=>{loads.current.delete(id);});
     loads.current.set(id,request);
     return request;
   },[]);
+  function applyDrawingChange(id:string,change:(rows:Drawing[])=>Drawing[]) {
+    revisions.current.set(id,(revisions.current.get(id)??0)+1);
+    setDrawings(prev=>({...prev,[id]:change(prev[id]??empty)}));
+  }
   async function add(id:string,value:Annotation) {
     await load(id);
     const drawing=await api<Drawing>('drawings',mutation(csrf,'POST',{instrumentId:id,value}));
-    setDrawings(prev=>({...prev,[id]:[...(prev[id]??[]),drawing]}));
+    applyDrawingChange(id,rows=>[...rows,drawing]);
   }
   async function remove(id:string,drawing:Drawing) {
     try{
@@ -56,13 +71,23 @@ export function DrawingProvider({csrf,children}:{csrf:string;children:ReactNode}
       await load(id).catch(()=>{});
       throw error;
     }
-    setDrawings(prev=>({...prev,[id]:(prev[id]??[]).filter(item=>item.id!==drawing.id)}));
+    applyDrawingChange(id,rows=>rows.filter(item=>item.id!==drawing.id));
+  }
+  async function edit(id:string,drawing:Drawing,value:Annotation) {
+    try {
+      const saved=await api<Drawing>('drawings/'+drawing.id,mutation(csrf,'PATCH',{expectedVersion:drawing.version,value}));
+      applyDrawingChange(id,rows=>rows.map(item=>item.id===saved.id&&item.version<saved.version?saved:item));
+    } catch(error) {
+      await load(id).catch(()=>{});
+      throw error;
+    }
   }
   function bind(tool:Shortcut,key?:string) {
     const next={...keys};
     for(const kind of shortcuts) if(kind===tool||next[kind]===key) delete next[kind];
     if(key) next[tool]=key;
-    setKeys(next);localStorage.setItem('kontur.drawingKeys',JSON.stringify({...next,gridZoom:next.gridZoom??null}));
+    setKeys(next);localStorage.setItem('kontur.drawingKeys',JSON.stringify({...next,
+      gridZoom:next.gridZoom??null,signalMarkers:next.signalMarkers??null}));
   }
   function choose(next:DrawingColor) {
     setColor(next);localStorage.setItem('kontur.drawingColor',next);
@@ -70,17 +95,33 @@ export function DrawingProvider({csrf,children}:{csrf:string;children:ReactNode}
   function toggle() {
     setCollapsed(!collapsed);localStorage.setItem('kontur.drawingCollapsed',String(!collapsed));
   }
-  return <DrawingContext.Provider value={{drawings,load,add,remove,keys,bind,color,choose,collapsed,toggle}}>{children}</DrawingContext.Provider>;
+  return <DrawingContext.Provider value={{drawings,load,add,remove,edit,keys,bind,color,choose,collapsed,toggle}}>{children}</DrawingContext.Provider>;
 }
 
-export function useChartZoomHotkey() {return useContext(DrawingContext)?.keys.gridZoom;}
+export function useChartShortcut(shortcut:ChartShortcut,enabled:boolean,onTrigger:()=>void) {
+  const key=useContext(DrawingContext)?.keys[shortcut];
+  useEffect(()=>{
+    if(!enabled||!key)return;
+    function onKey(event:KeyboardEvent){
+      if(event.code!==key||event.defaultPrevented||event.repeat||event.ctrlKey||event.metaKey||event.altKey||event.shiftKey)return;
+      const target=event.target;
+      if(target instanceof HTMLElement&&(target.isContentEditable||target.closest('input,textarea,select')))return;
+      event.preventDefault();
+      onTrigger();
+    }
+    window.addEventListener('keydown',onKey);
+    return ()=>window.removeEventListener('keydown',onKey);
+  },[enabled,key,onTrigger]);
+  return key;
+}
 
 export function ChartHotkeySettings() {
   const {keys,bind}=useContext(DrawingContext)!;
   return <section className="settings-block">
     <div className="section-title"><h2>Горячие клавиши</h2></div>
     <p>Выбери поле и нажми букву или цифру. Backspace очищает назначение.</p>
-    <div className="fields">{shortcuts.map(tool=><label key={tool}>{tool==='gridZoom'?'Общий масштаб графиков':toolLabels[tool]}
+    <div className="fields">{shortcuts.map(tool=><label key={tool}>
+      {tool==='gridZoom'||tool==='signalMarkers'?chartShortcutLabels[tool]:toolLabels[tool]}
       <input readOnly value={keys[tool]?hotkeyLabel(keys[tool]):''} placeholder="Не назначена"
         onKeyDown={event=>{
           if(event.ctrlKey||event.metaKey||event.altKey||event.shiftKey) return;
@@ -92,8 +133,8 @@ export function ChartHotkeySettings() {
 
 const symbols:Record<DrawingTool,string>={ray:'→',trend:'╱',rectangle:'▭'};
 
-export function DrawingChart({id,...props}:{id:string}&Omit<MarketChartProps,'drawings'|'draft'|'onPoint'|'onRemove'|'tools'>) {
-  const {drawings,load,add,remove,keys,color,choose,collapsed,toggle}=useContext(DrawingContext)!;
+export function DrawingChart({id,...props}:{id:string}&Omit<MarketChartProps,'drawings'|'draft'|'onPoint'|'onRemove'|'onEdit'|'tools'>) {
+  const {drawings,load,add,remove,edit,keys,color,choose,collapsed,toggle}=useContext(DrawingContext)!;
   const rows=drawings[id]??empty;
   const panel=useRef<HTMLDivElement>(null);
   const saving=useRef(false);
@@ -142,6 +183,11 @@ export function DrawingChart({id,...props}:{id:string}&Omit<MarketChartProps,'dr
     catch(error){setError((error as Error).message);}
     finally{deleting.current.delete(drawing.id);}
   }
+  async function update(drawing:Drawing,value:Annotation) {
+    setError('');
+    try{await edit(id,drawing,value);}
+    catch(error){setError((error as Error).message);}
+  }
   function place(point:Coordinate) {
     if(!mode) return;
     if(mode==='ray') void save({kind:'ray',from:point,color});
@@ -150,9 +196,8 @@ export function DrawingChart({id,...props}:{id:string}&Omit<MarketChartProps,'dr
       void save({kind:mode,from:pending,to:point,color});
     }
   }
-  return <>
-    <MarketChart {...props} drawings={rows} draft={mode?{kind:mode,from:pending,color}:undefined}
-      onPoint={mode?place:undefined} onRemove={drawing=>void erase(drawing)} tools={<>
+  return <MarketChart {...props} drawings={rows} draft={mode?{kind:mode,from:pending,color}:undefined}
+      onPoint={mode?place:undefined} onRemove={drawing=>void erase(drawing)} onEdit={update} tools={<>
       <div className="drawing-tools" role="group" aria-label="Инструменты рисования" ref={panel}>
         <button type="button" aria-label={collapsed?'Показать инструменты':'Скрыть инструменты'} aria-expanded={!collapsed}
           title={collapsed?'Показать инструменты':'Скрыть инструменты'} onClick={toggle}>{collapsed?'›':'‹'}</button>
@@ -175,11 +220,5 @@ export function DrawingChart({id,...props}:{id:string}&Omit<MarketChartProps,'dr
         <button type="submit">Сохранить луч</button>
       </form>}
       {error&&<div className="drawing-hint error" role="alert">{error}</div>}
-    </>}/>
-    {props.expanded&&rows.length>0&&<div className="drawings">{rows.map(drawing=><button key={drawing.id}
-      onClick={()=>void erase(drawing)} title="Удалить с графика">
-      {drawing.value.kind==='level'?'Уровень '+drawing.value.price:drawing.value.kind==='ray'?'Луч '+drawing.value.from.price:
-        toolLabels[drawing.value.kind]+' '+drawing.value.from.price+' → '+drawing.value.to.price} <span aria-hidden="true">×</span>
-    </button>)}</div>}
-  </>;
+    </>}/>;
 }

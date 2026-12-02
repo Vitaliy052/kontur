@@ -2,6 +2,7 @@ import {expect,it} from 'vitest';
 import {chartFrames,frameMs,frameBucket} from '../../packages/contracts/src/time.ts';
 import {projectLiveBars,signalBars} from '../../apps/web/src/features/chart/chart-data.ts';
 import {loadNativeChartPage} from '../../apps/server/src/market/chart-history.ts';
+import {createApp} from '../../apps/server/src/api/app.ts';
 import type {Bar} from '../../packages/contracts/src/market.ts';
 
 const bar=(openAt:number,close:string,final=true):Bar=>({openAt,open:'1',high:close,low:'1',close,
@@ -25,6 +26,27 @@ it('uses native candles and fetches enough 1m history without crossing the reque
   expect(calls).toEqual([500,500,440]);
   expect(result.bars).toHaveLength(1440);
   expect(result.bars.at(-1)?.openAt).toBe(before-60000);
+});
+it('allows a bounded archive horizon for 250 four-hour candles',async()=>{
+  const step=frameMs('4h'),id='binance:usdt-perp:TESTUSDT';
+  const empty={instrumentId:id,bars:[],oi:[],liq:[],signals:[],status:'Наблюдение'};
+  const app=createApp({origin:'http://127.0.0.1',ownerHash:'argon2id-v1$'+'0'.repeat(32)+'$'+'0'.repeat(64),secureCookie:false,
+    sessions:{saveSession:async()=>{},getSession:async()=>({expiresAt:Date.now()+60_000,csrf:'test'}),deleteSession:async()=>{}},
+    data:{bootstrap:async()=>{throw Error('not needed');},chart:async()=>empty,feed:async()=>[],
+      chartArchive:async(_,before,limit,view)=>({...empty,...await loadNativeChartPage({
+        now:day,before,limit:limit??250,days:view.days??30,frame:view.frame,
+        page:async(end,size)=>Array.from({length:size},(_,i)=>bar(end-(size-i)*step,'2')),
+      })})}});
+  const request=(query:string)=>app.inject({url:'/api/chart?instrumentId='+id+query,cookies:{kontur_session:'0'.repeat(64)}});
+  try{
+    const url='&archive=1&frame=4h&limit=250&before='+day;
+    expect((await request(url)).json().bars).toHaveLength(180);
+    const extended=await request(url+'&days=43');
+    expect(extended.statusCode).toBe(200);
+    expect(extended.json().bars).toHaveLength(250);
+    expect((await request(url+'&days=502')).statusCode).toBe(400);
+    expect((await request('&days=43')).statusCode).toBe(400);
+  }finally{await app.close();}
 });
 it('keeps confirmed history and omits the open snapshot candle when its last trade time is unknown',()=>{
   const at=day+5*60000;

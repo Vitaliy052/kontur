@@ -13,13 +13,13 @@ const timePart=(part:number)=>String(part).padStart(2,'0');
 
 function MetricHint({description,className,children}:{description:string;className?:string;children:ReactNode}) {
   const id=useId();
-  const [position,setPosition]=useState<{left:number;top:number;below:boolean}>();
+  const [position,setPosition]=useState<{left:number;top:number;below:boolean;container:HTMLElement}>();
   function show(element:HTMLElement) {
     const rect=element.getBoundingClientRect();
     const edge=Math.min(132,window.innerWidth/2);
     const left=Math.max(edge,Math.min(window.innerWidth-edge,rect.left+rect.width/2));
     const below=rect.top<64;
-    setPosition({left,top:below?rect.bottom+7:rect.top-7,below});
+    setPosition({left,top:below?rect.bottom+7:rect.top-7,below,container:element.closest('dialog')??document.body});
   }
   const hide=()=>setPosition(undefined);
   const shown=Boolean(position);
@@ -34,7 +34,7 @@ function MetricHint({description,className,children}:{description:string;classNa
     onFocus={event=>show(event.currentTarget)} onBlur={hide}
     onKeyDown={event=>{if(event.key==='Escape') hide();}}>
     {children}{position&&createPortal(<div id={id} role="tooltip" className={'metric-hint'+(position.below?' below':'')}
-      style={{left:position.left,top:position.top}}>{description}</div>,document.body)}
+      style={{left:position.left,top:position.top}}>{description}</div>,position.container)}
   </span>;
 }
 

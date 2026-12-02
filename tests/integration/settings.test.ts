@@ -25,12 +25,15 @@ it('returns 409 for a competing versioned save and keeps existing work',async()=
     const marketFilters={binance:{turnover24h:'4000000',priceCap:'1',exceptions:[]},
       bybit:{turnover24h:'1000000',priceCap:'1',exceptions:['SOLUSDT']}};
     const save=()=>app.inject({method:'PUT',url:'/api/settings',headers,
-      payload:{expectedVersion:snapshot.version,value:{...snapshot.value,marketFilters}}});
+      payload:{expectedVersion:snapshot.version,value:{...snapshot.value,marketFilters,
+        screenerChartDepth:275,watchlistChartDepth:125}}});
     const responses=await Promise.all([save(),save()]);
     expect(responses.map(r=>r.statusCode).sort()).toEqual([200,409]);
     expect(engine.settings.version).toBe(snapshot.version+1);
     const persisted=(await store.currentSettings()).value;
     expect(persisted.marketFilters).toEqual(marketFilters);
+    expect(persisted.screenerChartDepth).toBe(275);
+    expect(persisted.watchlistChartDepth).toBe(125);
     const sol:Instrument={id:'binance:usdt-perp:SOLUSDT',exchange:'binance',symbol:'SOLUSDT',base:'SOL',tickSize:'0.01',qtyStep:'1',
       price:'2',turnover24h:'3000000',updatedAt:Date.now()};
     expect(eligible(sol,persisted)).toBe(false);

@@ -5,7 +5,7 @@ import type {ChartFrame} from '../../../../../packages/contracts/src/time.ts';
 import type {RuleId} from '../../../../../packages/contracts/src/settings.ts';
 import {DrawingChart} from './DrawingTools.tsx';
 import type {SharedChartZoom} from './MarketChart.tsx';
-import {fetchChartArchive,mergeChartBars,mergeChartOi} from './chart-data.ts';
+import {fetchChartArchive,mergeChartBars,mergeChartOi,signalBars} from './chart-data.ts';
 import {useChartHistory} from './use-chart-history.ts';
 import {ChartFeedNotice,useChartFallback,useFallbackBars} from './use-chart-fallback.tsx';
 import {useOiArchive} from './use-oi-archive.ts';
@@ -14,39 +14,44 @@ import {recentChartDepth,recentChartFrames} from './recent-chart.ts';
 const empty:Bar[]=[];
 type History={bars:Bar[];oi:ChartOiPoint[];signals:Signal[];nextBefore:number|null};
 
-export function ScreenerChart({id,chart,signals,hiddenRules,frame='3m',withOi=false,overview=false,showSignalMarkers=!overview,sharedZoom}:{
+export function ScreenerChart({id,chart,signals,hiddenRules,frame='3m',withOi=false,overview=false,showSignalMarkers=!overview,sharedZoom,at,cardDepth,archiveDays}:{
   id:string;chart?:Chart;signals?:Signal[];hiddenRules?:ReadonlySet<RuleId>;frame?:ChartFrame;withOi?:boolean;overview?:boolean;
-  showSignalMarkers?:boolean;sharedZoom?:SharedChartZoom;
+  showSignalMarkers?:boolean;sharedZoom?:SharedChartZoom;at?:number;cardDepth?:number;archiveDays?:number;
 }) {
   const [history,setHistory]=useState<History>();
   const request=useRef<AbortController|null>(null);
   const retryAfter=useRef(0);
   useEffect(()=>()=>request.current?.abort(),[]);
-  const fallback=useChartFallback(id,frame);
+  const fallback=useChartFallback(id,frame,at===undefined);
   const feedNotice=fallback.status?<ChartFeedNotice status={fallback.status} lastTradeAt={fallback.lastTradeAt}/>:undefined;
   const snapshot=chart?.bars??empty;
-  const windowBars=overview?96:60;
-  const needsHistory=frame!=='3m'||snapshot.length<windowBars;
-  const depth=frame==='3m'?100:recentChartFrames.includes(frame)?recentChartDepth:200;
-  const initial=useChartHistory(id,frame,depth,needsHistory&&(frame!=='3m'||chart!==undefined||overview),withOi,!fallback.degraded);
+  const windowBars=cardDepth??(overview?96:60);
+  const needsHistory=at!==undefined||frame!=='3m'||snapshot.length<windowBars;
+  const historyDepth=frame==='3m'?100:recentChartFrames.includes(frame)?recentChartDepth:200;
+  const initial=useChartHistory(id,frame,Math.max(historyDepth,windowBars),
+    needsHistory&&(at!==undefined||frame!=='3m'||chart!==undefined||overview||cardDepth!==undefined&&fallback.degraded),withOi,!fallback.degraded,at,archiveDays);
   const fetched=initial?.chart?.bars??empty;
-  const current=useMemo(()=>frame==='3m'?mergeChartBars(fetched,snapshot):fetched,[frame,fetched,snapshot]);
+  const current=useMemo(()=>{
+    if(at!==undefined)return signalBars(fetched,[],at,frame);
+    return frame==='3m'?mergeChartBars(fetched,snapshot):fetched;
+  },[frame,fetched,snapshot,at]);
   const archived=useMemo(()=>history?.bars.length?mergeChartBars(history.bars,current):current,[history?.bars,current]);
-  const bars=useFallbackBars(archived,frame,fallback.bars,frame==='3m'?undefined:snapshot.at(-1),initial?.chart?.history?.asOf);
-  const backfill=useOiArchive(id,frame,withOi?bars[0]?.openAt:undefined);
-  const liveOi=chart?.instrumentId===id?chart.oi:undefined;
+  const bars=useFallbackBars(archived,frame,fallback.bars,frame==='3m'||at!==undefined?undefined:snapshot.at(-1),initial?.chart?.history?.asOf);
+  const backfill=useOiArchive(id,frame,withOi?bars[0]?.openAt:undefined,at);
+  const liveOi=at===undefined&&chart?.instrumentId===id?chart.oi:undefined;
   const oi=useMemo(()=>withOi?mergeChartOi(backfill,
-    mergeChartOi(mergeChartOi(history?.oi,initial?.chart?.oi),liveOi)):undefined,
-    [withOi,backfill,history?.oi,initial?.chart?.oi,liveOi]);
+    mergeChartOi(mergeChartOi(history?.oi,initial?.chart?.oi),liveOi)).filter(p=>at===undefined||p.time<=at):undefined,
+    [withOi,backfill,history?.oi,initial?.chart?.oi,liveOi,at]);
   const before=history?history.nextBefore:current[0]?.openAt;
-  const markers=showSignalMarkers?[...history?.signals??[],...initial?.chart?.signals??[],...signals??[]].filter(signal=>!hiddenRules?.has(signal.ruleId)):[];
+  const markers=showSignalMarkers?[...history?.signals??[],...initial?.chart?.signals??[],...signals??[]]
+    .filter(signal=>!hiddenRules?.has(signal.ruleId)&&(at===undefined||signal.marketAt<=at)):[];
 
   async function loadEarlier() {
     if(before==null||request.current||Date.now()<retryAfter.current) return;
     const controller=new AbortController();
     request.current=controller;
     try{
-      const page=await fetchChartArchive(id,before,controller.signal,frame,undefined,500,withOi);
+      const page=await fetchChartArchive(id,before,controller.signal,frame,at,500,withOi,archiveDays);
       if(controller.signal.aborted) return;
       if(page.history?.unavailable) {
         retryAfter.current=Date.now()+8000;
@@ -71,6 +76,7 @@ export function ScreenerChart({id,chart,signals,hiddenRules,frame='3m',withOi=fa
     {feedNotice}
   </div>;
   return <DrawingChart id={id} bars={bars} signals={markers} tickSize={initial?.chart?.tickSize??chart?.tickSize}
-    frame={frame} windowBars={windowBars} onEarlier={earlier} onZoomOut={history?undefined:earlier}
+    frame={frame} windowBars={windowBars} fitInitialWindow={cardDepth!==undefined} eventAt={at}
+    onEarlier={earlier} onZoomOut={history?undefined:earlier}
     expanded={withOi} oi={oi} notice={feedNotice} sharedZoom={sharedZoom}/>;
 }

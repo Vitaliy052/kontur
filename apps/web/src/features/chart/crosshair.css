@@ -1,5 +1,8 @@
 .chart-surface{position:relative}
 .chart-crosshair-active,.chart-crosshair-active canvas{cursor:none}
+.chart-surface[data-drawing-cursor="grab"],.chart-surface[data-drawing-cursor="grab"] canvas{cursor:grab}
+.chart-surface[data-drawing-cursor="move"],.chart-surface[data-drawing-cursor="move"] canvas{cursor:move}
+.chart-surface[data-drawing-cursor="grabbing"],.chart-surface[data-drawing-cursor="grabbing"] canvas{cursor:grabbing}
 .chart-crosshair{
   position:absolute;
   z-index:1;

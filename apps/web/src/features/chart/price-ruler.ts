@@ -1,23 +1,34 @@
+import type {Bar} from '../../../../../packages/contracts/src/market.ts';
+
 type Point={x:number;y:number};
 type Plot={left:number;top:number;width:number;height:number};
-export type PriceMeasurement={from:Point;to:Point;label:string;elapsed:string;direction:'up'|'down'|'flat';labelLeft:number;labelTop:number};
+export type PriceMeasurement={from:Point;to:Point;label:string;elapsed:string;turnover:string;direction:'up'|'down'|'flat';labelLeft:number;labelTop:number};
 
 const percent=new Intl.NumberFormat('ru-RU',{style:'percent',signDisplay:'exceptZero',minimumFractionDigits:2,maximumFractionDigits:2});
+const compact=new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:2});
 export const priceChangeLabel=(start:number,end:number)=>percent.format((end-start)/start);
 export function elapsedLabel(start:number,end:number) {
-  let remaining=Math.floor(Math.abs(end-start)/1000);
-  const parts:string[]=[];
-  for(const [size,suffix] of [[86400,'д'],[3600,'ч'],[60,'мин'],[1,'с']] as const) {
-    const count=Math.floor(remaining/size);
-    if(count) parts.push(count+' '+suffix);
-    remaining%=size;
+  const minutes=Math.floor(Math.abs(end-start)/60_000);
+  const hours=Math.floor(minutes/60),remaining=minutes%60;
+  if(!hours) return remaining+' мин';
+  return hours+' ч'+(remaining?' '+remaining+' мин':'');
+}
+
+export function rangeTurnover(bars:readonly Pick<Bar,'openAt'|'turnover'>[],start:number,end:number) {
+  const from=Math.min(start,end),to=Math.max(start,end);
+  let total:number|null=null;
+  for(const bar of bars) {
+    if(bar.openAt<from) continue;
+    if(bar.openAt>to) break;
+    const amount=Number(bar.turnover);
+    if(bar.turnover&&Number.isFinite(amount)&&amount>=0) total=(total??0)+amount;
   }
-  return parts.join(' ')||'0 с';
+  return total;
 }
 
 export function bindPriceRuler(host:HTMLElement,plotBounds:()=>Plot|null,
     priceAt:(y:number)=>number|null,yAt:(price:number)=>number|null,timeAt:(x:number)=>number|null,xAt:(time:number)=>number|null,
-    show:(measurement:PriceMeasurement|null)=>void) {
+    turnoverBetween:(fromX:number,toX:number)=>number|null,show:(measurement:PriceMeasurement|null)=>void) {
   let active:{id:number;price:number;time:number}|null=null;
   const listeners=new AbortController();
   const capture={capture:true,signal:listeners.signal};
@@ -43,10 +54,12 @@ export function bindPriceRuler(host:HTMLElement,plotBounds:()=>Plot|null,
     const to={x:offsetX+x,y:offsetY+y};
     const from={x:offsetX+clamp(startX,plot.width),y:offsetY+clamp(startY,plot.height)};
     const top=Math.min(from.y,to.y)-offsetY;
-    const margin=Math.min(80,plot.width/2);
+    const margin=Math.min(105,plot.width/2);
+    const turnover=turnoverBetween(startX,x);
     show({from,to,
       label:priceChangeLabel(active.price,endPrice),
       elapsed:elapsedLabel(active.time,endTime),
+      turnover:turnover===null?'—':compact.format(turnover),
       direction:endPrice>active.price?'up':endPrice<active.price?'down':'flat',
       labelLeft:Math.max(offsetX+margin,Math.min((from.x+to.x)/2,offsetX+plot.width-margin)),
       labelTop:offsetY+(top>=26?top-25:top+4),

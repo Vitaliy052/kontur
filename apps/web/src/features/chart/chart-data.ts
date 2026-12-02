@@ -5,11 +5,18 @@ import {frameBucket,frameMs} from '../../../../../packages/contracts/src/time.ts
 import type {ChartFrame} from '../../../../../packages/contracts/src/time.ts';
 import {api} from '../../api.ts';
 
-export function fetchChartArchive(id:string,before?:number,signal?:AbortSignal,frame:ChartFrame='3m',at?:number,limit=500,panels=true) {
+export function watchlistArchiveDays(frame:ChartFrame,depth?:number) {
+  if(depth===undefined)return;
+  const days=Math.ceil(depth*frameMs(frame)/86_400_000)+1;
+  return days>30?days:undefined;
+}
+
+export function fetchChartArchive(id:string,before?:number,signal?:AbortSignal,frame:ChartFrame='3m',at?:number,limit=500,panels=true,days?:number) {
   const params=new URLSearchParams({instrumentId:id,archive:'1',limit:String(limit),frame});
   if(before!==undefined) params.set('before',String(before));
   if(at!==undefined) params.set('at',String(at));
   if(!panels) params.set('panels','0');
+  if(days!==undefined) params.set('days',String(days));
   return api<Chart>('chart?'+params,{signal});
 }
 

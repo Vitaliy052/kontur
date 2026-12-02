@@ -1,5 +1,7 @@
 import {test,expect} from '@playwright/test';
 import type {Locator,Page} from '@playwright/test';
+import {profile} from '../../packages/contracts/src/profile.ts';
+import {frameBucket,frameMs} from '../../packages/contracts/src/time.ts';
 test.skip(Boolean(process.env.TEST_LIVE),'Requires a separate replay instance');
 
 async function checkPriceRuler(page:Page,chart:Locator) {
@@ -12,10 +14,11 @@ async function checkPriceRuler(page:Page,chart:Locator) {
   await page.mouse.move(startX,startY);
   await page.mouse.down({button:'middle'});
   await expect(ruler).toContainText('0,00');
-  await expect(ruler).toContainText('0 с');
+  await expect(ruler.locator('span').first()).toHaveText('0 мин');
   await page.mouse.move(startX+width*.13,startY-height*.15,{steps:4});
   await expect(ruler).toHaveText(/^\+/);
-  await expect(ruler.locator('span')).toHaveText(/\d+ (д|ч|мин|с)/);
+  await expect(ruler.locator('span').first()).toHaveText(/^(?:\d+ ч(?: \d+ мин)?|\d+ мин)$/);
+  await expect(ruler.locator('span').last()).toHaveText(/^(?:\d+(?:\.\d+)?[KMBT]?|—)$/);
   const selection=chart.locator('.chart-ruler-area');
   await expect(selection).toBeVisible();
   expect(Math.abs((await selection.boundingBox())!.x-startX)).toBeLessThan(2);
@@ -26,6 +29,64 @@ async function checkPriceRuler(page:Page,chart:Locator) {
   await page.mouse.up({button:'middle'});
   await expect(ruler).toHaveCount(0);
 }
+
+test('ruler includes both selected candles in the turnover and leaves chart padding empty',async({page})=>{
+  const now=Date.now(),frame='3m',step=frameMs(frame),at=frameBucket(now,frame);
+  const id='binance:usdt-perp:TURNSUSDT';
+  const bars=[[0,'1000'],[1,'2000'],[3,'5000']].map(([slot,turnover])=>({openAt:at-(4-Number(slot))*step,
+    open:'100',high:'104',low:'99',close:'102',turnover:String(turnover),final:true,quality:'complete',revision:1}));
+  await page.routeWebSocket('**/ws',socket=>socket.onMessage(raw=>{
+    const sub=JSON.parse(String(raw));
+    if(sub.type==='feed.subscribe')socket.send(JSON.stringify({type:'feed.ready',cursor:1}));
+  }));
+  await page.route('**/api/**',route=>{
+    switch(new URL(route.request().url()).pathname){
+      case '/api/session':return route.fulfill({json:{csrf:'test'}});
+      case '/api/bootstrap':return route.fulfill({json:{cursor:1,signals:[],sources:{},
+        settings:{version:1,effectiveAt:now,value:profile},workspace:{version:1,value:{pins:[],size:9,exchanges:['binance']}}}});
+      case '/api/watchlist':return route.fulfill({json:[{id,exchange:'binance',symbol:'TURNSUSDT',turnover24h:'55000000',
+        priceChange24h:2,trades24h:150,volatility24h:5,natr5m:1.4}]});
+      case '/api/chart':return route.fulfill({json:{instrumentId:id,bars,oi:[],liq:[],signals:[],status:'Наблюдение',
+        history:{nextBefore:null,asOf:now}}});
+      default:return route.fulfill({json:[]});
+    }
+  });
+  await page.goto('/');
+  await page.getByRole('button',{name:'Сетка',exact:true}).click();
+  await page.getByRole('group',{name:'Таймфрейм сетки'}).getByRole('button',{name:'3м',exact:true}).click();
+  await page.locator('.market-grid-card').filter({hasText:'TURNSUSDT'}).getByRole('button',{name:/^Развернуть график/}).click();
+  const dialog=page.getByRole('complementary',{name:'График инструмента'});
+  const plot=dialog.locator('.chart-surface tr > td:nth-child(2) > div > canvas:first-child').first();
+  const columns=()=>plot.evaluate(canvas=>{
+    const node=canvas as HTMLCanvasElement;
+    const bounds=node.getBoundingClientRect();
+    const pixels=node.getContext('2d')!.getImageData(0,0,node.width,node.height).data;
+    const counts=new Uint32Array(node.width);
+    for(let i=0;i<pixels.length;i+=4)if(pixels[i]===65&&pixels[i+1]===213&&pixels[i+2]===167)counts[i/4%node.width]++;
+    const centers:number[]=[];
+    for(let x=0;x<counts.length;x++){
+      if(counts[x]<20)continue;
+      const start=x;
+      while(counts[x+1]>=20)x++;
+      centers.push(bounds.x+((start+x+1)/2)*bounds.width/node.width);
+    }
+    return centers;
+  });
+  await expect(plot).toBeVisible();
+  await expect.poll(async()=> (await columns()).length).toBe(3);
+  const [left,middle,right]=await columns();
+  const area=(await plot.boundingBox())!;
+  const y=area.y+area.height*.37,padding=right+(right-middle)*1.5;
+  const ruler=dialog.getByTestId('price-ruler');
+  const turnover=ruler.locator('span').last();
+  for(const [from,to,amount] of [[left,left,'1K'],[middle,right,'7K'],[right,left,'8K'],[padding,padding,'—']] as const){
+    await page.mouse.move(from,y);
+    await page.mouse.down({button:'middle'});
+    await page.mouse.move(to,y-10);
+    await expect(turnover).toHaveText(amount);
+    await page.mouse.up({button:'middle'});
+  }
+});
 
 test('private dashboard renders the replayed Binance signal and candlestick chart',async({page})=>{
   let earlierPages=0;
@@ -44,6 +105,7 @@ test('private dashboard renders the replayed Binance signal and candlestick char
   await expect(card).toContainText('Binance');
   await checkPriceRuler(page,card.locator('.chart'));
   await page.getByRole('button',{name:'Настройки',exact:true}).click();
+  await page.getByRole('button',{name:'Горячие клавиши',exact:true}).click();
   await page.getByLabel('Горизонтальный луч').press('KeyX');
   await expect(page.getByLabel('Горизонтальный луч')).toHaveValue('X');
   await page.getByRole('button',{name:'Скринер',exact:true}).click();
@@ -100,7 +162,8 @@ test('private dashboard renders the replayed Binance signal and candlestick char
   await page.mouse.click(rectanglePlot.x+rectanglePlot.width*.4,rectanglePlot.y+rectanglePlot.height*.35);
   await expect(card.getByText('Выбери вторую точку')).toBeVisible();
   await page.mouse.click(rectanglePlot.x+rectanglePlot.width*.75,rectanglePlot.y+rectanglePlot.height*.62);
-  expect((await (await rectangle).json()).value).toMatchObject({kind:'rectangle',color:'indigo'});
+  const savedRectangle=await (await rectangle).json();
+  expect(savedRectangle.value).toMatchObject({kind:'rectangle',color:'indigo'});
   await card.locator('.chart').hover({position:{x:120,y:65}});
   await page.mouse.wheel(0,5000);
   await expect.poll(()=>earlierPages).toBeGreaterThan(0);
@@ -111,7 +174,7 @@ test('private dashboard renders the replayed Binance signal and candlestick char
   await expect(inspector.getByRole('button',{name:'На момент события'})).toHaveAttribute('aria-pressed','true');
   await expect(inspector.getByRole('group',{name:'Таймфрейм раскрытого графика'}).getByRole('button')).toHaveCount(7);
   await expect(inspector.locator('.chart-event-guide')).toBeVisible();
-  await expect(inspector.getByRole('button',{name:/Прямоугольник [0-9]/})).toBeVisible();
+  await expect(inspector.locator('.drawings')).toHaveCount(0);
   await inspector.getByRole('button',{name:'Закрыть',exact:true}).click();
   await card.getByRole('button',{name:'Закрепить SOLUSDT'}).click();
   await expect(card.getByRole('button',{name:'Открепить SOLUSDT'})).toBeVisible();
@@ -123,19 +186,33 @@ test('private dashboard renders the replayed Binance signal and candlestick char
   await checkPriceRuler(page,panel.locator('.chart'));
   await panel.getByRole('button',{name:'Горизонтальный луч',exact:true}).click();
   await panel.getByRole('textbox',{name:'Цена луча'}).fill('101.25');
+  const enteredRay=page.waitForResponse(res=>res.url().endsWith('/api/drawings')&&res.request().method()==='POST');
   await panel.getByRole('button',{name:'Сохранить луч'}).click();
-  await expect(panel.getByRole('button',{name:/Луч 101.25/})).toBeVisible();
+  const savedRay=await (await enteredRay).json();
+  expect(savedRay.value).toMatchObject({kind:'ray',from:{price:'101.25'}});
+  await expect(panel.getByRole('textbox',{name:'Цена луча'})).toHaveCount(0);
+  await expect(panel.locator('.drawings')).toHaveCount(0);
   await panel.getByRole('button',{name:'Закрыть'}).click();
   await page.getByRole('button',{name:'Листинги',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Листинги',exact:true})).toHaveCount(1);
   await page.getByRole('button',{name:'Скринер',exact:true}).click();
+  const loadedDrawings=page.waitForResponse(res=>{
+    const url=new URL(res.url());
+    return url.pathname==='/api/drawings'&&url.searchParams.get('instrumentId')==='binance:usdt-perp:SOLUSDT'&&res.request().method()==='GET'&&res.ok();
+  });
   await page.reload();
   await expect(page.getByRole('button',{name:'2×2'})).toHaveAttribute('aria-pressed','true');
   await expect(card.getByRole('button',{name:'Открепить SOLUSDT'})).toBeVisible();
   await card.getByRole('button',{name:'Развернуть график SOLUSDT'}).click();
-  await expect(panel.getByRole('button',{name:/Луч 101.25/})).toBeVisible();
+  expect(await (await loadedDrawings).json()).toEqual(expect.arrayContaining([savedRay,savedRectangle]));
   if(process.env.TEST_SCREENSHOT) await page.screenshot({path:process.env.TEST_SCREENSHOT});
-  await panel.getByRole('button',{name:/Луч 101.25/}).click();
+  const {csrf}=await (await page.request.get('/api/session')).json();
+  for(const drawing of [savedRay,savedRectangle]) {
+    const deleted=await page.request.delete('/api/drawings/'+drawing.id,{
+      headers:{origin:new URL(page.url()).origin,'x-csrf-token':csrf},data:{expectedVersion:drawing.version},
+    });
+    expect(deleted.status()).toBe(204);
+  }
   await panel.getByRole('button',{name:'Закрыть'}).click();
   await card.getByRole('button',{name:'Открепить SOLUSDT'}).click();
   await page.getByRole('button',{name:'Выйти',exact:true}).click();
