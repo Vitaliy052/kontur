@@ -8,11 +8,12 @@ import {ScreenerChart} from '../chart/ScreenerChart.tsx';
 import {ChartZoomButton,useSharedChartZoom} from '../chart/SharedZoom.tsx';
 import {Timeframes} from '../chart/Timeframes.tsx';
 import {ChartOpenButtons} from '../chart/ChartOpenButtons.tsx';
+import {MetricHint} from '../screener/CardMetrics.tsx';
 import './market-grid.css';
 
 const exchanges=['binance','bybit'] as const;
 const exchangeNames={binance:'Binance',bybit:'Bybit'};
-const pageSize=8;
+const pageSize=9;
 const maxPages=3;
 const rankings={
   gain:{label:'Рост цены',metric:'priceChange24h',title:'Наибольший рост цены за 24 часа'},
@@ -154,7 +155,6 @@ export function MarketGrid({market,charts,onOpen,onOpenExpanded,shortcutsEnabled
     {leaders.length>0?<div className="market-grid-plots">{leaders.map(row=>{
       const exchange=exchangeNames[row.exchange];
       const change=row.priceChange24h??0;
-      const metric=rankings[ranking].metric;
       const turnover=row.turnover24h==null?null:Number(row.turnover24h);
       return <article className="market-grid-card" data-testid="market-grid-card" key={row.id}>
         <header>
@@ -164,13 +164,16 @@ export function MarketGrid({market,charts,onOpen,onOpenExpanded,shortcutsEnabled
           <ChartOpenButtons label={`Развернуть график ${row.symbol} · ${exchange}`}
             onOpen={()=>onOpen(row.id,frame)} onOpenExpanded={()=>onOpenExpanded(row.id,frame)}/>
         </header>
-        <dl className="market-grid-metrics">
-          <div className={metric==='priceChange24h'?'selected':''}><dt>Цена 24 ч</dt><dd className={change>0?'positive':change<0?'negative':''}>{percent(row.priceChange24h,signed)}</dd></div>
-          <div className={metric==='volatility24h'?'selected':''}><dt>Волат. 24 ч</dt><dd>{percent(row.volatility24h)}</dd></div>
-          <div className={metric==='natr5m'?'selected':''}><dt>NATR 5м</dt><dd>{percent(row.natr5m)}</dd></div>
-          <div><dt title="Объём торгов за 24 часа в USDT">Объём 24 ч</dt>
-            <dd title={turnover===null?undefined:decimal.format(turnover)+' USDT'}>{turnover===null?'—':compact.format(turnover)}</dd></div>
-        </dl>
+        <div className="card-metrics market-grid-metrics" role="group" aria-label="Показатели монеты">
+          <MetricHint description="Изменение цены за 24 ч" className={change>0?'positive':change<0?'negative':undefined}>
+            {percent(row.priceChange24h,signed)}</MetricHint>
+          <MetricHint description="Волатильность за 24 ч · диапазон цены относительно минимума">
+            {percent(row.volatility24h)}</MetricHint>
+          <MetricHint description="NATR 5м (14) · волатильность закрытых пятиминутных свечей" className="metric-natr">
+            {percent(row.natr5m)}</MetricHint>
+          <MetricHint description={'Оборот за 24 ч'+(turnover===null?'':' · '+decimal.format(turnover)+' USDT')}>
+            {turnover===null?'—':compact.format(turnover)}</MetricHint>
+        </div>
         <ScreenerChart key={frame} id={row.id} chart={charts[row.id]} frame={frame} overview sharedZoom={forChart(row.id)}/>
       </article>;
     })}</div>:<div className="empty market-grid-empty" role="status">

@@ -5,9 +5,9 @@ import type {Store} from '../storage/store.ts';
 import {signalRetentionMs} from '../storage/store.ts';
 import type {Engine} from '../market/engine.ts';
 import type {InstrumentMetrics} from '../../../../packages/contracts/src/market.ts';
-import {exchangeSchema,instrumentSchema,symbolQuerySchema} from '../../../../packages/contracts/src/market.ts';
+import {instrumentSchema,symbolQuerySchema} from '../../../../packages/contracts/src/market.ts';
 import {drawingSchema} from '../../../../packages/contracts/src/drawings.ts';
-import {ruleSchema,settingsSchema,workspaceSchema} from '../../../../packages/contracts/src/settings.ts';
+import {settingsSchema,workspaceSchema} from '../../../../packages/contracts/src/settings.ts';
 
 const expectedVersion=z.number().int().positive();
 const idParam=z.object({id:z.uuid()});
@@ -39,23 +39,6 @@ export function registerOwnerRoutes(app:FastifyInstance,store:Store,engine:Engin
     const q=z.object({instrumentId:instrumentSchema}).safeParse(request.query);
     if(!q.success) return reply.code(400).send({error:'Неизвестный инструмент'});
     return instrumentMetrics(q.data.instrumentId);
-  });
-  app.get('/api/signals',async (request,reply)=>{
-    const q=z.object({exchange:exchangeSchema.optional(),symbol:symbolQuerySchema.optional(),rule:ruleSchema.optional(),
-      from:z.coerce.number().int().nonnegative().optional(),to:z.coerce.number().int().nonnegative().optional(),
-      limit:z.coerce.number().int().min(1).max(200).default(100),
-      beforeSeq:z.coerce.number().int().positive().optional(),afterSeq:z.coerce.number().int().nonnegative().optional()}).safeParse(request.query);
-    if(!q.success) return reply.code(400).send({error:'Некорректные фильтры'});
-    const {exchange,symbol,rule,from,to,limit,beforeSeq,afterSeq}=q.data;
-    const {rows}=await store.pool.query(`SELECT value FROM signals WHERE
-      ($1::text IS NULL OR split_part(instrument_id,':',1)=$1) AND
-      ($2::text IS NULL OR split_part(instrument_id,':',3)=$2) AND
-      ($3::text IS NULL OR rule_id=$3) AND
-      market_at>=$4 AND ($5::bigint IS NULL OR market_at<=$5) AND
-      ($6::bigint IS NULL OR seq<$6) AND ($7::bigint IS NULL OR seq>$7)
-      ORDER BY seq ${afterSeq===undefined?'DESC':'ASC'} LIMIT $8`,
-      [exchange,symbol||undefined,rule,Math.max(from??0,Date.now()-signalRetentionMs),to,beforeSeq,afterSeq,limit]);
-    return {signals:rows.map(x=>x.value),cursor:rows.at(-1)?.value.seq??null};
   });
   app.get('/api/signals/:id',async (request,reply)=>{
     const p=idParam.safeParse(request.params);

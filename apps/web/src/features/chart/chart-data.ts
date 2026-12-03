@@ -36,13 +36,14 @@ export function mergeChartBars(older:Bar[]=[],current:Bar[]=[]) {
   return [...merged.values()].sort((a,b)=>a.openAt-b.openAt);
 }
 
-export function projectLiveBars(bars:Bar[],quote:Bar|undefined,frame:ChartFrame,previous?:Bar,asOf=0):Bar[] {
-  if(frame==='3m'||quote?.lastTradeAt===undefined) return bars;
-  if(quote.lastTradeAt<asOf) return bars;
-  const openAt=frameBucket(quote.lastTradeAt,frame);
+export type LiveQuote={at:number;price:string};
+
+export function projectLiveBars(bars:Bar[],quote:LiveQuote|undefined,frame:ChartFrame,previous?:Bar):Bar[] {
+  if(!quote||!bars.length) return bars;
+  const openAt=frameBucket(quote.at,frame);
   const last=bars.at(-1);
   if(last&&(last.openAt>openAt||(last.openAt===openAt&&last.final))) return bars;
-  const close=quote.close;
+  const close=quote.price;
   const prior=previous?.openAt===openAt?previous:undefined;
   if(last?.openAt===openAt) {
     const high=maxPrice(maxPrice(last.high,prior?.high??close),close);

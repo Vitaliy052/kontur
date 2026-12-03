@@ -11,7 +11,7 @@ const rateFormat=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:4});
 const fundingTime=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 const timePart=(part:number)=>String(part).padStart(2,'0');
 
-function MetricHint({description,className,children}:{description:string;className?:string;children:ReactNode}) {
+export function MetricHint({description,className,children}:{description:string;className?:string;children:ReactNode}) {
   const id=useId();
   const [position,setPosition]=useState<{left:number;top:number;below:boolean;container:HTMLElement}>();
   function show(element:HTMLElement) {

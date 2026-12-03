@@ -108,7 +108,7 @@ test('private dashboard renders the replayed Binance signal and candlestick char
   await page.getByRole('button',{name:'Горячие клавиши',exact:true}).click();
   await page.getByLabel('Горизонтальный луч').press('KeyX');
   await expect(page.getByLabel('Горизонтальный луч')).toHaveValue('X');
-  await page.getByRole('button',{name:'Скринер',exact:true}).click();
+  await page.getByRole('dialog',{name:'Настройки'}).getByRole('button',{name:'Закрыть',exact:true}).click();
   const toolset=card.getByRole('group',{name:'Инструменты рисования'});
   await toolset.getByRole('button',{name:'Скрыть инструменты'}).click();
   await expect(toolset.getByRole('button',{name:'Прямоугольник'})).toHaveCount(0);
@@ -150,7 +150,7 @@ test('private dashboard renders the replayed Binance signal and candlestick char
   await toolset.getByRole('button',{name:'Трендовая линия'}).click();
   const trendPlot=(await plot.boundingBox())!;
   await page.mouse.click(trendPlot.x+trendPlot.width*.4,trendPlot.y+trendPlot.height*.33);
-  await expect(card.getByText('Выбери вторую точку')).toBeVisible();
+  await expect(card.locator('.drawing-hint:not(.error)')).toHaveCount(0);
   const beforeTrend=await pixels();
   await page.mouse.move(trendPlot.x+trendPlot.width*.75,trendPlot.y+trendPlot.height*.57);
   await expect.poll(async()=>await pixels()!==beforeTrend).toBe(true);
@@ -160,7 +160,7 @@ test('private dashboard renders the replayed Binance signal and candlestick char
   const rectanglePlot=(await plot.boundingBox())!;
   const rectangle=page.waitForResponse(res=>res.url().endsWith('/api/drawings')&&res.request().method()==='POST');
   await page.mouse.click(rectanglePlot.x+rectanglePlot.width*.4,rectanglePlot.y+rectanglePlot.height*.35);
-  await expect(card.getByText('Выбери вторую точку')).toBeVisible();
+  await expect(card.locator('.drawing-hint:not(.error)')).toHaveCount(0);
   await page.mouse.click(rectanglePlot.x+rectanglePlot.width*.75,rectanglePlot.y+rectanglePlot.height*.62);
   const savedRectangle=await (await rectangle).json();
   expect(savedRectangle.value).toMatchObject({kind:'rectangle',color:'indigo'});
@@ -185,11 +185,12 @@ test('private dashboard renders the replayed Binance signal and candlestick char
   await expect(panel.locator('canvas').first()).toBeVisible();
   await checkPriceRuler(page,panel.locator('.chart'));
   await panel.getByRole('button',{name:'Горизонтальный луч',exact:true}).click();
-  await panel.getByRole('textbox',{name:'Цена луча'}).fill('101.25');
+  await expect(panel.getByRole('textbox',{name:'Цена луча'})).toHaveCount(0);
+  const rayPlot=(await panel.locator('.chart-surface tr > td:nth-child(2) > div > canvas:first-child').first().boundingBox())!;
   const enteredRay=page.waitForResponse(res=>res.url().endsWith('/api/drawings')&&res.request().method()==='POST');
-  await panel.getByRole('button',{name:'Сохранить луч'}).click();
+  await page.mouse.click(rayPlot.x+rayPlot.width*.6,rayPlot.y+rayPlot.height*.4);
   const savedRay=await (await enteredRay).json();
-  expect(savedRay.value).toMatchObject({kind:'ray',from:{price:'101.25'}});
+  expect(savedRay.value).toMatchObject({kind:'ray',from:{price:expect.any(String)}});
   await expect(panel.getByRole('textbox',{name:'Цена луча'})).toHaveCount(0);
   await expect(panel.locator('.drawings')).toHaveCount(0);
   await panel.getByRole('button',{name:'Закрыть'}).click();
@@ -215,6 +216,9 @@ test('private dashboard renders the replayed Binance signal and candlestick char
   }
   await panel.getByRole('button',{name:'Закрыть'}).click();
   await card.getByRole('button',{name:'Открепить SOLUSDT'}).click();
-  await page.getByRole('button',{name:'Выйти',exact:true}).click();
+  await page.getByRole('button',{name:'Настройки',exact:true}).click();
+  const settings=page.getByRole('dialog',{name:'Настройки'});
+  await settings.getByRole('button',{name:'Account',exact:true}).click();
+  await settings.getByRole('button',{name:'Выйти',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Контур'})).toBeVisible();
 });

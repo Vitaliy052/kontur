@@ -59,10 +59,12 @@ test('ranks charts without signals and opens a market at the selected timeframe'
   await expect(page.getByRole('status')).toContainText('Скопирован FASTUSDT');
   expect(await page.evaluate(()=>sessionStorage.getItem('test.copiedTicker'))).toBe('FASTUSDT');
   await expect(page.getByRole('complementary',{name:'График инструмента'})).toHaveCount(0);
-  const volume=cards.first().locator('.market-grid-metrics > div').filter({hasText:'Объём 24 ч'});
-  await expect(volume.locator('dd')).toHaveText('5.32M');
-  await expect(volume.locator('dd')).toHaveAttribute('title',/USDT$/);
-  await expect(cards.last().locator('.market-grid-metrics > div').filter({hasText:'Объём 24 ч'}).locator('dd')).toHaveText('—');
+  const volume=cards.first().locator('.market-grid-metrics').getByText('5.32M',{exact:true});
+  await expect(volume).toBeVisible();
+  await volume.hover();
+  await expect(page.getByRole('tooltip')).toContainText('Оборот за 24 ч');
+  await expect(cards.last().locator('.market-grid-metrics > span').last()).toHaveText('—');
+  await expect(cards.first().locator('.market-grid-metrics')).toHaveCSS('display','flex');
   await expect(cards.first().locator('.chart canvas').first()).toBeVisible();
   await page.getByRole('button',{name:'Падение цены'}).click();
   await expect(tickers).toHaveText(['DROPUSDT','QUIETUSDT']);
@@ -85,9 +87,10 @@ test('ranks charts without signals and opens a market at the selected timeframe'
   await expect.poll(()=>subscriptions.at(-1)).toEqual([]);
 });
 
-test('pages through up to 24 ranked charts and subscribes to the visible instruments',async({page})=>{
+test('pages through up to 27 ranked charts in a 3 by 3 grid and subscribes to the visible instruments',async({page})=>{
+  await page.setViewportSize({width:1500,height:1000});
   const symbol=(rank:number)=>`COIN${String(rank).padStart(2,'0')}USDT`;
-  const rows=Array.from({length:26},(_,index)=>row('binance',symbol(index+1),26-index,index+1,null));
+  const rows=Array.from({length:29},(_,index)=>row('binance',symbol(index+1),29-index,index+1,null));
   const subscriptions=await mockMarket(page,{binance:rows.slice().reverse(),bybit:[]});
   await page.getByRole('button',{name:'Сетка',exact:true}).click();
   const pager=page.getByRole('navigation',{name:'Страницы сетки'});
@@ -96,19 +99,28 @@ test('pages through up to 24 ranked charts and subscribes to the visible instrum
   const tickers=page.getByTestId('market-grid-card').getByRole('heading');
   await expect(pager.getByText('Страница 1 из 3')).toBeVisible();
   await expect(previous).toBeDisabled();
-  await expect(tickers).toHaveText(rows.slice(0,8).map(row=>row.symbol));
-  await next.click();
-  await expect(tickers).toHaveText(rows.slice(8,16).map(row=>row.symbol));
-  await expect.poll(()=>subscriptions.at(-1)).toEqual(rows.slice(8,16).map(row=>row.id));
+  await expect(tickers).toHaveText(rows.slice(0,9).map(row=>row.symbol));
+  const boxes=await page.getByTestId('market-grid-card').evaluateAll(cards=>cards.map(card=>{
+    const r=card.getBoundingClientRect();return {x:Math.round(r.x),y:Math.round(r.y)};
+  }));
+  expect(new Set(boxes.map(box=>box.x)).size).toBe(3);
+  expect(new Set(boxes.map(box=>box.y)).size).toBe(3);
+  await page.getByTestId('market-grid-card').first().getByRole('button',{name:/^Развернуть график/}).click();
+  // The side panel overlaps the pager, which remains reachable by keyboard.
+  await next.press('Enter');
+  await expect(tickers).toHaveText(rows.slice(9,18).map(row=>row.symbol));
+  await expect.poll(()=>subscriptions.at(-1)).toEqual([rows[0].id,...rows.slice(9,17).map(row=>row.id)]);
+  await page.getByRole('complementary',{name:'График инструмента'}).getByRole('button',{name:'Закрыть',exact:true}).click();
+  await expect.poll(()=>subscriptions.at(-1)).toEqual(rows.slice(9,18).map(row=>row.id));
   await pager.getByRole('button',{name:'3',exact:true}).click();
   await expect(pager.getByText('Страница 3 из 3')).toBeVisible();
-  await expect(tickers).toHaveText(rows.slice(16,24).map(row=>row.symbol));
+  await expect(tickers).toHaveText(rows.slice(18,27).map(row=>row.symbol));
   await expect(next).toBeDisabled();
   await previous.click();
-  await expect(tickers).toHaveText(rows.slice(8,16).map(row=>row.symbol));
+  await expect(tickers).toHaveText(rows.slice(9,18).map(row=>row.symbol));
   await page.getByRole('button',{name:'Волатильность',exact:true}).click();
   await expect(pager.getByText('Страница 1 из 3')).toBeVisible();
-  await expect(tickers).toHaveText(rows.slice(-8).reverse().map(row=>row.symbol));
+  await expect(tickers).toHaveText(rows.slice(-9).reverse().map(row=>row.symbol));
   await pager.getByRole('button',{name:'3',exact:true}).click();
   await page.getByRole('group',{name:'Биржа сетки'}).getByRole('button',{name:'Binance'}).click();
   await expect(pager.getByText('Страница 1 из 3')).toBeVisible();
@@ -131,6 +143,7 @@ test('synchronizes zoom only when enabled and uses the shortcut set in settings'
   await expect(shortcut).toHaveValue('Z');
   await shortcut.press('V');
   await expect(shortcut).toHaveValue('V');
+  await page.getByRole('dialog',{name:'Настройки'}).getByRole('button',{name:'Закрыть',exact:true}).click();
   await page.getByRole('button',{name:'Сетка',exact:true}).click();
   const mode=page.getByRole('button',{name:/Масштаб графиков/});
   const cards=page.getByTestId('market-grid-card');

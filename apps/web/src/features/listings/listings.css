@@ -1,9 +1,9 @@
 .listing-page {
-  --listing-panel:#151e27;
-  --listing-line:#293644;
-  --listing-muted:#a2b2c2;
-  --listing-green:#76ddbb;
-  --listing-yellow:#f2cb82;
+  --listing-panel:var(--surface,#151e27);
+  --listing-line:var(--line,#293644);
+  --listing-muted:var(--text-secondary,#a2b2c2);
+  --listing-green:var(--selected-text,#76ddbb);
+  --listing-yellow:var(--warning,#f2cb82);
   max-width:1160px;
   margin:0 auto;
   padding:10px 0 20px;
@@ -16,18 +16,18 @@
 .listing-page button,.listing-page select {padding:7px 12px}
 .listing-page a {color:var(--listing-green);text-underline-offset:3px;overflow-wrap:anywhere}
 .listing-page :is(button,select,a,summary):focus-visible {outline:2px solid var(--listing-green);outline-offset:2px}
-.listing-page .listing-primary {color:#9ef1d6;background:#213e35;border-color:#3d6d60}
-.listing-page .listing-primary:hover {background:#294c40;border-color:#539983}
+.listing-page .listing-primary {color:var(--selected-text,#9ef1d6);background:var(--selected-bg,#213e35);border-color:var(--selected-border,#3d6d60)}
+.listing-page .listing-primary:hover {background:var(--selected-bg,#294c40);border-color:var(--selected-border,#539983)}
 .listing-layout {display:grid;grid-template-columns:minmax(0,1fr) 335px;gap:18px;align-items:start}
 .listing-sidebar {display:grid;gap:14px;min-width:0}
 .listing-box,.listing-form,.listing-reviews {background:var(--listing-panel);border:1px solid var(--listing-line);border-radius:12px;min-width:0}
 .listing-filters {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;padding:15px;border-bottom:1px solid var(--listing-line)}
 .listing-filters [role=group] {display:flex;flex-wrap:wrap;gap:5px}
-.listing-filters button[aria-pressed=true] {color:var(--listing-green);background:#203a34;border-color:#38685a}
+.listing-filters button[aria-pressed=true] {color:var(--listing-green);background:var(--selected-bg,#203a34);border-color:var(--selected-border,#38685a)}
 .listing-filters label {display:flex;gap:8px;align-items:center;color:var(--listing-muted);font-size:13px}
-.listing-filters select,.listing-form input,.listing-form select {min-width:0;color:inherit;border:1px solid var(--listing-line);background:#19232e;border-radius:7px}
-.listing-filters select:hover {border-color:#59736f}
-.listing-day {padding:10px 15px;background:#18232e;border-bottom:1px solid var(--listing-line);color:#bfcede;font-size:12px;letter-spacing:.02em;font-weight:650}
+.listing-filters select,.listing-form input,.listing-form select {min-width:0;color:inherit;border:1px solid var(--listing-line);background:var(--surface-raised,#19232e);border-radius:7px}
+.listing-filters select:hover {border-color:var(--line-strong,#59736f)}
+.listing-day {padding:10px 15px;background:var(--surface-raised,#18232e);border-bottom:1px solid var(--listing-line);color:var(--text-secondary,#bfcede);font-size:12px;letter-spacing:.02em;font-weight:650}
 .listing-day-group+.listing-day-group .listing-day {border-top:1px solid var(--listing-line)}
 .listing-page .listing-row {
   display:grid;
@@ -45,19 +45,19 @@
   border-radius:0;
 }
 .listing-row+.listing-row {border-top:1px solid var(--listing-line)}
-.listing-page .listing-row[aria-pressed=true] {border-left-color:var(--listing-green);background:#1c302f}
-.listing-page .listing-row:hover {background:#20323a}
+.listing-page .listing-row[aria-pressed=true] {border-left-color:var(--listing-green);background:var(--selected-bg,#1c302f)}
+.listing-page .listing-row:hover {background:var(--surface-hover,#20323a)}
 .listing-page .listing-row:focus-visible {outline-offset:-3px}
 .listing-pair,.listing-row-time {display:grid;gap:2px;min-width:0}
 .listing-pair strong {font-size:15px;letter-spacing:.015em;overflow-wrap:anywhere}
 .listing-pair small,.listing-row-time small,.listing-arrow {color:var(--listing-muted)}
 .listing-row-time strong {font-variant-numeric:tabular-nums}
 .listing-exchange {display:inline-block;margin-right:7px;border-radius:4px;padding:2px 6px;font-size:11px;font-weight:650;line-height:1.35}
-.listing-exchange[data-exchange=binance] {background:#3b3121;color:var(--listing-yellow)}
-.listing-exchange[data-exchange=bybit] {background:#33304d;color:#c7beff}
+.listing-exchange[data-exchange=binance] {background:var(--warning-bg,#3b3121);color:var(--listing-yellow)}
+.listing-exchange[data-exchange=bybit] {background:var(--purple-bg,#33304d);color:var(--purple-text,#c7beff)}
 .listing-status {font-size:12px;color:var(--listing-green)}
 .listing-status:is([data-status=pending],[data-status=postponed]) {color:var(--listing-yellow)}
-.listing-status[data-status=cancelled] {color:#ffafad}
+.listing-status[data-status=cancelled] {color:var(--negative,#ffafad)}
 .listing-arrow {text-align:center}
 .listing-info {padding:21px}
 .listing-info h2 {font-size:24px;line-height:1.2;letter-spacing:-.03em;margin:9px 0 4px;overflow-wrap:anywhere}
@@ -66,7 +66,7 @@
 .listing-info dl div {display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid var(--listing-line)}
 .listing-info dt {color:var(--listing-muted)}
 .listing-info dd {margin:0;text-align:right;font-weight:650}
-.listing-source-note {padding:11px 12px;background:#18242e;border-radius:7px;color:#bcccdc;margin-bottom:15px;overflow-wrap:anywhere}
+.listing-source-note {padding:11px 12px;background:var(--surface-raised,#18242e);border-radius:7px;color:var(--text-secondary,#bcccdc);margin-bottom:15px;overflow-wrap:anywhere}
 .listing-source-note p+p {margin-top:6px;color:var(--listing-muted);font-size:12px}
 .listing-info .listing-entry-actions {margin-top:15px}
 .listing-entry-actions button {font-size:12px}
@@ -78,7 +78,7 @@
 .listing-source-row a {justify-self:start}
 .listing-source-state {margin-top:6px;color:var(--listing-yellow);font-size:12px}
 .listing-source-state[data-state=available] {color:var(--listing-green)}
-.listing-source-state[data-state=unavailable] {color:#ffafad}
+.listing-source-state[data-state=unavailable] {color:var(--negative,#ffafad)}
 .listing-empty {padding:25px 15px;color:var(--listing-muted)}
 .listing-empty p+p {margin-top:5px;font-size:12px}
 .listing-footer {display:flex;justify-content:flex-end;gap:14px;align-items:center;flex-wrap:wrap;padding:6px 15px;border-top:1px solid var(--listing-line)}

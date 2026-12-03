@@ -9,7 +9,7 @@ import {Timeframes,frameLabels} from './Timeframes.tsx';
 import {frameMs} from '../../../../../packages/contracts/src/time.ts';
 import type {ChartFrame} from '../../../../../packages/contracts/src/time.ts';
 import {useChartHistory} from './use-chart-history.ts';
-import {ChartFeedNotice,useChartFallback,useFallbackBars} from './use-chart-fallback.tsx';
+import {useChartFallback,useFallbackBars,useInstrumentQuote} from './use-chart-fallback.tsx';
 import {useOiArchive} from './use-oi-archive.ts';
 import {fetchRecentChart,readRecentChart,recentChartDepth,recentChartFrames,usePreloadCharts} from './recent-chart.ts';
 import {CardMetrics} from '../screener/CardMetrics.tsx';
@@ -31,7 +31,6 @@ export function InstrumentPanel({id,chart,signal,revision,onClose,initialFrame='
   const [historical,setHistorical]=useState(Boolean(signal)&&!startLive);
   const [error,setError]=useState('');
   const [summary,setSummary]=useState<Record<string,unknown>|null>(null);
-  const [focus,setFocus]=useState(0);
   const at=historical?signal?.marketAt:undefined;
   const scope=frame+'|'+(at??'now');
   const activeScope=useRef(scope);
@@ -39,8 +38,8 @@ export function InstrumentPanel({id,chart,signal,revision,onClose,initialFrame='
   const fastFrame=recentChartFrames.includes(frame)&&(initialDepth??0)<=recentChartDepth;
   const warmed=fastFrame?readRecentChart(id,frame,at):undefined;
   const pages=archive?.scope===scope?archive.chart:warmed;
-  const fallback=useChartFallback(id,frame,!historical);
-  const feedNotice=fallback.status?<ChartFeedNotice status={fallback.status} lastTradeAt={fallback.lastTradeAt}/>:undefined;
+  const quoteFeed=useInstrumentQuote(id,chart,!historical);
+  const fallback=useChartFallback(id,frame,!historical,frame==='3m'&&quoteFeed.rest);
   const native=useChartHistory(id,frame,3,!historical&&frame!=='3m'&&!!pages,true,!fallback.degraded);
   const windowBars=initialDepth??Math.max(60,Math.min(fastFrame?recentChartDepth:Infinity,Math.ceil(86_400_000/frameMs(frame))));
   const archiveDays=watchlistArchiveDays(frame,initialDepth);
@@ -108,7 +107,7 @@ export function InstrumentPanel({id,chart,signal,revision,onClose,initialFrame='
   const mergedBars=useMemo(()=>at===undefined?mergeChartBars(pages?.bars,liveBars):signalBars(pages?.bars??[],context?.bars??[],at,frame),
     [at,pages?.bars,liveBars,context?.bars,frame]);
   const asOf=Math.max(pages?.history?.asOf??0,native?.chart?.history?.asOf??0);
-  const bars=useFallbackBars(mergedBars,frame,fallback.bars,at===undefined&&frame!=='3m'?chart?.bars.at(-1):undefined,asOf);
+  const bars=useFallbackBars(mergedBars,frame,fallback.bars,quoteFeed.quote,asOf);
   const backfill=useOiArchive(id,frame,bars[0]?.openAt,at);
   const liveOi=historical||frame==='3m'?undefined:chart?.oi;
   const oi=useMemo(()=>mergeChartOi(backfill,mergeChartOi(mergeChartOi(pages?.oi,current?.oi),liveOi))
@@ -137,19 +136,17 @@ export function InstrumentPanel({id,chart,signal,revision,onClose,initialFrame='
     <div className="inspector-actions">
       <Timeframes value={frame} label="Таймфрейм раскрытого графика" onChange={setFrame}/>
     </div>
-    <div className="inspector-actions">
+    {(signal||retry)&&<div className="inspector-actions">
       {signal&&<><button aria-pressed={historical} onClick={()=>setHistorical(true)}>На момент события</button><button aria-pressed={!historical} onClick={()=>setHistorical(false)}>Сейчас</button></>}
-      <button disabled={loadingHistory||(!earlier&&!retry)} onClick={()=>retry?void loadHistory(retry.before):earlier?.()}>
-        {loadingHistory?'Загрузка…':retry?'Повторить загрузку':earlier?'Ранее':'Начало доступной истории'}</button>
-      <button onClick={()=>{setHistorical(false);setFocus(x=>x+1);}}>К текущей свече</button>
-    </div>
+      {retry&&<button disabled={loadingHistory} onClick={()=>void loadHistory(retry.before)}>
+        {loadingHistory?'Загрузка…':'Повторить загрузку'}</button>}
+    </div>}
     {(ready||fallback.bars?.size)&&bars.length>0?<DrawingChart key={scope} id={id} bars={bars} signals={showSignalMarkers?markers:[]}
-      focus={focus} expanded tickSize={chart?.tickSize??pages?.tickSize??native?.chart?.tickSize}
+      expanded tickSize={chart?.tickSize??pages?.tickSize??native?.chart?.tickSize}
       frame={frame} eventAt={at} windowBars={windowBars} windowRevision={pages&&(warmed||archiveReady)?1:0}
-      fitInitialWindow={initialDepth!==undefined} onEarlier={earlier}
-      oi={oi} notice={feedNotice}/>:<div className="chart expanded chart-placeholder" role="status">
+      fitInitialWindow={initialDepth!==undefined} onEarlier={earlier} onZoomOut={earlier}
+      oi={oi}/>:<div className="chart expanded chart-placeholder" role="status">
       {retry?'История временно недоступна':ready?'Свечей пока нет':'Загружаю свечи…'}
-      {feedNotice}
     </div>}
     <div className="panel-legend"><span>Объём · USDT</span><span>{oi.length?'OI · последний замер свечи':'OI · нет замеров'}</span></div>
     {gaps.length ? <details className="chart-help"><summary>Пробелы в данных · {gaps.length}</summary>

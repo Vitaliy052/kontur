@@ -1,0 +1,30 @@
+/* Light-only overrides: fallbacks in component styles preserve the original dark palette. */
+:root[data-theme="light"]{
+  color-scheme:light;color:#17283d;background:#edf2f7;
+  --panel:#fff;--border:#c2cede;--muted:#52657e;--accent:#355bc5;
+  --page-bg:#edf2f7;--text:#17283d;--text-secondary:#34465d;
+  --surface:#fff;--surface-raised:#e4eaf3;--surface-hover:#dce5f0;--surface-input:#fff;
+  --surface-overlay:#fffffff5;--line:#c2cede;--line-strong:#8298b2;
+  --selected-bg:#e4eafb;--selected-text:#294eb4;--selected-border:#9caee0;
+  --positive:#137757;--negative:#b53f53;--warning:#885c0b;--warning-bg:#f5ecd7;
+  --warning-border:#d4be8b;--info-bg:#e3edf8;--info-text:#285d93;
+  --purple-bg:#eee8fa;--purple-text:#67429d;--login-glow:#dce6f6;
+  --primary-bg:#355bc5;--primary-text:#fff;--primary-hover:#294ba8;
+  --crosshair-center:#34465d;--crosshair-color:#8290a1;
+  --alert-amber:#936415;--alert-mint:#137757;--alert-sky:#285d93;--alert-lilac:#7752ad;
+  --preview-grid:#c2cede77;
+  --toast-shadow:#15243b29;
+}
+.theme-options{padding:0;margin:20px 0 0;border:0;display:grid;grid-template-columns:repeat(2,minmax(0,320px));gap:14px;min-width:0}
+.theme-options legend{margin-bottom:10px;font-size:13px;color:var(--muted)}
+.theme-option{display:grid;gap:12px;padding:14px;border:1px solid var(--border);border-radius:9px;cursor:pointer;min-width:0}
+.theme-option:has(:checked){border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.theme-option-heading{display:flex;align-items:center;gap:8px;font-weight:650}
+.theme-option-heading input{accent-color:var(--accent);margin:0}
+.theme-option-description{font-size:12px;color:var(--muted)}
+.theme-sample{display:flex;gap:6px;padding:9px;height:65px;border-radius:6px;background:var(--sample-bg);border:1px solid var(--sample-border)}
+.theme-sample[data-preview-theme="dark"]{--sample-bg:#0d1218;--sample-panel:#131920;--sample-border:#2a3642;--sample-accent:#54dfb5}
+.theme-sample[data-preview-theme="light"]{--sample-bg:#edf2f7;--sample-panel:#fff;--sample-border:#c2cede;--sample-accent:#355bc5}
+.theme-sample i{flex:1;background:var(--sample-panel);border:1px solid var(--sample-border);border-radius:4px;position:relative}
+.theme-sample i::after{content:"";position:absolute;top:10px;left:6px;right:6px;height:2px;background:var(--sample-accent);box-shadow:0 8px var(--sample-border),0 16px var(--sample-border)}
+@media(max-width:480px){.theme-options{grid-template-columns:minmax(0,1fr)}}

@@ -3,7 +3,8 @@ import type {ReactNode} from 'react';
 import {api,mutation} from '../../api.ts';
 import {MarketChart} from './MarketChart.tsx';
 import type {MarketChartProps} from './MarketChart.tsx';
-import {drawingColors,hotkeyLabel,toolLabels,tools,usableKey} from './annotations.ts';
+import {hotkeyLabel,toolLabels,tools,usableKey} from './annotations.ts';
+import {chartPalettes,useTheme} from '../../theme.tsx';
 import type {Annotation,Coordinate,Drawing,DrawingColor,DrawingTool} from './annotations.ts';
 
 const empty:Drawing[]=[];
@@ -134,6 +135,9 @@ export function ChartHotkeySettings() {
 const symbols:Record<DrawingTool,string>={ray:'→',trend:'╱',rectangle:'▭'};
 
 export function DrawingChart({id,...props}:{id:string}&Omit<MarketChartProps,'drawings'|'draft'|'onPoint'|'onRemove'|'onEdit'|'tools'>) {
+  const {theme}=useTheme();
+  const drawingColors=chartPalettes[theme].drawings;
+  const neutralLabel=theme==='light'?'Тёмный цвет':'Белый цвет';
   const {drawings,load,add,remove,edit,keys,color,choose,collapsed,toggle}=useContext(DrawingContext)!;
   const rows=drawings[id]??empty;
   const panel=useRef<HTMLDivElement>(null);
@@ -141,7 +145,6 @@ export function DrawingChart({id,...props}:{id:string}&Omit<MarketChartProps,'dr
   const deleting=useRef(new Set<string>());
   const [mode,setMode]=useState<DrawingTool>();
   const [pending,setPending]=useState<Coordinate>();
-  const [price,setPrice]=useState('');
   const [error,setError]=useState('');
   useEffect(()=>{
     let active=true;
@@ -172,7 +175,7 @@ export function DrawingChart({id,...props}:{id:string}&Omit<MarketChartProps,'dr
   async function save(value:Annotation) {
     if(saving.current) return;
     saving.current=true;setError('');
-    try{await add(id,value);select();setPrice('');}
+    try{await add(id,value);select();}
     catch(error){setError((error as Error).message);}
     finally{saving.current=false;}
   }
@@ -205,20 +208,10 @@ export function DrawingChart({id,...props}:{id:string}&Omit<MarketChartProps,'dr
           {tools.map(tool=><button type="button" key={tool} aria-label={toolLabels[tool]} aria-pressed={mode===tool}
             title={toolLabels[tool]+(keys[tool]?' · '+hotkeyLabel(keys[tool]):'')} onClick={()=>select(mode===tool?undefined:tool)}>{symbols[tool]}</button>)}
           {(['white','indigo'] as const).map(choice=><button type="button" className="drawing-color" key={choice}
-            aria-label={choice==='white'?'Белый цвет':'Фиолетовый цвет'} title={choice==='white'?'Белый цвет':'Фиолетовый цвет'}
+            aria-label={choice==='white'?neutralLabel:'Фиолетовый цвет'} title={choice==='white'?neutralLabel:'Фиолетовый цвет'}
             aria-pressed={color===choice} onClick={()=>choose(choice)}><span style={{background:drawingColors[choice]}}/></button>)}
         </>}
       </div>
-      {mode&&mode!=='ray'&&<div className="drawing-hint" role="status">{pending?'Выбери вторую точку':'Выбери первую точку'}</div>}
-      {props.expanded&&mode==='ray'&&<form className="drawing-price" title="Луч по введённой цене начинается от последней загруженной свечи"
-        onSubmit={event=>{
-        event.preventDefault();
-        const time=props.bars.at(-1)?.openAt;
-        if(time!==undefined) void save({kind:'ray',from:{time,price:price.trim().replace(',','.')},color});
-      }}>
-        <input aria-label="Цена луча" placeholder="Цена луча" required value={price} onChange={event=>setPrice(event.target.value)} inputMode="decimal"/>
-        <button type="submit">Сохранить луч</button>
-      </form>}
       {error&&<div className="drawing-hint error" role="alert">{error}</div>}
     </>}/>;
 }

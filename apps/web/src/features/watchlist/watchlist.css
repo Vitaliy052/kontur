@@ -6,20 +6,38 @@
 .watch-heading .watch-copy-ticker{font-size:inherit;overflow-wrap:anywhere;text-align:left}
 .watch-copy-ticker span{margin-left:7px;color:var(--muted);font-size:.65em;vertical-align:middle}
 .watch-copy-status{color:var(--muted);font-size:12px}
+.watch-heading .card-metrics-inline{margin-right:0;max-width:100%}
+.watch-picker-end{margin-left:auto}
+.watch-picker .watch-picker-toggle{display:flex;align-items:center;gap:7px;padding:4px 8px;font-size:12px;font-weight:650;white-space:nowrap}
+.watch-picker:has(:popover-open) .watch-picker-toggle{background:var(--selected-bg,#22342f);border-color:var(--selected-border,#305648)}
+.watch-picker-chevron{width:5px;height:5px;border-right:1px solid currentColor;border-bottom:1px solid currentColor;
+  transform:translateY(-1px) rotate(45deg);color:var(--muted)}
+.watch-picker-popover{inset:auto;position-area:bottom span-right;position-try-fallbacks:flip-inline,flip-block,flip-inline flip-block;
+  margin:5px 0;padding:0;border:0;border-radius:9px;color:inherit;background:transparent;
+  max-width:calc(100vw - 16px);box-shadow:0 6px 20px #0005}
+.watch-picker-end .watch-picker-popover{position-area:bottom span-left}
+.watch-picker-popover .segment{overflow-x:auto}
+.watch-picker .watch-picker-popover button{padding:5px 8px;white-space:nowrap;font-size:12px}
+.watch-picker-end .watch-picker-popover button{min-width:32px}
 .watch-plots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.watch-main .watch-plots[data-count="1"]{grid-template-columns:minmax(0,1fr)}
+.watch-main .watch-plots[data-count="3"] .watch-plot:last-child{grid-column:1/-1}
 .watch-plot,.watch-sidebar,.watch-placeholder{background:var(--panel);border:1px solid var(--border);border-radius:9px;overflow:hidden;min-width:0}
-.watch-plot header,.watch-sidebar header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-bottom:1px solid #26313c}
+.watch-plot header,.watch-sidebar header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line,#26313c)}
 .watch-plot h2{font-size:14px;flex:none}
 .watch-plot header button{padding:3px 8px;flex:none}
 .watch-plot .chart{height:clamp(190px,calc((100dvh - 315px)/2),410px)}
-.watch-plot footer{padding:5px 9px;border-top:1px solid #26313c}
+@media(min-width:541px){
+  .watch-main .watch-plots:is([data-count="1"],[data-count="2"]) .chart{height:clamp(300px,calc(100dvh - 225px),650px)}
+}
+.watch-plot footer{padding:5px 9px;border-top:1px solid var(--line,#26313c)}
 .card-metrics-inline{display:flex;align-items:center;gap:7px;min-width:0;margin-right:auto;padding:2px 6px;
-  border:1px solid #26313c;border-radius:5px;background:#18212a;color:#dbe5ec;font-size:11px;line-height:15px;
+  border:1px solid var(--line,#26313c);border-radius:5px;background:var(--surface-raised,#18212a);color:var(--text-secondary,#dbe5ec);font-size:11px;line-height:15px;
   font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap;overflow-x:auto;scrollbar-width:none}
 .card-metrics-inline>span{flex:none}
 .watch-sidebar h2{font-size:15px}
 .watch-sidebar header{min-height:42px}
-.watch-sidebar select,.watch-sidebar input{min-width:0;color:inherit;background:#18212a;border:1px solid var(--border);border-radius:6px;padding:6px 8px}
+.watch-sidebar select,.watch-sidebar input{min-width:0;color:inherit;background:var(--surface-raised,#18212a);border:1px solid var(--border);border-radius:6px;padding:6px 8px}
 .watch-filters{display:flex;gap:6px;padding:8px}
 .watch-filters input{width:100%}
 .watch-filters button{padding:5px 7px;font-size:12px}
@@ -29,22 +47,27 @@
 .watch-thresholds label,.watch-thresholds input{display:block;width:100%}
 .watch-table-scroll{max-height:calc(100dvh - 198px);overflow:auto;scrollbar-width:thin}
 .watch-table{width:100%;border-collapse:separate;border-spacing:0;white-space:nowrap;font-size:11px;font-variant-numeric:tabular-nums}
-.watch-table th{position:sticky;top:0;z-index:1;background:#1a232c;color:var(--muted);text-align:right}
+.watch-table th{position:sticky;top:0;z-index:1;background:var(--surface-raised,#1a232c);color:var(--muted);text-align:right}
 .watch-table th:nth-child(2),.watch-table td:nth-child(2){text-align:left}
 .watch-table th button,.watch-table td button{border:0;background:transparent;padding:5px;border-radius:4px}
-.watch-table th button:hover,.watch-table td button:hover{background:#293542}
-.watch-table td{height:34px;text-align:right;padding:0 5px;border-bottom:1px solid #24303b}
+.watch-table th button:hover,.watch-table td button:hover{background:var(--surface-hover,#293542)}
+.watch-table td{height:34px;text-align:right;padding:0 5px;border-bottom:1px solid var(--line,#24303b)}
 .watch-table .watch-flag-cell{width:31px;padding:0 2px;text-align:center}
 .watch-table tbody tr{cursor:pointer}
-.watch-table tbody tr:hover{background:#1b2732}
-.watch-table tbody tr.selected{background:#1d393a}
+.watch-table tbody tr:hover{background:var(--surface-hover,#1b2732)}
+.watch-table tbody tr.selected{background:var(--selected-bg,#1d393a)}
 .watch-ticker{font-weight:720;text-align:left;max-width:110px;overflow:hidden;text-overflow:ellipsis}
 .watch-flag{display:inline-grid;place-items:center;vertical-align:middle;color:var(--muted)}
-.watch-flag[aria-pressed=true],.watch-flag-cell[aria-sort=descending] .watch-flag{color:#f06e78}
+.watch-flag[aria-pressed=true],.watch-flag-cell[aria-sort=descending] .watch-flag{color:var(--negative,#f06e78)}
 .watch-flag[aria-pressed=true] .watch-flag-banner,.watch-flag-cell[aria-sort=descending] .watch-flag-banner{fill:currentColor}
-.watch-table .positive{color:#41d5a7}
-.watch-table .negative{color:#f06e78}
+.watch-table .positive{color:var(--positive,#41d5a7)}
+.watch-table .negative{color:var(--negative,#f06e78)}
 .watch-placeholder,.watch-empty,.watch-error{padding:16px;color:var(--muted)}
 .watch-placeholder{min-height:320px;display:grid;place-items:center}
 @media(max-width:840px){.watchlist{grid-template-columns:minmax(0,1fr)}.watch-sidebar{grid-row:1}.watch-table-scroll{max-height:270px}}
-@media(max-width:540px){.watch-plots{grid-template-columns:minmax(0,1fr)}.watch-plot .chart{height:275px}}
+@media(max-width:540px){
+  .watch-heading .card-metrics-inline{order:1}
+  .watch-copy-status{order:2}
+  .watch-plots{grid-template-columns:minmax(0,1fr)}
+  .watch-plot .chart{height:275px}
+}

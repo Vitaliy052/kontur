@@ -8,7 +8,7 @@
   z-index:1;
   overflow:hidden;
   pointer-events:none;
-  --crosshair-guide:#76808c;
+  --crosshair-guide:var(--crosshair-color,#76808c);
 }
 .chart-crosshair-vertical,.chart-crosshair-horizontal,.chart-crosshair-center{
   position:absolute;
@@ -32,6 +32,6 @@
   height:11px;
   transform:translate(-5px,-5px);
   background:
-    linear-gradient(#fff,#fff) center / 1px 100% no-repeat,
-    linear-gradient(#fff,#fff) center / 100% 1px no-repeat;
+    linear-gradient(var(--crosshair-center,#fff),var(--crosshair-center,#fff)) center / 1px 100% no-repeat,
+    linear-gradient(var(--crosshair-center,#fff),var(--crosshair-center,#fff)) center / 100% 1px no-repeat;
 }

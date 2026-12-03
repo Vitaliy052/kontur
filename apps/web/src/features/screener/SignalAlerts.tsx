@@ -1,6 +1,7 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import type {RuleId} from '../../../../../packages/contracts/src/settings.ts';
 import type {Signal} from '../../../../../packages/contracts/src/wire.ts';
+import {ruleLabels} from '../settings/Settings.tsx';
 import './signal-alerts.css';
 
 const colors={amber:'Янтарь',mint:'Мята',sky:'Небо',lilac:'Сирень'} as const;
@@ -52,22 +53,28 @@ function play(context:AudioContext,sound:Sound) {
   return durationMs;
 }
 
-export function useSignalAlerts(visible:string[],active:boolean,hiddenRules:ReadonlySet<RuleId>) {
+export function useSignalAlerts(visible:string[],active:boolean,hiddenRules:ReadonlySet<RuleId>,background=false,exchange='all') {
   const [preferences,setPreferences]=useState(readPreferences);
   const [soundReady,setSoundReady]=useState(false);
   const [highlights,setHighlights]=useState(()=>new Map<string,Highlight>());
+  const [notifications,setNotifications]=useState<Signal[]>([]);
   const context=useRef<AudioContext|null>(null);
   const pending=useRef<Signal[]>([]);
   const nextSound=useRef(0);
   const receive=useCallback((signal:Signal)=>{pending.current.push(signal);},[]);
+  const dismiss=useCallback((seq:number)=>setNotifications(prior=>prior.filter(signal=>signal.seq!==seq)),[]);
+  const sound=useCallback((required=false)=>{
+    const startedAt=performance.now(),audio=context.current;
+    const choice=preferences.sound==='off'?(required?defaults.sound:undefined):preferences.sound;
+    if(choice&&choice!=='off'&&audio?.state==='running'&&startedAt>=nextSound.current) {
+      nextSound.current=startedAt+Math.max(soundInterval,play(audio,choice));
+    }
+  },[preferences.sound]);
   const highlight=useCallback((keys:string[],seq:number)=>{
     const startedAt=performance.now();
     setHighlights(prior=>new Map([...prior,...keys.map(key=>[key,{seq,startedAt}] as const)]));
-    const audio=context.current;
-    if(preferences.sound!=='off'&&audio?.state==='running'&&startedAt>=nextSound.current) {
-      nextSound.current=startedAt+Math.max(soundInterval,play(audio,preferences.sound));
-    }
-  },[preferences.sound]);
+    sound();
+  },[sound]);
 
   useEffect(()=>{
     try{localStorage.setItem(storageKey,JSON.stringify(preferences));}catch{/* Preferences remain available in this tab. */}
@@ -88,7 +95,7 @@ export function useSignalAlerts(visible:string[],active:boolean,hiddenRules:Read
   },[]);
 
   useEffect(()=>{
-    if(soundReady||preferences.sound==='off') return;
+    if(soundReady) return;
     const onGesture=()=>{void enableSound();};
     window.addEventListener('click',onGesture);
     window.addEventListener('keydown',onGesture);
@@ -108,12 +115,23 @@ export function useSignalAlerts(visible:string[],active:boolean,hiddenRules:Read
   useEffect(()=>{
     const arrivals=pending.current;
     pending.current=[];
-    if(!active||!arrivals.length) return;
+    if(!background) setNotifications(prior=>prior.length?[]:prior);
+    if(!arrivals.length) return;
+    if(background) {
+      const hits=arrivals.filter(signal=>!hiddenRules.has(signal.ruleId)&&
+        (exchange==='all'||signal.instrumentId.startsWith(exchange+':')));
+      if(hits.length) {
+        setNotifications(prior=>[...prior,...hits].slice(-3));
+        sound(true);
+      }
+      return;
+    }
+    if(!active) return;
     const shown=new Set(visible);
     const hits=arrivals.filter(signal=>shown.has(signal.instrumentId)&&!hiddenRules.has(signal.ruleId));
     if(!hits.length) return;
     highlight(hits.map(s=>s.instrumentId),hits[hits.length-1].seq);
-  },[active,hiddenRules,highlight,visible]);
+  },[active,background,exchange,hiddenRules,highlight,sound,visible]);
 
   useEffect(()=>{
     if(!highlights.size) return;
@@ -125,7 +143,7 @@ export function useSignalAlerts(visible:string[],active:boolean,hiddenRules:Read
     return ()=>clearTimeout(timer);
   },[highlights]);
 
-  return {preferences,setPreferences,soundReady,enableSound,receive,highlights,highlight,
+  return {preferences,setPreferences,soundReady,enableSound,receive,highlights,highlight,notifications,dismiss,
     preview:async(sound:Sound)=>{
       if(!await enableSound()||!context.current) return false;
       play(context.current,sound);
@@ -141,6 +159,30 @@ export function SignalAlertRing({startedAt}:{startedAt:number}) {
 }
 
 export type SignalAlerts=ReturnType<typeof useSignalAlerts>;
+
+function SignalToast({signal,color,onOpen,onDismiss}:{signal:Signal;color:Color;onOpen:()=>void;onDismiss:(seq:number)=>void}) {
+  const [hovered,setHovered]=useState(false);
+  const [focused,setFocused]=useState(false);
+  useEffect(()=>{
+    if(hovered||focused) return;
+    const timer=setTimeout(()=>onDismiss(signal.seq),8000);
+    return ()=>clearTimeout(timer);
+  },[hovered,focused,onDismiss,signal.seq]);
+  return <button type="button" className="signal-toast" data-signal-color={color} onClick={onOpen}
+    onMouseEnter={()=>setHovered(true)} onMouseLeave={()=>setHovered(false)} onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)}
+    aria-label={`${signal.instrumentId.split(':')[2]} · ${ruleLabels[signal.ruleId]}. Открыть скринер`}>
+    <span className="signal-toast-icon" aria-hidden="true">⌁</span>
+    <span className="signal-toast-copy"><strong>{signal.instrumentId.split(':')[2]}</strong><span>{ruleLabels[signal.ruleId]}</span></span>
+    <span className="signal-toast-arrow" aria-hidden="true">↗</span>
+  </button>;
+}
+
+export function SignalNotifications({alerts,onOpen}:{alerts:SignalAlerts;onOpen:()=>void}) {
+  return <aside className="signal-notifications" aria-label="Новые сигналы" aria-live="polite" aria-relevant="additions">
+    {alerts.notifications.map(signal=><SignalToast key={signal.seq} signal={signal} color={alerts.preferences.color}
+      onOpen={onOpen} onDismiss={alerts.dismiss}/>) }
+  </aside>;
+}
 const candleHeights=[12,17,15,27,22,33,28,38,32,49,41,50];
 
 export function SignalAlertSettings({alerts}:{alerts:SignalAlerts}) {
@@ -148,6 +190,7 @@ export function SignalAlertSettings({alerts}:{alerts:SignalAlerts}) {
   const [previewError,setPreviewError]=useState(false);
   return <section className="settings-block signal-alert-settings" aria-labelledby="signal-alert-title">
     <div className="section-title"><h2 id="signal-alert-title">Уведомления скринера</h2></div>
+    <p>На других вкладках новый сигнал появляется справа снизу со звуком. Нажмите на уведомление, чтобы открыть скринер.</p>
     <div className="signal-alert-controls">
       <div className="fields"><label>Звуковой сигнал
         <select value={preferences.sound} onChange={event=>{
@@ -155,7 +198,7 @@ export function SignalAlertSettings({alerts}:{alerts:SignalAlerts}) {
           setPreferences(prev=>({...prev,sound:event.target.value as Preferences['sound']}));
         }}>
           {Object.entries(sounds).map(([key,sound])=><option value={key} key={key}>{sound.label}</option>)}
-          <option value="off">Без звука</option>
+          <option value="off">Без звука в скринере</option>
         </select>
       </label></div>
       <button type="button" disabled={preferences.sound==='off'} onClick={()=>{

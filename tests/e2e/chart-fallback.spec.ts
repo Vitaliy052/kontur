@@ -48,8 +48,9 @@ test('only interrupted instruments use REST candles until a newer WebSocket trad
       case '/api/chart': return route.fulfill({json:{...chart(id),history:{nextBefore:null,asOf:at}}});
       case '/api/chart-current': {
         requests.push(id);
-        expect(url.searchParams.get('frame')).toBe('3m');
-        return route.fulfill({json:{bars:[...bars.slice(-3,-1),bar(openAt,'125')],asOf:at+10_000}});
+        const minute=url.searchParams.get('frame')==='1m';
+        return route.fulfill({json:{bars:minute?[bar(frameBucket(at,'1m'),'125')]:
+          [...bars.slice(-3,-1),bar(openAt,'125')],asOf:at+10_000}});
       }
       default: return route.fulfill({json:[]});
     }
@@ -68,9 +69,8 @@ test('only interrupted instruments use REST candles until a newer WebSocket trad
   const beforeFallback=await pixels(impaired);
   const beforeHealthyTrade=await pixels(uninterrupted);
   publish(source([affected],at+1000));
-  await expect(impaired.getByText(/Последняя сделка.*15:01:10 МСК/)).toBeVisible();
-  await expect(impaired.getByText('Свечи через REST')).toBeVisible();
   await expect.poll(async()=>await pixels(impaired)).not.toBe(beforeFallback);
+  await expect(impaired.locator('.chart-feed-notice')).toHaveCount(0);
   expect(requests).toContain(affected);
   expect(requests).not.toContain(healthy);
   await expect(uninterrupted.getByText(/Последняя сделка/)).toHaveCount(0);
@@ -80,11 +80,9 @@ test('only interrupted instruments use REST candles until a newer WebSocket trad
 
   const fallbackPixels=await pixels(impaired);
   trade(affected,'107',at+2000,1);
-  await expect(impaired.getByText(/Последняя сделка.*15:01:12 МСК/)).toBeVisible();
   expect(await pixels(impaired)).toBe(fallbackPixels);
 
   publish(source([],at+3000));
-  await expect(impaired.getByText('Свечи через REST')).toHaveCount(0);
   expect(await pixels(impaired)).toBe(fallbackPixels);
   trade(affected,'135',at+20_000,2);
   await expect.poll(async()=>await pixels(impaired)).not.toBe(fallbackPixels);
@@ -94,6 +92,56 @@ test('only interrupted instruments use REST candles until a newer WebSocket trad
   await expect(page.getByText('Связь прервана')).toBeVisible();
   await expect.poll(()=>requests.includes(healthy)).toBe(true);
   await expect(page.getByText('В эфире')).toBeVisible();
-  await expect(impaired.getByText(/Последняя сделка.*15:01:30 МСК/)).toBeVisible();
-  await expect(uninterrupted.getByText(/Последняя сделка/)).toHaveCount(0);
+  await expect(impaired.locator('.chart-feed-notice')).toHaveCount(0);
+  await expect(uninterrupted.locator('.chart-feed-notice')).toHaveCount(0);
+});
+
+test('all watchlist timeframes share one live price for an instrument outside the screener feed',async({page})=>{
+  const id='binance:usdt-perp:EVAAUSDT';
+  const quotes=['125.437','132.487'];
+  let quoteRequests=0;
+  await page.addInitScript(prices=>{
+    const fill=CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText=function(text,x,y,maxWidth){
+      if(prices.includes(text))this.canvas.dataset.observedPrice=text;
+      if(maxWidth===undefined)fill.call(this,text,x,y);
+      else fill.call(this,text,x,y,maxWidth);
+    };
+  },quotes);
+  await page.routeWebSocket('**/ws',socket=>socket.onMessage(raw=>{
+    const request=JSON.parse(String(raw));
+    if(request.type==='chart.subscribe'&&request.ids.includes(id))
+      socket.send(JSON.stringify({type:'chart.snapshot',generation:request.generation,chart:{...chart(id,[]),status:'История'}}));
+  }));
+  await page.route('**/api/**',route=>{
+    const url=new URL(route.request().url());
+    switch(url.pathname){
+      case '/api/session':return route.fulfill({json:{csrf:'test'}});
+      case '/api/bootstrap':return route.fulfill({json:{cursor:0,settings:{version:1,effectiveAt:at,value:profile},
+        workspace:{version:1,value:{pins:[],size:4,exchanges:['binance']}},sources:{binance:source()},signals:[]}});
+      case '/api/watchlist':return route.fulfill({json:[{id,exchange:'binance',symbol:'EVAAUSDT',turnover24h:'10000000',
+        trades24h:1000,priceChange24h:3,natr5m:4.2,volatility24h:8}]});
+      case '/api/chart': {
+        const frame=url.searchParams.get('frame') as '1m'|'5m'|'15m'|'1h';
+        const last=frameBucket(at,frame),step=frameMs(frame);
+        const stale=Array.from({length:64},(_,i)=>bar(last-(63-i)*step,'104',i<63));
+        return route.fulfill({json:{...chart(id,stale),status:'История',history:{nextBefore:null,asOf:at+30_000}}});
+      }
+      case '/api/chart-current': {
+        expect(url.searchParams.get('frame')).toBe('1m');
+        const index=Math.min(quoteRequests++,1);
+        return route.fulfill({json:{bars:[bar(frameBucket(at,'1m'),quotes[index])],asOf:at+index*5000}});
+      }
+      default:return route.fulfill({json:[]});
+    }
+  });
+  await page.goto('/');
+  await page.getByRole('navigation',{name:'Разделы',exact:true}).getByRole('button',{name:'Список наблюдения',exact:true}).click();
+  const plots=page.getByRole('region',{name:'Список наблюдения',exact:true}).locator('.watch-plot');
+  await expect(plots).toHaveCount(4);
+  for(const price of quotes){
+    for(let i=0;i<4;i++)
+      await expect(plots.nth(i).locator(`canvas[data-observed-price="${price}"]`).first()).toBeVisible({timeout:9_000});
+  }
+  expect(quoteRequests).toBe(2);
 });

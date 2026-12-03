@@ -64,7 +64,6 @@ test('signal cards show 250 candles on an older profile and use the saved depth 
         settings={version:settings.version+1,effectiveAt:at,value:save.value};
         return route.fulfill({json:settings});
       }
-      case '/api/signals':return route.fulfill({json:{signals:[signal],cursor:null}});
       case '/api/chart': {
         const limit=Number(url.searchParams.get('limit'));
         const before=Number(url.searchParams.get('before'))||Infinity;
@@ -128,21 +127,22 @@ test('signal cards show 250 candles on an older profile and use the saved depth 
 
   const sections=page.getByRole('navigation',{name:'Разделы настроек'});
   const openSettings=()=>page.getByRole('button',{name:'Настройки',exact:true}).click();
+  const closeSettings=()=>page.getByRole('dialog',{name:'Настройки'}).getByRole('button',{name:'Закрыть',exact:true}).click();
   await openSettings();
-  const depth=page.getByRole('spinbutton',{name:'Свечей при открытии карточки'});
+  const depth=page.getByRole('spinbutton',{name:'В скринере'});
   await expect(depth).toHaveCount(0);
   await sections.getByRole('button',{name:'Биржи',exact:true}).click();
   const exchanges=page.getByRole('group',{name:'Биржи на карточках скринера'});
   await exchanges.getByRole('button',{name:'Bybit',exact:true}).click();
   await expect(exchanges.getByRole('button',{name:'Bybit',exact:true})).toHaveAttribute('aria-pressed','true');
   expect(workspace.value.exchanges).toEqual(['bybit']);
-  await page.getByRole('button',{name:'Скринер',exact:true}).click();
+  await closeSettings();
   await expect(card).toHaveCount(0);
   await openSettings();
   await sections.getByRole('button',{name:'Биржи',exact:true}).click();
   await exchanges.getByRole('button',{name:'Все биржи',exact:true}).click();
   await expect(exchanges.getByRole('button',{name:'Все биржи',exact:true})).toHaveAttribute('aria-pressed','true');
-  await sections.getByRole('button',{name:'Графики скринера',exact:true}).click();
+  await sections.getByRole('button',{name:'Графики',exact:true}).click();
   await expect(depth).toHaveValue('250');
   await depth.fill('120');
   await sections.getByRole('button',{name:'Горячие клавиши',exact:true}).click();
@@ -151,11 +151,13 @@ test('signal cards show 250 candles on an older profile and use the saved depth 
   await expect(markerKey).toHaveValue('M');
   await markerKey.press('KeyK');
   await expect(markerKey).toHaveValue('K');
-  await sections.getByRole('button',{name:'Графики скринера',exact:true}).click();
+  await sections.getByRole('button',{name:'Графики',exact:true}).click();
   await expect(depth).toHaveValue('120');
   await page.getByRole('button',{name:'Сохранить настройки',exact:true}).click();
   await expect(page.locator('.settings-actions').getByRole('status')).toContainText('Сохранена версия 2');
   expect(settings.value).toMatchObject({screenerChartDepth:120,chartDepth:200});
+  await closeSettings();
+  await page.getByRole('button',{name:'Сетка',exact:true}).click();
   await page.getByRole('button',{name:'Скринер',exact:true}).click();
   await expect.poll(visibleCandles).toBe(120);
   await expect.poll(()=>hasYellowMarkers(card)).toBe(true);
@@ -163,7 +165,7 @@ test('signal cards show 250 candles on an older profile and use the saved depth 
   await expect.poll(()=>hasYellowMarkers(card)).toBe(true);
   await page.keyboard.press('k');
   await expect.poll(()=>hasYellowMarkers(card)).toBe(false);
-  await page.getByRole('button',{name:'Журнал',exact:true}).click();
+  await page.getByRole('button',{name:'Сетка',exact:true}).click();
   await page.keyboard.press('k');
   await page.getByRole('button',{name:'Скринер',exact:true}).click();
   await expect.poll(()=>hasYellowMarkers(card)).toBe(false);
@@ -184,6 +186,7 @@ test('native timeframe candles render live, screener rules stay local, and cards
   const warmed=new Set<ChartFrame>();
   let releaseEarlier:(()=>void)|undefined;
   let earlierHistory:Promise<void>|undefined;
+  let earlierRequests=0,earlierResponses=0;
   function holdEarlier() {earlierHistory=new Promise<void>(resolve=>{releaseEarlier=resolve;});}
   page.on('pageerror',error=>errors.push(error.message));
   await page.route('**/api/**',async route=>{
@@ -211,17 +214,21 @@ test('native timeframe candles render live, screener rules stay local, and cards
         const limit=Number(url.searchParams.get('limit'));
         const inspectorArchive=limit===recentChartDepth&&url.searchParams.get('panels')!=='0'&&!before;
         if(frame==='1m'&&inspectorArchive&&expandedHistory) await expandedHistory;
-        if(frame==='1m'&&before&&earlierHistory) await earlierHistory;
+        const earlier=frame==='1m'&&Boolean(before)&&Boolean(earlierHistory);
+        if(earlier) {
+          earlierRequests++;
+          await earlierHistory;
+        }
         const bars=candles(frame,end);
         const nextBefore=frame==='1m'&&!before&&limit>3&&url.searchParams.get('panels')!=='0'?bars[0].openAt:null;
         await route.fulfill({json:{...chart,bars:limit===3?bars.slice(-3):end===at?bars:bars.slice(0,-1),history:{nextBefore,asOf:at}}});
+        if(earlier) earlierResponses++;
         if(inspectorArchive) warmed.add(frame);
         return;
       }
       case '/api/drawings': return route.fulfill({json:[{id:'level-reference',version:1,value:{
         kind:'ray',from:{time:at-180000,price:'101.5'},color:'indigo',
       }}]});
-      case '/api/signals': return route.fulfill({json:{signals:[signal,alternative],cursor:null}});
       case '/api/signals/'+signal.id:
       case '/api/signals/'+alternative.id: return route.fulfill({json:{context:[],panels:{oi:[],liq:[]},episode:null}});
       default: return route.fulfill({json:[]});
@@ -260,6 +267,7 @@ test('native timeframe candles render live, screener rules stay local, and cards
     });
   }
   async function keepsPosition(anchor:()=>Promise<number>) {
+    const completed=earlierResponses;
     const original=await anchor();
     const area=(await plot.boundingBox())!;
     const x=area.x+area.width*.68,y=area.y+area.height*.45;
@@ -268,13 +276,15 @@ test('native timeframe candles render live, screener rules stay local, and cards
     await page.mouse.move(x-area.width*.22,y,{steps:12});
     await page.mouse.up();
     await expect.poll(async()=>original-await anchor()).toBeGreaterThan(area.width*.12);
+    await page.mouse.wheel(0,100);
+    await expect.poll(()=>earlierRequests).toBeGreaterThan(completed);
+    const settled=()=>plot.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+    await settled();
     const shifted=await anchor();
     expect(shifted).toBeGreaterThan(0);
-    const earlier=inspector.getByRole('button',{name:'Ранее',exact:true});
-    if(await earlier.isVisible()) await earlier.click();
     releaseEarlier?.();
-    await expect(inspector.getByRole('button',{name:'Начало доступной истории'})).toBeVisible();
-    await plot.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+    await expect.poll(()=>earlierResponses).toBeGreaterThan(completed);
+    await settled();
     expect(Math.abs(await anchor()-shifted)).toBeLessThan(2);
   }
   async function moves(parent:Locator) {
@@ -340,15 +350,21 @@ test('native timeframe candles render live, screener rules stay local, and cards
   await signalSettings();
   await volume.click();
   await expect(volume).toHaveAttribute('aria-pressed','false');
-  await page.getByRole('button',{name:'Скринер',exact:true}).click();
+  const settingsDialog=page.getByRole('dialog',{name:'Настройки'});
+  const dismissSettings=()=>settingsDialog.getByRole('button',{name:'Закрыть',exact:true}).click();
+  await dismissSettings();
   await expect(card.locator('.evidence')).toContainText('Быстрый рост');
   await page.reload();
   await signalSettings();
   await expect(volume).toHaveAttribute('aria-pressed','false');
-  await page.getByRole('button',{name:'Скринер',exact:true}).click();
+  await dismissSettings();
   await expect(card.locator('.evidence')).toContainText('Быстрый рост');
-  await page.getByRole('button',{name:'Журнал',exact:true}).click();
-  await page.locator('.history-row').filter({hasText:'Всплеск объёма'}).click();
+  await signalSettings();
+  await volume.click();
+  await dismissSettings();
+  await card.getByRole('button',{name:/Всплеск объёма/}).click();
+  await expect(inspector.getByRole('button',{name:'На момент события',exact:true})).toHaveAttribute('aria-pressed','true');
+  await inspector.getByRole('button',{name:'Сейчас',exact:true}).click();
   await expect(inspector.getByRole('button',{name:'Сейчас',exact:true})).toHaveAttribute('aria-pressed','true');
   await moves(inspector);
   await inspectorFrames.getByRole('button',{name:'1м',exact:true}).click();
@@ -370,12 +386,12 @@ test('native timeframe candles render live, screener rules stay local, and cards
   await expect.poll(()=>page.evaluate(()=>navigator.clipboard.readText())).toBe('BTCUSDT');
   const plots=watch.locator('.watch-plot');
   await expect(plots).toHaveCount(4);
-  for(const frame of ['1m','5m','15m','4h'] as const) {
+  for(const frame of ['1m','5m','15m','1h'] as const) {
     const tile=watch.getByRole('region',{name:frameLabels[frame],exact:true});
     await expect(surface(tile)).toBeVisible();
   }
   const minutePlot=watch.getByRole('region',{name:'1м',exact:true});
-  const metrics=minutePlot.locator('header').getByRole('group',{name:'Показатели монеты'});
+  const metrics=watch.locator('.watch-heading').getByRole('group',{name:'Показатели монеты'});
   await expect(metrics.locator(':scope > span')).toHaveCount(6);
   await expect(metrics.getByText('5.32M')).toBeVisible();
   expect(await hasYellowMarkers(minutePlot)).toBe(false);
@@ -432,8 +448,8 @@ test('native timeframe candles render live, screener rules stay local, and cards
   await watch.getByLabel('Поиск монеты').fill('ETH');
   await table.getByRole('button',{name:'ETH',exact:true}).click();
   await expect(watch.getByRole('heading',{name:'ETHUSDT'})).toBeVisible();
-  await watch.getByRole('button',{name:'Развернуть 4 часа'}).click();
-  await expect(inspectorFrames.getByRole('button',{name:'4 часа',exact:true})).toHaveAttribute('aria-pressed','true');
+  await watch.getByRole('button',{name:'Развернуть 1 час'}).click();
+  await expect(inspectorFrames.getByRole('button',{name:'1 час',exact:true})).toHaveAttribute('aria-pressed','true');
   await expect(surface(inspector)).toBeVisible();
   expect(await hasYellowMarkers(inspector)).toBe(false);
   expect(await oiShare(inspector)).toBeCloseTo(await oiShare(fiveMinutePlot),2);

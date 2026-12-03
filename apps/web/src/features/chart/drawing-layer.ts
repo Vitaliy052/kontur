@@ -60,7 +60,8 @@ export function translateDrawing(target:DrawingTarget,dx:number,dy:number,timeAt
   return {...value,from,to};
 }
 
-export function createDrawingLayer(project:(p:Coordinate)=>Pixel|null,priceY:(price:string)=>number|null,rightEdge:()=>number) {
+export function createDrawingLayer(project:(p:Coordinate)=>Pixel|null,priceY:(price:string)=>number|null,rightEdge:()=>number,
+  colors:()=>typeof drawingColors=()=>drawingColors) {
   let drawings:Drawing[]=[];
   const previews=new Map<string,Drawing>();
   let redraw:(()=>void)|undefined;
@@ -112,7 +113,7 @@ export function createDrawingLayer(project:(p:Coordinate)=>Pixel|null,priceY:(pr
         const visibleShapes=shapes(right);
         hoveredId=draft?undefined:targetAt(visibleShapes,cursor,right)?.drawing.id;
         for(const {drawing,from,to} of visibleShapes) {
-          const color=drawingColors[drawing.value.color??'white'];
+          const color=colors()[drawing.value.color??'white'];
           const active=drawing.id===hoveredId||previews.has(drawing.id);
           paint(from,to,color,drawing.value.kind==='rectangle',active);
           if(!active||(drawing.value.kind!=='ray'&&drawing.value.kind!=='trend')) continue;
@@ -124,7 +125,7 @@ export function createDrawingLayer(project:(p:Coordinate)=>Pixel|null,priceY:(pr
           }
         }
         if(draft&&cursor&&cursor.x<=right) {
-          const color=drawingColors[draft.color];
+          const color=colors()[draft.color];
           context.globalAlpha=.72;
           const anchor=draft.from?project(draft.from):null;
           if(draft.kind==='ray') paint(cursor,{x:right,y:cursor.y},color,false);

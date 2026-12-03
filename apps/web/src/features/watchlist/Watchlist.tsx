@@ -1,10 +1,13 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import type {Exchange,WatchlistRow} from '../../../../../packages/contracts/src/market.ts';
 import {normalizeSymbolQuery} from '../../../../../packages/contracts/src/symbols.ts';
+import {chartFrames} from '../../../../../packages/contracts/src/time.ts';
 import type {ChartFrame} from '../../../../../packages/contracts/src/time.ts';
 import type {Chart} from '../../../../../packages/contracts/src/wire.ts';
 import {api} from '../../api.ts';
+import {ChartOptionPicker} from '../chart/ChartOptionPicker.tsx';
 import {InstrumentPlots} from '../chart/InstrumentPlots.tsx';
+import {CardMetrics} from '../screener/CardMetrics.tsx';
 import './watchlist.css';
 
 const columns=[
@@ -22,6 +25,21 @@ const empty:WatchlistRow[]=[];
 const decimal=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
 const signed=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2,signDisplay:'exceptZero'});
 const compact=new Intl.NumberFormat('ru-RU',{notation:'compact',maximumFractionDigits:1});
+const layoutKey='kontur.watch.chartLayout';
+const defaultFrames:readonly ChartFrame[]=['1m','5m','15m','1h'];
+const chartCounts=['1 график','2 графика','3 графика','4 графика']
+  .map((label,index)=>({value:index+1,label,shortLabel:String(index+1)}));
+
+function readChartLayout():{count:number;frames:ChartFrame[]} {
+  try{
+    const saved=JSON.parse(localStorage.getItem(layoutKey)??'null') as {count?:unknown;frames?:unknown}|null;
+    const count=chartCounts.find(option=>option.value===saved?.count)?.value??defaultFrames.length;
+    const frames=Array.isArray(saved?.frames)?saved.frames:[];
+    return {count,frames:defaultFrames.map((frame,index)=>
+      chartFrames.find(choice=>choice===frames[index])??frame)};
+  }catch{return {count:defaultFrames.length,frames:[...defaultFrames]};}
+}
+
 function readFavorites():string[] {
   try{
     const saved:unknown=JSON.parse(localStorage.getItem('kontur.watch.favorites')??'[]');
@@ -44,9 +62,10 @@ export function Watchlist({selected,onSelect,chart,onOpen,initialDepth}:{
   const [snapshot,setSnapshot]=useState<{exchange:Exchange;rows:WatchlistRow[]}>();
   const [query,setQuery]=useState('');
   const [favorites,setFavorites]=useState(readFavorites);
+  const [layout,setLayout]=useState(readChartLayout);
   const marked=useMemo(()=>new Set(favorites),[favorites]);
   const [onlyFavorites,setOnlyFavorites]=useState(false);
-  const [sort,setSort]=useState({column:'trades24h' as Column,asc:false});
+  const [sort,setSort]=useState({column:'natr5m' as Column,asc:false});
   const [minimum,setMinimum]=useState<Partial<Record<(typeof metrics)[number],string>>>({});
   const [error,setError]=useState('');
   const [copyStatus,setCopyStatus]=useState<{id:string;message:string}>();
@@ -93,6 +112,9 @@ export function Watchlist({selected,onSelect,chart,onOpen,initialDepth}:{
     if(!current&&visible.length) onSelect(visible[0].id);
   },[current,visible,onSelect]);
   useEffect(()=>{
+    try{localStorage.setItem(layoutKey,JSON.stringify(layout));}catch{/* Keep the current layout if browser storage is unavailable. */}
+  },[layout]);
+  useEffect(()=>{
     if(!copyStatus) return;
     const timer=setTimeout(()=>setCopyStatus(undefined),2000);
     return ()=>clearTimeout(timer);
@@ -120,9 +142,14 @@ export function Watchlist({selected,onSelect,chart,onOpen,initialDepth}:{
         <h1>{current?<button className="ticker watch-copy-ticker" type="button" title="Копировать тикер"
           onClick={()=>void copyTicker(current)}>{current.symbol}<span aria-hidden="true">⧉</span></button>:'Список наблюдения'}</h1>
         {current&&<span className="exchange">{current.exchange==='binance'?'Binance':'Bybit'}</span>}
+        {current&&<CardMetrics key={current.id} id={current.id} placement="header"/>}
         <span className="watch-copy-status" role="status">{copyStatus&&copyStatus.id===current?.id?copyStatus.message:''}</span>
+        <ChartOptionPicker label="Количество графиков" value={layout.count} options={chartCounts} end
+          onChange={count=>setLayout(previous=>({...previous,count}))}/>
       </div>
-      {current?<InstrumentPlots key={current.id} id={current.id} chart={chart} onOpen={onOpen} showMetrics initialDepth={initialDepth}/>:
+      {current?<InstrumentPlots key={current.id} id={current.id} chart={chart} onOpen={onOpen} initialDepth={initialDepth}
+        frames={layout.frames.slice(0,layout.count)} onFrameChange={(index,frame)=>setLayout(previous=>({...previous,
+          frames:previous.frames.map((saved,slot)=>slot===index?frame:saved)}))}/>:
         <div className="watch-placeholder">{snapshot?.exchange===exchange?'Выбери инструмент в списке':'Загружаю инструменты…'}</div>}
     </div>
     <aside className="watch-sidebar">

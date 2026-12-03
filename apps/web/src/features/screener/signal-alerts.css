@@ -1,7 +1,7 @@
-[data-signal-color="amber"]{--signal-accent:#ffc16e}
-[data-signal-color="mint"]{--signal-accent:#65dbb2}
-[data-signal-color="sky"]{--signal-accent:#7ebaff}
-[data-signal-color="lilac"]{--signal-accent:#c4a7fa}
+[data-signal-color="amber"]{--signal-accent:var(--alert-amber,#ffc16e)}
+[data-signal-color="mint"]{--signal-accent:var(--alert-mint,#65dbb2)}
+[data-signal-color="sky"]{--signal-accent:var(--alert-sky,#7ebaff)}
+[data-signal-color="lilac"]{--signal-accent:var(--alert-lilac,#c4a7fa)}
 .signal-card{position:relative}
 .signal-alert-ring{
   position:absolute;inset:0;z-index:1;border-radius:inherit;pointer-events:none;
@@ -42,17 +42,39 @@
 .signal-palette legend{padding:0;margin-bottom:8px;font-size:12px;color:var(--muted)}
 .signal-palette-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .signal-palette-options>label{min-width:0;padding:7px;border:1px solid var(--border);border-radius:8px;cursor:pointer}
-.signal-palette-options>label:has(:checked){border-color:#516678;background:#19232d}
+.signal-palette-options>label:has(:checked){border-color:var(--line-strong,#516678);background:var(--surface-raised,#19232d)}
 .signal-palette-name{display:flex;align-items:center;gap:5px;margin-bottom:7px;font-size:12px;font-weight:650}
 .signal-palette-name input{margin:0 2px 0 0}
 .signal-color-preview{display:block;overflow:hidden;border-radius:6px;background:var(--panel)}
 .signal-preview-heading{display:flex;gap:4px 9px;justify-content:space-between;align-items:center;flex-wrap:wrap;padding:6px 8px;font-size:10px}
 .signal-preview-heading b{font-size:11px}
 .signal-preview-chart{position:relative;display:flex;justify-content:space-around;align-items:flex-end;height:55px;padding:0 6px;
-  background:repeating-linear-gradient(0deg,transparent 0 12px,#29374477 12px 13px),
-    repeating-linear-gradient(90deg,transparent 0 28px,#29374477 28px 29px)}
-.signal-preview-chart i{position:relative;width:clamp(3px,3%,6px);color:#41d5a7;background:currentColor}
-.signal-preview-chart i.down{color:#f06e78}
+  background:repeating-linear-gradient(0deg,transparent 0 12px,var(--preview-grid,#29374477) 12px 13px),
+    repeating-linear-gradient(90deg,transparent 0 28px,var(--preview-grid,#29374477) 28px 29px)}
+.signal-preview-chart i{position:relative;width:clamp(3px,3%,6px);color:var(--positive,#41d5a7);background:currentColor}
+.signal-preview-chart i.down{color:var(--negative,#f06e78)}
 .signal-preview-chart i::before{position:absolute;content:"";width:1px;inset:-3px auto -3px 50%;background:currentColor}
 .signal-sound-enable{font-size:12px}
+.signal-notifications{
+  position:fixed;right:24px;bottom:24px;z-index:1000;display:flex;flex-direction:column;gap:10px;
+  width:min(340px,calc(100vw - 32px));pointer-events:none
+}
+.signal-toast{
+  display:flex;align-items:center;gap:14px;width:100%;padding:18px;text-align:left;pointer-events:auto;
+  border:1px solid color-mix(in srgb,var(--signal-accent) 45%,var(--border));border-radius:12px;
+  background:linear-gradient(110deg,color-mix(in srgb,var(--signal-accent) 9%,var(--panel)),var(--panel));
+  box-shadow:0 12px 40px var(--toast-shadow,#0007),inset 3px 0 var(--signal-accent)
+}
+.signal-toast:hover{border-color:var(--signal-accent);background:var(--surface-hover,#1b2630)}
+.signal-toast-icon{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:10px;
+  font-size:26px;color:var(--signal-accent);background:color-mix(in srgb,var(--signal-accent) 12%,transparent)}
+.signal-toast-copy{display:grid;gap:5px;min-width:0;overflow-wrap:anywhere}
+.signal-toast-copy strong{font-size:16px;letter-spacing:.025em}
+.signal-toast-copy>span{font-size:13px;color:var(--muted)}
+.signal-toast-arrow{margin-left:auto;color:var(--signal-accent);font-size:20px}
+@media(prefers-reduced-motion:no-preference){
+  .signal-toast{animation:signal-toast-enter .32s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes signal-toast-enter{from{transform:translateX(calc(100% + 24px));opacity:0}to{transform:translateX(0);opacity:1}}
+}
+@media(max-width:600px){.signal-notifications{right:16px;bottom:16px}}
 @media(max-width:850px){.signal-palette-options{grid-template-columns:repeat(2,minmax(0,1fr))}}
