@@ -1,0 +1,67 @@
+
+ RUN  v4.1.12 C:/Users/Программист/Desktop/scriner
+
+ ❯ tests/integration/price-alerts.test.ts (8 tests | 2 failed) 4856ms
+   × never queues a captured binding after same-chat disconnect/rebind changes its generation 437ms
+   × freezes and locks the valid binding generation while committing an event 466ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/price-alerts.test.ts > never queues a captured binding after same-chat disconnect/rebind changes its generation
+AssertionError: expected [ { …(3) } ] to deeply equal [ { telegram_chat_id: null, …(2) } ]
+
+- Expected
++ Received
+
+  [
+    {
+-     "telegram_chat_id": null,
++     "telegram_chat_id": "{\"chatId\":\"same-chat\",\"generation\":1}",
+      "telegram_generation": "0",
+-     "telegram_status": "skipped",
++     "telegram_status": "pending",
+    },
+  ]
+
+ ❯ tests/integration/price-alerts.test.ts:106:15
+    104|  await service.create({instrumentId,price:'100',telegram:true});await …
+    105|  const {rows}=await pool.query('SELECT telegram_chat_id,telegram_gener…
+    106|  expect(rows).toEqual([{telegram_chat_id:null,telegram_generation:'0',…
+       |               ^
+    107|  }finally{await pool.end();}
+    108| },20000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/integration/price-alerts.test.ts > freezes and locks the valid binding generation while committing an event
+AssertionError: expected [ { …(3) } ] to deeply equal [ { …(3) } ]
+
+- Expected
++ Received
+
+  [
+    {
+-     "telegram_chat_id": "same-chat",
+-     "telegram_generation": "2",
++     "telegram_chat_id": "{\"chatId\":\"same-chat\",\"generation\":2}",
++     "telegram_generation": "0",
+      "telegram_status": "pending",
+    },
+  ]
+
+ ❯ tests/integration/price-alerts.test.ts:116:15
+    114|  await service.create({instrumentId,price:'100',telegram:true});await …
+    115|  const {rows}=await pool.query('SELECT telegram_chat_id,telegram_gener…
+    116|  expect(rows).toEqual([{telegram_chat_id:'same-chat',telegram_generati…
+       |               ^
+    117|  }finally{await pool.end();}
+    118| },20000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 6 passed (8)
+   Start at  10:30:05
+   Duration  6.47s (transform 345ms, setup 0ms, import 970ms, tests 4.86s, environment 0ms)
+

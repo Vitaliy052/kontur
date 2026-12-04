@@ -1,0 +1,60 @@
+
+ RUN  v4.1.12 C:/Users/Программист/Desktop/scriner
+
+ ❯ tests/unit/market-read-cache.test.ts (3 tests | 2 failed) 17ms
+   × shares market-bar reads, invalidates a write and does not cache private markers 9ms
+   × expires successful bar reads so an external writer cannot leave a permanent stale result 2ms
+ ❯ tests/unit/price-ruler.test.ts (4 tests | 1 failed) 12ms
+   × does not present the entire chart turnover for invalid time coordinates 6ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/market-read-cache.test.ts > shares market-bar reads, invalidates a write and does not cache private markers
+AssertionError: expected "vi.fn()" to be called 1 times, but got 20 times
+ ❯ tests/unit/market-read-cache.test.ts:11:17
+      9|   const store=new Store({query} as unknown as Pool);
+     10|   const results=await Promise.all(Array.from({length:20},()=>store.bar…
+     11|   expect(query).toHaveBeenCalledTimes(1);
+       |                 ^
+     12|   expect(results[0][0].close).toBe('1');
+     13|   version=2;
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  tests/unit/market-read-cache.test.ts > expires successful bar reads so an external writer cannot leave a permanent stale result
+AssertionError: expected "vi.fn()" to be called 1 times, but got 2 times
+ ❯ tests/unit/market-read-cache.test.ts:35:17
+     33|   const query=vi.fn().mockResolvedValue({rows:[]});const store=new Sto…
+     34|   await store.bars('a',180000,20);await store.bars('a',180000,20);
+     35|   expect(query).toHaveBeenCalledTimes(1);
+       |                 ^
+     36|   clock.mockReturnValue(2001);await store.bars('a',180000,20);
+     37|   expect(query).toHaveBeenCalledTimes(2);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  tests/unit/price-ruler.test.ts > does not present the entire chart turnover for invalid time coordinates
+AssertionError: expected 100 to be null
+
+- Expected:
+null
+
++ Received:
+100
+
+ ❯ tests/unit/price-ruler.test.ts:29:62
+     27|
+     28| it('does not present the entire chart turnover for invalid time coordi…
+     29|   expect(rangeTurnover([{openAt:0,turnover:'100'}],NaN,NaN)).toBeNull(…
+       |                                                              ^
+     30| });
+     31|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  3 failed | 4 passed (7)
+   Start at  22:22:25
+   Duration  1.21s (transform 209ms, setup 0ms, import 575ms, tests 29ms, environment 0ms)
+

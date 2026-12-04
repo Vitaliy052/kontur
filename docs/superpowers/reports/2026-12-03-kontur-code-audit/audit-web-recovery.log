@@ -1,0 +1,15 @@
+
+Running 8 tests using 1 worker
+
+
+(node:13912) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[1/8] tests\e2e\bootstrap-retry.spec.ts:8:1 › recovers bootstrap after a transient failure and starts the feed at the recovered cursor
+[2/8] tests\e2e\bootstrap-retry.spec.ts:31:1 › expired bootstrap session returns to login without retrying
+[3/8] tests\e2e\bootstrap-retry.spec.ts:44:1 › cancels bootstrap retries when the user signs out during recovery
+[4/8] tests\e2e\chart-fallback.spec.ts:23:1 › only interrupted instruments use REST candles until a newer WebSocket trade arrives
+[5/8] tests\e2e\chart-fallback.spec.ts:99:1 › all watchlist timeframes share one live price for an instrument outside the screener feed
+[6/8] tests\e2e\signal-alerts.spec.ts:11:1 › previews alert choices and restarts the fading highlight on fresh signals
+[7/8] tests\e2e\signal-alerts.spec.ts:101:1 › notifies with sound on every other tab and opens the screener from the whole toast
+[8/8] tests\e2e\signal-alerts.spec.ts:163:1 › background alerts respect rules and exchange without replaying old or duplicate signals
+  8 passed (45.9s)

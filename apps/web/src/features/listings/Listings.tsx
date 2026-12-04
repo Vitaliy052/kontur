@@ -3,6 +3,7 @@ import type {FormEvent,ReactNode} from 'react';
 import type {Listing,ListingCalendar} from '../../../../server/src/listings/store.ts';
 import type {ListingExchange,ListingMarket,ListingStatus} from '../../../../server/src/listings/normalize.ts';
 import './listings.css';
+import {CopyTicker} from '../../components/CopyTicker.tsx';
 
 const utc=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'UTC'});
 const timeZone='Europe/Moscow';
@@ -46,7 +47,7 @@ function ListingDetails({item,archive,children}:{item:Listing;archive:boolean;ch
   return <article className="listing-box listing-info" aria-labelledby="selected-listing">
     <header>
       <span className="listing-exchange" data-exchange={item.exchange}>{exchange}</span>
-      <h2 id="selected-listing">{item.symbol}</h2>
+      <h2 id="selected-listing" aria-label={item.symbol}><CopyTicker symbol={item.symbol}/></h2>
       <p>{marketLabel[item.market]}</p>
     </header>
     <dl>
@@ -241,7 +242,7 @@ export function Listings({csrf}:{csrf:string}) {
         </div>}
         {[...dayGroups(visible,archive)].map(([day,{heading,rows}])=><div className="listing-day-group" key={day}>
           <h2 className="listing-day">{heading}</h2>
-          {rows.map(item=><button className="listing-row" key={item.id} aria-pressed={item.id===selected?.id} onClick={()=>select(item.id)}>
+          {rows.map(item=><div className="listing-row-wrap" key={item.id}><button className="listing-row" aria-label={'Открыть листинг '+item.symbol} aria-pressed={item.id===selected?.id} onClick={()=>select(item.id)}>
             <span className="listing-row-time"><strong>{item.startsAt===null?'—':times.format(item.startsAt)}</strong>
               <small>{item.startsAt===null?'Ожидается':'МСК'}</small></span>
             <span className="listing-pair"><strong>{item.symbol}</strong>
@@ -251,7 +252,7 @@ export function Listings({csrf}:{csrf:string}) {
               {item.status==='announced'&&item.startsAt===null?'Время уточняется':statusLabel[item.status]}
             </span>
             <span className="listing-arrow" aria-hidden="true">›</span>
-          </button>)}
+          </button><span className="listing-row-copy"><CopyTicker symbol={item.symbol}/></span></div>)}
         </div>)}
         <div className="listing-footer">
           {archive&&data&&(data.hasMoreArchive||offset>0)&&<nav className="listing-pages" aria-label="Страницы архива">

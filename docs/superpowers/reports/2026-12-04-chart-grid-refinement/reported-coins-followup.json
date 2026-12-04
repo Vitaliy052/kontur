@@ -1,0 +1,95 @@
+{
+  "observedAt": "2026-12-04T11:51:39.868Z",
+  "readOnly": true,
+  "limit": 100,
+  "rows": [
+    {
+      "id": "binance:usdt-perp:ZECUSDT",
+      "frame": "1m",
+      "count": 100,
+      "first": 1796379120000,
+      "last": 1796385060000,
+      "lastClose": "911.24",
+      "unavailable": false,
+      "local3mLast": 1796214960000,
+      "local3mClose": "806.44"
+    },
+    {
+      "id": "binance:usdt-perp:ZECUSDT",
+      "frame": "3m",
+      "count": 99,
+      "first": 1796367240000,
+      "last": 1796384880000,
+      "lastClose": "910.32",
+      "unavailable": false,
+      "local3mLast": 1796214960000,
+      "local3mClose": "806.44"
+    },
+    {
+      "id": "binance:usdt-perp:ZECUSDT",
+      "frame": "5m",
+      "count": 100,
+      "first": 1796355300000,
+      "last": 1796385000000,
+      "lastClose": "911.20",
+      "unavailable": false,
+      "local3mLast": 1796214960000,
+      "local3mClose": "806.44"
+    },
+    {
+      "id": "binance:usdt-perp:ZECUSDT",
+      "frame": "15m",
+      "count": 100,
+      "first": 1796295600000,
+      "last": 1796384700000,
+      "lastClose": "911.31",
+      "unavailable": false,
+      "local3mLast": 1796214960000,
+      "local3mClose": "806.44"
+    },
+    {
+      "id": "binance:usdt-perp:EVAAUSDT",
+      "frame": "1m",
+      "count": 100,
+      "first": 1796379120000,
+      "last": 1796385060000,
+      "lastClose": "2.707500",
+      "unavailable": false,
+      "local3mLast": 1796384880000,
+      "local3mClose": "2.678600"
+    },
+    {
+      "id": "binance:usdt-perp:EVAAUSDT",
+      "frame": "3m",
+      "count": 99,
+      "first": 1796367240000,
+      "last": 1796384880000,
+      "lastClose": "2.678600",
+      "unavailable": false,
+      "local3mLast": 1796384880000,
+      "local3mClose": "2.678600"
+    },
+    {
+      "id": "binance:usdt-perp:EVAAUSDT",
+      "frame": "5m",
+      "count": 100,
+      "first": 1796355300000,
+      "last": 1796385000000,
+      "lastClose": "2.707500",
+      "unavailable": false,
+      "local3mLast": 1796384880000,
+      "local3mClose": "2.678600"
+    },
+    {
+      "id": "binance:usdt-perp:EVAAUSDT",
+      "frame": "15m",
+      "count": 100,
+      "first": 1796295600000,
+      "last": 1796384700000,
+      "lastClose": "2.705400",
+      "unavailable": false,
+      "local3mLast": 1796384880000,
+      "local3mClose": "2.678600"
+    }
+  ]
+}

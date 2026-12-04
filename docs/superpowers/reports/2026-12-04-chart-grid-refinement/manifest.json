@@ -1,0 +1,460 @@
+{
+  "createdAt": "2026-12-04T11:57:56.001Z",
+  "baseRevision": "d3517e88ff02d8c13f451217885d2490a7ff63ad",
+  "note": "Dirty workspace contains earlier audit and price-alert implementation. Snapshot files show final source; full tracked patch includes earlier work and omits untracked additions represented by snapshots. No .env or owner dump included.",
+  "source": [
+    {
+      "file": "packages/contracts/src/chart-bars.ts",
+      "sha256": "3b2561e24695038315e66a9ec3ad906f0d562e047abf33136400b666f94f8c55",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\packages\\contracts\\src\\chart-bars.ts.snapshot"
+    },
+    {
+      "file": "packages/contracts/src/settings.ts",
+      "sha256": "1456e0464b0c2f79995ad2c91011458e1085160de31ec37f59ae3de3461ba219",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\packages\\contracts\\src\\settings.ts.snapshot"
+    },
+    {
+      "file": "apps/server/src/market/chart-history.ts",
+      "sha256": "c544a33e3242fd8f2f0df703e776d820b40b30a25d68ce3cd428ad819f2a623f",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\apps\\server\\src\\market\\chart-history.ts.snapshot"
+    },
+    {
+      "file": "apps/server/src/market/engine.ts",
+      "sha256": "9b81aeeb82949a28626856457fbd786b306b774680385fd5ba3acaebfe903aa5",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\apps\\server\\src\\market\\engine.ts.snapshot"
+    },
+    {
+      "file": "apps/web/src/features/chart/chart-data.ts",
+      "sha256": "848167a4ef1dab9e78c97e8b531107bac8dbb162cd75dd44913c178575b6fa2b",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\apps\\web\\src\\features\\chart\\chart-data.ts.snapshot"
+    },
+    {
+      "file": "apps/web/src/features/chart/MarketChart.tsx",
+      "sha256": "b3b1be09a015c2aee3b04539d10b27b0ba077878d7367b56ae22564ff5c16913",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\apps\\web\\src\\features\\chart\\MarketChart.tsx.snapshot"
+    },
+    {
+      "file": "apps/web/src/features/chart/ScreenerChart.tsx",
+      "sha256": "e0f9b0d6bef9043ca5a5e322bc4a449ba31015c9ff3d1d64f039a85f517d41fe",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\apps\\web\\src\\features\\chart\\ScreenerChart.tsx.snapshot"
+    },
+    {
+      "file": "apps/web/src/features/chart/use-chart-history.ts",
+      "sha256": "371bbd925a7a84c8de3fb66c6533b7c63b1c618b1872e18f97471d73440c24e7",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\apps\\web\\src\\features\\chart\\use-chart-history.ts.snapshot"
+    },
+    {
+      "file": "apps/web/src/features/chart/use-chart-fallback.tsx",
+      "sha256": "deee79c57ac07bd49b72ddca971ce89f68e173872ed4404c476d08a61a877051",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\apps\\web\\src\\features\\chart\\use-chart-fallback.tsx.snapshot"
+    },
+    {
+      "file": "apps/web/src/features/chart/InstrumentPanel.tsx",
+      "sha256": "b2e98bcc46a4e4501651e2118a1d1bf66df000bee764ef14cf9cb1f994bf6061",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\apps\\web\\src\\features\\chart\\InstrumentPanel.tsx.snapshot"
+    },
+    {
+      "file": "apps/web/src/features/chart/ExpandedInstrument.tsx",
+      "sha256": "7819dfc4a6097c23c4dd1bf06e1f7808d9fbfc154e9bfdb14bf2aa543b394fdb",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\apps\\web\\src\\features\\chart\\ExpandedInstrument.tsx.snapshot"
+    },
+    {
+      "file": "apps/web/src/features/chart/InstrumentPlots.tsx",
+      "sha256": "40e769043856a379ca429e901dafb09f438395f2a29569d6227c0d570a756d3a",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\apps\\web\\src\\features\\chart\\InstrumentPlots.tsx.snapshot"
+    },
+    {
+      "file": "apps/web/src/features/settings/Settings.tsx",
+      "sha256": "8f5249ffa1af521c31f553f5363e8a317528c4ac29eaa157e1b32113f76b524b",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\apps\\web\\src\\features\\settings\\Settings.tsx.snapshot"
+    },
+    {
+      "file": "apps/web/src/features/market-grid/MarketGrid.tsx",
+      "sha256": "b856a016b64246aaee5a4ab6f29695fe4c085b73a2de453aac57c389993e373a",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\apps\\web\\src\\features\\market-grid\\MarketGrid.tsx.snapshot"
+    },
+    {
+      "file": "apps/web/src/features/market-grid/market-grid.css",
+      "sha256": "d53436d12854a90bc4f8086282ca193cfc0fc7255213849dca606d7cc54e6eac",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\apps\\web\\src\\features\\market-grid\\market-grid.css.snapshot"
+    },
+    {
+      "file": "apps/web/src/features/market-grid/use-market-grid.ts",
+      "sha256": "67c130f0c1578335969a54dcfb85b74417c143d98a3f3ed51cbd541a2b05198c",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\apps\\web\\src\\features\\market-grid\\use-market-grid.ts.snapshot"
+    },
+    {
+      "file": "apps/web/src/features/watchlist/Watchlist.tsx",
+      "sha256": "16d39ce9a465a79e67a70d4fc7612d7da2ae76cd715eba095ef0ae0abef325ab",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\apps\\web\\src\\features\\watchlist\\Watchlist.tsx.snapshot"
+    },
+    {
+      "file": "apps/web/src/features/watchlist/watchlist.css",
+      "sha256": "8d12c5479e69be14e7ebd4bdf12e956d5a5dc9058c361892f4981227658d0b11",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\apps\\web\\src\\features\\watchlist\\watchlist.css.snapshot"
+    },
+    {
+      "file": "apps/web/src/notification-audio.ts",
+      "sha256": "97a4eeec1fa300e9e8401b2a0e8350b6df6c2e79ca669aece831fd774fbfde1c",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\apps\\web\\src\\notification-audio.ts.snapshot"
+    },
+    {
+      "file": "apps/web/src/components/VolumeSlider.tsx",
+      "sha256": "367af5da32f42aa53b97a7cd2ade35f047a0dffe258d39ada6f35984806b44f6",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\apps\\web\\src\\components\\VolumeSlider.tsx.snapshot"
+    },
+    {
+      "file": "apps/web/src/components/volume-slider.css",
+      "sha256": "e37f2a74379a6df55bc866edb345d72184013950940d0689359bfcdfcb40e3c2",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\apps\\web\\src\\components\\volume-slider.css.snapshot"
+    },
+    {
+      "file": "apps/web/src/features/screener/SignalAlerts.tsx",
+      "sha256": "3242ab9fe71a8cb514967e69b59f34a206166c8acd61981b3bad9422ed07a2c4",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\apps\\web\\src\\features\\screener\\SignalAlerts.tsx.snapshot"
+    },
+    {
+      "file": "apps/web/src/features/price-alerts/PriceAlerts.tsx",
+      "sha256": "ce7416680a7c4bd78b31166ef1803070e03632c72d4202cb7d74dfde6afb6bcd",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\apps\\web\\src\\features\\price-alerts\\PriceAlerts.tsx.snapshot"
+    },
+    {
+      "file": "apps/web/src/main.tsx",
+      "sha256": "724c03905eff758683e31dd66e20787f5004cf614a4ef6c3b317c2fa02981fea",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\apps\\web\\src\\main.tsx.snapshot"
+    },
+    {
+      "file": "tests/unit/chart-discontinuity.test.ts",
+      "sha256": "89d3a35a721e7f90d233e3d4afd7931c72743ec45cc5a8c78321573d46866f4d",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\tests\\unit\\chart-discontinuity.test.ts.snapshot"
+    },
+    {
+      "file": "tests/unit/chart-history-refresh.test.ts",
+      "sha256": "c14d97081053218b00786cd3dbfffa2c19e7d7cfa6a4b1b92aa74c9f0f93c38d",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\tests\\unit\\chart-history-refresh.test.ts.snapshot"
+    },
+    {
+      "file": "tests/unit/notification-audio.test.ts",
+      "sha256": "4fd8c4ef187ce2dc8dbdadade4719bc3856b36bf8590c3481a04eaa93765e992",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\tests\\unit\\notification-audio.test.ts.snapshot"
+    },
+    {
+      "file": "tests/contract/workspace-market.test.ts",
+      "sha256": "ee68909f4d510cfb2ff1d11398386df0df21817c1b91273a61f2ebdf02984b48",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\tests\\contract\\workspace-market.test.ts.snapshot"
+    },
+    {
+      "file": "tests/integration/workspace-market.test.ts",
+      "sha256": "c5a72da0727d787ce935bf6ba7c16b90f0ad478f34ae224142771886f13a0138",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\tests\\integration\\workspace-market.test.ts.snapshot"
+    },
+    {
+      "file": "tests/e2e/chart-gaps.spec.ts",
+      "sha256": "48fecc25ec1e1e8b4044c4da28db6d072612e9cf2610d1d49655cd6361d55ca5",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\tests\\e2e\\chart-gaps.spec.ts.snapshot"
+    },
+    {
+      "file": "tests/e2e/chart-preferences.spec.ts",
+      "sha256": "74dd256dec79cd95b171467890cff0333885a82d1b874a3a986a1df59732ce71",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\tests\\e2e\\chart-preferences.spec.ts.snapshot"
+    },
+    {
+      "file": "tests/e2e/compact-grid-layout.spec.ts",
+      "sha256": "48d0d483fb842272eecd258d13c444d2fd7a82452edd0e115f6d037ca43e7464",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\tests\\e2e\\compact-grid-layout.spec.ts.snapshot"
+    },
+    {
+      "file": "tests/e2e/volume-slider.spec.ts",
+      "sha256": "b9c57b472f866813dee1fa635558089fe657946e32bc45d977ec78f1a0ca4a6c",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\tests\\e2e\\volume-slider.spec.ts.snapshot"
+    },
+    {
+      "file": "tests/e2e/market-grid.spec.ts",
+      "sha256": "563bdf6c4a526a0a3e42bcee4644d3245fbad7092bc7eb64722cfc18d89225ad",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\tests\\e2e\\market-grid.spec.ts.snapshot"
+    },
+    {
+      "file": "tests/e2e/screener-controls.spec.ts",
+      "sha256": "6a47e89d3bb334b6d5a94b54bafc739a46d2dec50107d7cafd2668337b7ec8ce",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\tests\\e2e\\screener-controls.spec.ts.snapshot"
+    },
+    {
+      "file": "tests/e2e/vertical.spec.ts",
+      "sha256": "22ecb489b2120d80f644e6698cd8436f6e0c89feac52f1f2f308ee27940a56ec",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\tests\\e2e\\vertical.spec.ts.snapshot"
+    },
+    {
+      "file": "tests/e2e/watchlist-depth.spec.ts",
+      "sha256": "359471bb3c249b22f56d6908a4d4df2f99feb3db64a94ee23911adb4c669972b",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\tests\\e2e\\watchlist-depth.spec.ts.snapshot"
+    },
+    {
+      "file": "tools/replay/check-browser.ts",
+      "sha256": "29a9d659c29c49b8b0a13ec0059a381de7e6bb99707c3ecd699d3267eabcdd65",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\tools\\replay\\check-browser.ts.snapshot"
+    },
+    {
+      "file": "tools/replay/check-suite.ts",
+      "sha256": "d77be5b9520900d59c76712c36ba314a0c77c796d9ee263d8dee173d0198be82",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\tools\\replay\\check-suite.ts.snapshot"
+    },
+    {
+      "file": "docs/superpowers/specs/2026-12-04-chart-grid-refinement.md",
+      "sha256": "0e1f2922527080a36f604d78bdfe0a40d76b2932d325fa9c35f104cc5d8f04a4",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\docs\\superpowers\\specs\\2026-12-04-chart-grid-refinement.md.snapshot"
+    },
+    {
+      "file": "docs/superpowers/plans/2026-12-04-chart-grid-refinement.md",
+      "sha256": "fb49a3d388ba6a54fad6b947a6727b397b7354cb19d9140be8fe4d10b3949b89",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-grid-refinement\\source\\docs\\superpowers\\plans\\2026-12-04-chart-grid-refinement.md.snapshot"
+    }
+  ],
+  "evidence": [
+    {
+      "file": "all-instruments-coverage.json",
+      "sha256": "77bdc6e24fc60a39fbc1a812728ef35b4e5b4fa88996beadaf0fe618302d2676",
+      "bytes": 165800
+    },
+    {
+      "file": "audio-green.log",
+      "sha256": "cd4cadce9e00e32a4cfa12922650e534211cbed439dd6357cfbc918f315d461e",
+      "bytes": 240
+    },
+    {
+      "file": "audio-red.log",
+      "sha256": "854bd3226f5f87357a8cf03089015b2fbaee8257a968a56a91f6e9000518b9e1",
+      "bytes": 1249
+    },
+    {
+      "file": "backup.log",
+      "sha256": "555918245400f8f9b3db2c6c9400a99a3990d5e3e7c4c042b8f6590d243c3173",
+      "bytes": 299
+    },
+    {
+      "file": "build.log",
+      "sha256": "3ec095fe4c6ef2581b42bb4e9d77104c3d029527df9292df6341866ac90599da",
+      "bytes": 923
+    },
+    {
+      "file": "chart-diagnosis.txt",
+      "sha256": "34e0f194257608745f6510262f81789f97457610ad1c64024f80152731d6d919",
+      "bytes": 3718
+    },
+    {
+      "file": "diagnose-all-instruments.mjs",
+      "sha256": "4b23fedca1cd4531074030fb83a469319433d876c1a93701834eae42cbcfd8c1",
+      "bytes": 1601
+    },
+    {
+      "file": "diagnose-public-market.mjs",
+      "sha256": "dab96f5154702b7d2f94c8380fa0aa6b422af6093f15d7dd2c65d7c60029992d",
+      "bytes": 2374
+    },
+    {
+      "file": "diff-check.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "file": "diff-warnings.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "file": "e2e-final.log",
+      "sha256": "4cf93988ab4f6fbabcb8f8bb512671b7eed2e16c74a156daf34b0336e6e8b2cf",
+      "bytes": 7770
+    },
+    {
+      "file": "e2e-followup.log",
+      "sha256": "4f87227278d1a44f0b4c237f32672bba9a7ac5a2d22542ecaac5819db755bb75",
+      "bytes": 650
+    },
+    {
+      "file": "e2e-initial.log",
+      "sha256": "d74cab544eb7440c934a2fa0addad4c6d10fa5d3bdecd859083f2888f279c97a",
+      "bytes": 11098
+    },
+    {
+      "file": "engine-native-matrix.json",
+      "sha256": "7780fa317a15965112924517cde6d54d72df720f048df02a37c8fa1e90bfc857",
+      "bytes": 7205
+    },
+    {
+      "file": "engine-native-matrix.log",
+      "sha256": "6780b0f4da76453685cb76d86ec08aeb4916510057b64a8b7f1f1aa6fa2763ea",
+      "bytes": 95
+    },
+    {
+      "file": "engine-native-recheck.json",
+      "sha256": "56bb49c53e331bc285c026e0ddb1b0fd70f927be97671d6848c7bcdcf5ddf677",
+      "bytes": 2157
+    },
+    {
+      "file": "engine-native-recheck.log",
+      "sha256": "e19f833b9ccf27714a89ca90f2a6ba5e40be4a2608e3e0ceda302ffc77bdaa31",
+      "bytes": 94
+    },
+    {
+      "file": "final-suite.log",
+      "sha256": "ef0be29c2e1d60cfeaad76e67d6b0fb65cb2e33a6d0cbb860e8e6b391ae7745d",
+      "bytes": 307
+    },
+    {
+      "file": "gap-binance.png",
+      "sha256": "0fea39d1183743373751cfb518fe48c7a2835dde9e55729b1669652f3ff7ed23",
+      "bytes": 9832
+    },
+    {
+      "file": "gap-bybit.png",
+      "sha256": "564f1d2c5629527e9b8de102f2f5d4cd95bbda67250e51f4aa6349471ccc99d8",
+      "bytes": 9841
+    },
+    {
+      "file": "gaps-browser-green.log",
+      "sha256": "e1f2704e271be4b87fe41b9a699e299f5bc6d7d971150549819b70a6d9b05571",
+      "bytes": 439
+    },
+    {
+      "file": "gaps-browser-red.log",
+      "sha256": "e1b42737018fa687ff9e308a62189146e035719b0dbd27182847d080298417d6",
+      "bytes": 3024
+    },
+    {
+      "file": "grid-1280-bounds.json",
+      "sha256": "6c466fea6961f348a9482f7b2769f54cde07ba64e97903fe9efab8dad22d6fc3",
+      "bytes": 8692
+    },
+    {
+      "file": "grid-1280.png",
+      "sha256": "23aabb6b6453111a5befa0ae9edccc14a9eb5a9c95e2eddf4f2279e1fd97c5d1",
+      "bytes": 59757
+    },
+    {
+      "file": "grid-1500-bounds.json",
+      "sha256": "cbd1be226b57a7aff6775ece7f1713fd96174592971ec344c41a0f1cec9d1da1",
+      "bytes": 9229
+    },
+    {
+      "file": "grid-1500.png",
+      "sha256": "7a290ced08636434633045e7e9e7705affbe42b2550fa5dcc2997765b6f43b37",
+      "bytes": 74349
+    },
+    {
+      "file": "grid-380-bounds.json",
+      "sha256": "cda5df5088abd5f6fd772591a5e4fca1e1d04f934f91cc4dbc4ed9f0e15eeb2f",
+      "bytes": 8471
+    },
+    {
+      "file": "grid-380.png",
+      "sha256": "43a421d7d5c21797700e349a4c7b51876ded0ada12c812dafffac9106e735751",
+      "bytes": 106092
+    },
+    {
+      "file": "local-build.log",
+      "sha256": "c97cbf1c0816b13ac6273c47d7a9914a4ba1d439ed57d4e35bf9c616b658b8fd",
+      "bytes": 696
+    },
+    {
+      "file": "local-smoke.log",
+      "sha256": "e6329e104e1678e25db7b0518d70adac1e010e4f9539b047d18aad793307fd4d",
+      "bytes": 158
+    },
+    {
+      "file": "owner-backup.json",
+      "sha256": "3290f43fdb29fd1d5143e69a0d29b6c41cb55dcd668b56d41305f78c25eb68a9",
+      "bytes": 323
+    },
+    {
+      "file": "owner-preservation.json",
+      "sha256": "f48f8157b8e8eafcfcbfbfb3a1ca2c72de49649bfbb8659e96108119bd4bef87",
+      "bytes": 1516
+    },
+    {
+      "file": "public-market-diagnostics.json",
+      "sha256": "c561f375b5d8c55d4feefef0c33cc9635ad751e3694b9b584675a59acc19c39c",
+      "bytes": 3607
+    },
+    {
+      "file": "public-matrix-summary.json",
+      "sha256": "92b92573b72ec3abfcc1b207b9ead4624f01b9f231e48a1a77ca8ad14e74ff8e",
+      "bytes": 6066
+    },
+    {
+      "file": "replay-browser.log",
+      "sha256": "cc2c3fea21d72448675b6937b6d6cade9a83114e39ed99cba69b99ba1f73bef1",
+      "bytes": 844
+    },
+    {
+      "file": "reported-coins-followup.json",
+      "sha256": "33a40f12cca315eb9e0dbb27ba7cce37d164a5677d1309965f762877f3393cfe",
+      "bytes": 2342
+    },
+    {
+      "file": "reported-coins-followup.log",
+      "sha256": "e10442f57e2ed51996b6bf39ae23fa207c83e12767baedf04e6e670407e91e53",
+      "bytes": 97
+    },
+    {
+      "file": "slider-green.log",
+      "sha256": "0c699690f6902e06cbe7f50e3c80db629958cb0d70888169828fc98295de17b5",
+      "bytes": 338
+    },
+    {
+      "file": "slider-red.log",
+      "sha256": "95aa75c5cbcaa2689a115cf6e4c183536b7177f97a1e022141eccdfcce5c56de",
+      "bytes": 1624
+    },
+    {
+      "file": "typecheck-final.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "file": "typecheck-integration.log",
+      "sha256": "e39e5f734cd68c079e43e8c26503b6279d83145c63c4897079be9ac4470e4125",
+      "bytes": 110
+    },
+    {
+      "file": "upstream-check.log",
+      "sha256": "aea1c282faaf02b4aa59fee88856341fd1201940797f121f63b6a6267dedf7dd",
+      "bytes": 749
+    },
+    {
+      "file": "validate-engine-native.mjs",
+      "sha256": "9068d37ee94111018b4ea26681dc0eedbf6e19abcb2b4637059813102852e5b8",
+      "bytes": 2708
+    },
+    {
+      "file": "volume-controls.png",
+      "sha256": "a93db69b3171c9f9d15dcc3e1f6e2b86d6d249c9e2e8a006dd5ef02b994a7f75",
+      "bytes": 85371
+    },
+    {
+      "file": "watchlist-1280.png",
+      "sha256": "313c5f79492c75dccd8261ca90cce5aff7cc828beb751f51080bba6833c2a10d",
+      "bytes": 52920
+    },
+    {
+      "file": "watchlist-380.png",
+      "sha256": "a3ae0ddb0ec892922b9eb5103a18f724d66706ea6de40082f939b33a6175491d",
+      "bytes": 57654
+    },
+    {
+      "file": "zec-engine-3m.json",
+      "sha256": "b1d3abd91d2f31a18bfa42657ec2a343ba8bc8e7006821c1fa4b02152a62fdeb",
+      "bytes": 375
+    },
+    {
+      "file": "zec-engine-3m.log",
+      "sha256": "b87ae2ef768f3abc66b4cf315155cb7f9a82017ede26910237679e6c3206c669",
+      "bytes": 87
+    },
+    {
+      "file": "zec-native-3m.log",
+      "sha256": "52cce1cc9f3dd74e1ca0bb72302f8584e3ce5257ea8a9994fc199643f056b870",
+      "bytes": 121
+    }
+  ],
+  "patchSha256": "5d4435cc1093173e5052bd3bbaa8a8e0cdc62b16d8a3432ca0f03d5fd8702177"
+}

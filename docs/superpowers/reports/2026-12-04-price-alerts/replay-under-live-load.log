@@ -1,0 +1,33 @@
+{"origin":"http://127.0.0.1:4196","schema":"stage1_e2e_9613ab97a77e","synthetic":true,"externalExchangeRequests":0}
+
+Running 4 tests using 1 worker
+
+
+(node:5760) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[1/4] tests\e2e\crosshair.spec.ts:29:1 › the free crosshair follows each pixel in tiles and expanded panes
+[2/4] tests\e2e\price-alerts-replay.spec.ts:4:1 › real PostgreSQL crossing delivers one price toast and remains silent after reload
+[3/4] tests\e2e\vertical.spec.ts:33:1 › ruler includes both selected candles in the turnover and leaves chart padding empty
+  1) tests\e2e\vertical.spec.ts:33:1 › ruler includes both selected candles in the turnover and leaves chart padding empty 
+
+    Error: Timeout 5000ms exceeded while waiting on the predicate
+
+      74 |   });
+      75 |   await expect(plot).toBeVisible();
+    > 76 |   await expect.poll(async()=> (await columns()).length).toBe(3);
+         |                                                         ^
+      77 |   const [left,middle,right]=await columns();
+      78 |   const area=(await plot.boundingBox())!;
+      79 |   const y=area.y+area.height*.37,padding=right+(right-middle)*1.5;
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\vertical.spec.ts:76:57
+
+    Error Context: test-results\vertical-ruler-includes-bo-7b577--leaves-chart-padding-empty\error-context.md
+
+
+(node:18788) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[4/4] tests\e2e\vertical.spec.ts:91:1 › private dashboard renders the replayed Binance signal and candlestick chart
+  1 failed
+    tests\e2e\vertical.spec.ts:33:1 › ruler includes both selected candles in the turnover and leaves chart padding empty 
+  3 passed (2.4m)

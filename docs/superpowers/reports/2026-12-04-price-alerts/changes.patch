@@ -1,0 +1,1458 @@
+diff --git a/.env.example b/.env.example
+index bb36fe0..e59600e 100644
+--- a/.env.example
++++ b/.env.example
+@@ -3,6 +3,8 @@ HOST=127.0.0.1
+ PORT=4178
+ PUBLIC_ORIGIN=http://127.0.0.1:4178
+ KONTUR_MODE=live
++# Создайте отдельного бота через @BotFather. Секрет задаётся только на сервере.
++# TELEGRAM_BOT_TOKEN=
+ # Только для Node на хосте. Compose собирает DATABASE_URL для внутренней сети.
+ # DATABASE_URL=postgresql://kontur:CHANGE_ME@127.0.0.1:5432/kontur
+ # OWNER_PASSWORD_HASH='Вставить хеш из pnpm owner:hash'
+diff --git a/apps/server/src/api/app.ts b/apps/server/src/api/app.ts
+index 9a6c934..f132357 100644
+--- a/apps/server/src/api/app.ts
++++ b/apps/server/src/api/app.ts
+@@ -11,6 +11,8 @@ import type {Bar,Exchange,SourceState} from '../../../../packages/contracts/src/
+ import type {Bootstrap,Chart,LiqPoint,OiPoint,ServerMessage,Signal} from '../../../../packages/contracts/src/wire.ts';
+ import {checkPassword, hashFormat} from '../auth/hash.ts';
+ 
++import type {PriceAlertEvent} from '../../../../packages/contracts/src/price-alerts.ts';
++
+ export type Session = {expiresAt:number; csrf:string};
+ export type SessionStore = {
+   saveSession(hash:string, session:Session):Promise<void>;
+@@ -40,6 +42,7 @@ export function createApp(options:{origin:string;ownerHash:string;secureCookie:b
+   const app=Fastify({bodyLimit:128*1024});
+   const wss=new WebSocketServer({noServer:true,maxPayload:8192});
+   const peers=new Map<WebSocket,Peer>();
++  const upgrades=new Map<string,Set<import('node:stream').Duplex>>();
+   const attempts=new Map<string,{at:number;count:number}>();
+   let verifying=0;
+   void app.register(cookie);
+@@ -110,6 +113,7 @@ export function createApp(options:{origin:string;ownerHash:string;secureCookie:b
+   app.post('/api/logout',async (request,reply) => {
+     const token=request.cookies[sessionKey]!;
+     await options.sessions?.deleteSession(cookieDigest(token));
++    for(const socket of upgrades.get(token)??[])socket.destroy();
+     for (const [ws,peer] of peers) if (peer.token===token) ws.close(1008,'Session revoked');
+     return reply.clearCookie(sessionKey,{path:'/'}).send({ok:true});
+   });
+@@ -146,7 +150,14 @@ export function createApp(options:{origin:string;ownerHash:string;secureCookie:b
+     if (req.url!=='/ws') return reject('404 Not Found');
+     if (req.headers.origin!==options.origin) return reject('403 Forbidden');
+     const token=(req.headers.cookie??'').split(';').map(x=>x.trim()).find(x=>x.startsWith(sessionKey+'='))?.slice(sessionKey.length+1);
++    if(!token||!/^[0-9a-f]{64}$/.test(token))return reject('401 Unauthorized');
++    const pending=upgrades.get(token)??new Set<import('node:stream').Duplex>();
++    upgrades.set(token,pending);pending.add(socket);
++    const cleanup=()=>{pending.delete(socket);if(!pending.size&&upgrades.get(token)===pending)upgrades.delete(token);};
++    socket.once('close',cleanup);
+     void getSession(token).then(session => {
++      cleanup();socket.off('close',cleanup);
++      if(socket.destroyed)return;
+       if (!session || !token) return reject('401 Unauthorized');
+       if (peers.size>=16) return reject('503 Service Unavailable');
+       wss.handleUpgrade(req,socket,head,ws => {
+@@ -197,7 +208,7 @@ export function createApp(options:{origin:string;ownerHash:string;secureCookie:b
+           })().catch(()=>ws.close(1011,'Subscription unavailable'));
+         });
+       });
+-    }).catch(()=>reject('503 Service Unavailable'));
++    }).catch(()=>{cleanup();if(!socket.destroyed)reject('503 Service Unavailable');});
+   });
+   const heartbeat=setInterval(()=>{
+     for(const [ws,peer] of peers) {
+@@ -208,11 +219,18 @@ export function createApp(options:{origin:string;ownerHash:string;secureCookie:b
+   },30_000).unref();
+   app.addHook('preClose',async () => {
+     clearInterval(heartbeat);
++    for(const pending of upgrades.values())for(const socket of pending)socket.destroy();
+     for(const ws of peers.keys()) ws.terminate();
+     wss.close();
+   });
+ 
+   return Object.assign(app,{
++    publishPriceAlert(event:PriceAlertEvent) {
++      for(const [ws,peer] of peers) if(peer.subscribed) send(ws,{type:'price-alert.created',event});
++    },
++    publishPriceAlertChange(alertId?:string) {
++      for(const [ws,peer] of peers) if(peer.subscribed) send(ws,{type:'price-alert.changed',...(alertId?{alertId}:{})});
++    },
+     publishSignal(signal:Signal) {
+       for(const [ws,peer] of peers) {
+         if(peer.catchingUp) {
+diff --git a/apps/server/src/main.ts b/apps/server/src/main.ts
+index 5f10e80..f84b006 100644
+--- a/apps/server/src/main.ts
++++ b/apps/server/src/main.ts
+@@ -20,6 +20,7 @@ import {createInstrumentMetrics} from './market/instrument-metrics.ts';
+ import type {Adapter} from './exchanges/adapter.ts';
+ import {frameBucket,frameMs} from '../../../packages/contracts/src/time.ts';
+ import type {Bar} from '../../../packages/contracts/src/market.ts';
++import {installPriceAlertServices} from './price-alerts/install.ts';
+ 
+ const host=process.env.HOST??'127.0.0.1';
+ const port=Number(process.env.PORT??4178);
+@@ -90,6 +91,7 @@ const app=createApp({origin,ownerHash,secureCookie,sessions:store,ready:async()=
+   feed:(...args)=>store.feed(...args),feedCursor:()=>store.feedCursor(),
+ }});
+ engine=new Engine(store,await store.currentSettings(),app);
++const {telegram}=await installPriceAlertServices(app,engine,pool,process.env.TELEGRAM_BOT_TOKEN);
+ if(mode==='live') await store.pruneSignals(Date.now());
+ await engine.recover();
+ const trace=mode==='live'&&process.env.KONTUR_RECORD_PATH
+@@ -108,6 +110,8 @@ await app.register(staticFiles,{root:webRoot,cacheControl:true,maxAge:0});
+ await app.listen({host,port});
+ console.log('Контур · '+origin+' · '+mode);
+ if(mode==='live') listings.start();
++const telegramWork=mode==='live'?telegram.start(stop.signal):Promise.resolve();
++void telegramWork.catch(()=>console.error('Telegram: фоновая задача остановилась'));
+ const background=mode==='replay' ? (async()=>{
+   await sleep(Number(process.env.REPLAY_DELAY_MS??7000),undefined,{signal:stop.signal});
+   await runReplay(engine,{startAt:process.env.REPLAY_START_AT?Number(process.env.REPLAY_START_AT):bucket(Date.now()),
+@@ -142,6 +146,7 @@ async function shutdown() {
+   stop.abort();
+   clearInterval(ticker);
+   await background.catch(()=>{});
++  await telegramWork.catch(()=>{});
+   await maintenance;
+   await engine.maintenance(Date.now(),false).catch(()=>{});
+   engine.clearOutput();
+diff --git a/apps/server/src/market/engine.ts b/apps/server/src/market/engine.ts
+index f12b190..12c424b 100644
+--- a/apps/server/src/market/engine.ts
++++ b/apps/server/src/market/engine.ts
+@@ -16,6 +16,8 @@ import type {ArchiveSource,NativeChartSource} from './chart-history.ts';
+ import {frameBucket,frameMs} from '../../../../packages/contracts/src/time.ts';
+ import type {ChartFrame} from '../../../../packages/contracts/src/time.ts';
+ 
++import type {PriceAlertService} from '../price-alerts/service.ts';
++
+ type InstrumentState = {
+   candles:CandleSeries; episode:number|null; baseline:ReturnType<typeof volumeBaseline>; baselineAt:number;
+   rules:RuleState; scanning:boolean; pumpBlocked:boolean;
+@@ -32,6 +34,7 @@ export class Engine {
+   readonly sources:Partial<Record<Exchange,SourceState>>={};
+   readonly store:Store;
+   readonly metrics=new MarketMetrics();
++  priceAlerts?:PriceAlertService;
+   settings:SettingsVersion;
+   workspaceRevision=0;
+   private states=new Map<string,InstrumentState>();
+@@ -119,12 +122,14 @@ export class Engine {
+     });
+   }
+   drop(id:string) {
++    this.priceAlerts?.reset([id]);
+     this.states.delete(id);
+     const pending=this.barOutput.get(id);
+     if(pending) clearTimeout(pending.timer);
+     this.barOutput.delete(id);
+   }
+   reset(exchange:Exchange,at:number,ids?:string[]) {
++    this.priceAlerts?.reset(ids??exchange);
+     this.trace?.write({kind:'gap',at,exchange,ids});
+     const affected=ids?new Set(ids):undefined;
+     for(const [id,state] of this.states) if(id.startsWith(exchange+':')&&(!affected||affected.has(id))) {
+@@ -138,6 +143,12 @@ export class Engine {
+       if(pump) this.pumps.set(id,{...pump,coverageGap:true});
+     }
+   }
++  resetLiquidations(exchange:Exchange,at:number,ids:string[]) {
++    return this.serial(async ()=>{
++      this.trace?.write({kind:'gap',at,exchange,ids,scope:'liq'});
++      for(const id of ids) if(id.startsWith(exchange+':')) this.states.get(id)?.rules.resetLiquidations(at);
++    });
++  }
+   clearOutput() {
+     this.metrics.close();
+     for(const {timer} of this.barOutput.values()) clearTimeout(timer);
+@@ -222,6 +233,7 @@ export class Engine {
+     });
+   }
+   private async process(input:MarketObservation) {
++    if(input.kind==='trade') await this.priceAlerts?.observe(input);
+     const state=this.states.get(input.instrumentId);
+     if(!state) return;
+     if(input.kind==='trade') {
+@@ -256,7 +268,11 @@ export class Engine {
+     if(!bars.length) return false;
+     for(const bar of bars) this.publish(trade.instrumentId,bar);
+     const closed=bars.filter(bar=>bar.final);
+-    if(closed.length) await this.store.saveBars(trade.instrumentId,closed);
++    if(closed.length) {
++      await this.store.saveBars(trade.instrumentId,closed);
++      // Late trades can correct the preceding baseline without rolling this candle.
++      state.baselineAt=-1;
++    }
+     const current=state.candles.current;
+     if(!current || current.openAt!==bucket(trade.eventAt)) return false;
+     if(current.quality==='partial'||!state.scanning) return !late;
+diff --git a/apps/server/src/market/rule-state.ts b/apps/server/src/market/rule-state.ts
+index 16b3402..0f88b6a 100644
+--- a/apps/server/src/market/rule-state.ts
++++ b/apps/server/src/market/rule-state.ts
+@@ -18,6 +18,7 @@ export class RuleState {
+   readonly oi=new Timeline<OiPoint>();
+   readonly active=new Set<RuleId>();
+   observedAt:number;
++  private liquidationObservedAt:number;
+   private marks=new Timeline<{time:number;price:string}>();
+   private liquidations=new Timeline<LiqPoint>();
+   private liqMinutes=new Map<number,LiqPoint>();
+@@ -28,6 +29,7 @@ export class RuleState {
+ 
+   constructor(at:number,history:OiPoint[]=[],active:RuleId[]=[]) {
+     this.observedAt=at;
++    this.liquidationObservedAt=at;
+     for(const point of history) this.oi.push(point);
+     for(const rule of active) this.active.add(rule);
+   }
+@@ -56,7 +58,7 @@ export class RuleState {
+       }
+       return;
+     }
+-    if(input.eventAt<this.observedAt) return;
++    if(input.eventAt<Math.max(this.observedAt,this.liquidationObservedAt)) return;
+     const prev=this.liquidations.last();
+     if(prev && input.eventAt<prev.time) return;
+     const now=input.point;
+@@ -75,6 +77,10 @@ export class RuleState {
+   restoreMinutes(points:LiqPoint[]) {
+     for(const point of points) this.liqMinutes.set(point.time,point);
+   }
++  resetLiquidations(at:number) {
++    this.liquidationObservedAt=Math.max(this.liquidationObservedAt,at);
++    this.liquidations=new Timeline<LiqPoint>();
++  }
+   ready(rule:Exclude<RuleId,'volume'>,settings:Settings) {
+     if(!settings[rule].enabled||!this.lastMarketAt) return false;
+     const at=this.lastMarketAt;
+@@ -90,7 +96,7 @@ export class RuleState {
+           settings.oi.windowSec*1000,settings.oi.referenceAgeSec*1000));
+     }
+     if(rule==='liq') {
+-      return this.observedAt<=at-settings.liq.windowSec*1000 &&
++      return Math.max(this.observedAt,this.liquidationObservedAt)<=at-settings.liq.windowSec*1000 &&
+         (Number(settings.liq.minimum)>0||Number(settings.liq.oiPercent)>0) &&
+         (Number(settings.liq.oiPercent)===0||freshOi(this.oi.floor(at),at,settings.oi.maxAgeSec*1000)) &&
+         (Number(settings.liq.rangePercent)===0||(this.observedAt<=at-settings.liq.rangeSec*1000&&!!this.price.range(at-settings.liq.rangeSec*1000,at)));
+@@ -128,14 +134,15 @@ export class RuleState {
+   }
+   liquidationDecision(at:number,settings:Settings) {
+     const liqSince=at-settings.liq.windowSec*1000;
+-    if(this.observedAt>liqSince) return undefined;
++    const observedAt=Math.max(this.observedAt,this.liquidationObservedAt);
++    if(observedAt>liqSince) return undefined;
+     if(!this.liquidations.last()||this.liquidations.last()!.time<=liqSince) return null;
+     const rangeSince=at-settings.liq.rangeSec*1000;
+     const latest=this.oi.floor(at);
+     const mark=this.marks.floor(at);
+     const oi=latest&&mark&&mark.time>(latest.markAt??-1)?{...latest,mark:mark.price,markAt:mark.time}:latest;
+     return liquidationResult(this.liquidations.between(liqSince,at),oi??null,
+-      this.observedAt<=rangeSince?this.price.range(rangeSince,at):null,at,this.observedAt,settings.liq,settings.oi.maxAgeSec);
++      this.observedAt<=rangeSince?this.price.range(rangeSince,at):null,at,observedAt,settings.liq,settings.oi.maxAgeSec);
+   }
+   pump(at:number, settings:Settings,bars:Bar[]) {
+     if(!settings.pump.enabled) return null;
+diff --git a/apps/server/src/market/supervisor.ts b/apps/server/src/market/supervisor.ts
+index 65ca900..8bdf6e2 100644
+--- a/apps/server/src/market/supervisor.ts
++++ b/apps/server/src/market/supervisor.ts
+@@ -31,7 +31,7 @@ export async function supervise(adapter:Adapter,engine:Engine,outer:AbortSignal,
+   const groupSize=adapter.grouping?.size??Infinity;
+   let scan=new Set<string>();
+   let active=0;
+-  let revision=-1,workspaceRevision=-1,refreshAt=0,retryAt=0;
++  let revision=-1,workspaceRevision=-1,priceAlertRevision=-1,refreshAt=0,retryAt=0;
+   let catalogueIssue:string|undefined;
+   let idle:SourceState['state']='connecting';
+ 
+@@ -39,7 +39,9 @@ export async function supervise(adapter:Adapter,engine:Engine,outer:AbortSignal,
+     if(outer.aborted) return;
+     const at=Date.now();
+     const all=[...groups];
+-    const unavailableIds=all.flatMap(group=>[...group.desired.keys()].filter(id=>group.awaitingTrade||!group.warmed.has(id)));
++    const desiredIds=new Set(all.flatMap(group=>[...group.desired.keys()]));
++    const missingAlertIds=(engine.priceAlerts?.instrumentIds()??[]).filter(id=>id.startsWith(exchange+':')&&!desiredIds.has(id));
++    const unavailableIds=[...new Set([...missingAlertIds,...all.flatMap(group=>[...group.desired.keys()].filter(id=>group.awaitingTrade||!group.warmed.has(id)))])];
+     const live=all.some(group=>group.warmed.size>0&&!group.awaitingTrade);
+     const recovering=all.filter(group=>group.state==='recovering'||group.awaitingTrade);
+     const state=live?'live':recovering.length?'recovering':all.some(group=>group.state==='warming')?'warming':
+@@ -50,7 +52,7 @@ export async function supervise(adapter:Adapter,engine:Engine,outer:AbortSignal,
+         diagnostic?'Ограничение диагностики':undefined));
+     const readyByRule=state==='live'?engine.readiness(exchange):undefined;
+     engine.status(exchange,{state,at,active,selected:scan.size,ready:readyByRule?.volume??0,reason,readyByRule,
+-      lagMs:lastTrade?Math.max(0,at-lastTrade):undefined,unavailableIds:all.length?unavailableIds:undefined});
++      lagMs:lastTrade?Math.max(0,at-lastTrade):undefined,unavailableIds:all.length||unavailableIds.length?unavailableIds:undefined});
+   }
+ 
+   function retire(group:Group) {
+@@ -97,11 +99,12 @@ export async function supervise(adapter:Adapter,engine:Engine,outer:AbortSignal,
+       if(!engine.settings.value.exchanges.includes(exchange)) {
+         reconcile([],new Set());
+         idle='off';catalogueIssue=undefined;refreshAt=0;retryAt=0;
+-      } else if(Date.now()>=retryAt&&(Date.now()>=refreshAt||engine.settings.version!==revision||engine.workspaceRevision!==workspaceRevision)) {
++      } else if(Date.now()>=retryAt&&(Date.now()>=refreshAt||engine.settings.version!==revision||engine.workspaceRevision!==workspaceRevision||(engine.priceAlerts?.revision??0)!==priceAlertRevision)) {
+         idle='connecting';
+         if(!groups.size) report();
+         const requestedRevision=engine.settings.version;
+         const requestedWorkspace=engine.workspaceRevision;
++        const requestedAlerts=engine.priceAlerts?.revision??0;
+         try {
+           const universe=await adapter.loadUniverse(outer);
+           const workspace=await engine.store.workspace();
+@@ -113,12 +116,15 @@ export async function supervise(adapter:Adapter,engine:Engine,outer:AbortSignal,
+             .sort((a,b)=>Number(b.turnover24h)-Number(a.turnover24h));
+           const scanned=diagnostic?.cap===undefined?filtered:filtered.slice(0,diagnostic.cap);
+           const chartOnly=diagnostic||!settings.exchanges.includes(exchange)?[]:universe.filter(item=>workspace.value.pins.includes(item.id));
+-          const desired=[...new Map([...scanned,...chartOnly].map(item=>[item.id,item])).values()];
++          const alertIds=new Set(engine.priceAlerts?.instrumentIds()??[]);
++          const alertOnly=diagnostic?[]:universe.filter(item=>alertIds.has(item.id));
++          const desired=[...new Map([...scanned,...chartOnly,...alertOnly].map(item=>[item.id,item])).values()];
+           reconcile(desired,new Set(scanned.map(item=>item.id)));
+           idle=settings.exchanges.includes(exchange)?'warming':'off';
+           catalogueIssue=undefined;
+           revision=requestedRevision;
+           workspaceRevision=requestedWorkspace;
++          priceAlertRevision=requestedAlerts;
+           refreshAt=Date.now()+refreshMs;
+         } catch(error) {
+           if(outer.aborted) break;
+@@ -331,7 +337,16 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
+         if(!replacement&&!warmRetry&&now>=replaceAfter&&(changed||now>=rotateAt)) {
+           const next=new Map(group.desired);
+           const additions=[...next.values()].filter(item=>!selectedMap.has(item.id));
++          const replacementAt=Date.now();
++          let switchedAt=0;
++          let affected:string[]=[];
++          let coverageReset:Promise<void>|undefined;
+           replacement=stream.replace([...next.values()].map(item=>item.symbol),()=>{
++            switchedAt=Date.now();
++            affected=[...next.keys()].filter(id=>warmed.has(id));
++            // Independent connections cannot prove deduplication or full delivery of
++            // liquidation messages around the switch. Warm only that rolling window.
++            coverageReset=engine.resetLiquidations(exchange,switchedAt,affected);
+             for(const id of selectedMap.keys()) if(!next.has(id)) {
+               buffered-=loading.get(id)?.length??0;
+               loading.delete(id);skipped.delete(id);deferred.delete(id);
+@@ -339,8 +354,15 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
+             selectedMap=next;
+           }).then(async switched=>{
+             if(!switched) {replaceAfter=Date.now()+restRetryMs;return;}
+-            rotateAt=Date.now()+rotationMs-Math.random()*rotationJitter;
+-            await warmBatch(additions,false);
++            await coverageReset;
++            try {
++              await engine.store.groupGap(exchange,replacementAt,switchedAt,'Смена потока: неполное покрытие ликвидаций',affected);
++            } finally {
++              // The connection has already switched; a failed gap write must not
++              // strand additions outside both the warm and retry queues.
++              rotateAt=Date.now()+rotationMs-Math.random()*rotationJitter;
++              await warmBatch(additions,false);
++            }
+           }).catch(()=>{}).finally(()=>{replacement=undefined;});
+         }
+         reportGroup();
+diff --git a/apps/server/src/rules/pump.ts b/apps/server/src/rules/pump.ts
+index 1aa2edb..4b5d394 100644
+--- a/apps/server/src/rules/pump.ts
++++ b/apps/server/src/rules/pump.ts
+@@ -29,7 +29,7 @@ export function createPump(id:string,instrumentId:string,at:number,p0:string,sig
+     closedAt:null,coolUntil:null,reason:null,config,marks:{},coverageGap:false,maxFromSignal:'0',maxFromStart:percentChange(signalPrice,p0)?.toFixed()??'0',minFromSignal:'0'};
+ }
+ export function trackPump(current:PumpEpisode,price:string|null,at:number):PumpEpisode {
+-  if(current.closedAt!==null||at<=current.lastAt) return current;
++  if(current.closedAt!==null||at<current.lastAt) return current;
+   const live=price===null?null:new Decimal(price);
+   const next={...current,lastAt:at,marks:{...current.marks}};
+   const peak=new Decimal(current.peak);
+diff --git a/apps/server/src/storage/store.ts b/apps/server/src/storage/store.ts
+index ef0359c..0b7634f 100644
+--- a/apps/server/src/storage/store.ts
++++ b/apps/server/src/storage/store.ts
+@@ -13,8 +13,21 @@ const storedSettingsSchema=settingsSchema.strip();
+ 
+ export class Store {
+   readonly pool:Pool;
++  private marketReads=new Map<string,{expires:number;value:Promise<unknown>}>();
+   constructor(pool:Pool) {this.pool=pool;}
+ 
++  private marketRead<T>(key:string,load:()=>Promise<T>):Promise<T> {
++    const hit=this.marketReads.get(key);
++    if(hit&&Date.now()<hit.expires) return hit.value as Promise<T>;
++    const entry={expires:Infinity,value:Promise.resolve().then(load)};
++    this.marketReads.set(key,entry);
++    if(this.marketReads.size>128)this.marketReads.delete(this.marketReads.keys().next().value!);
++    void entry.value.then(()=>{entry.expires=Date.now()+1000;},()=>{
++      if(this.marketReads.get(key)===entry)this.marketReads.delete(key);
++    });
++    return entry.value;
++  }
++
+   async transaction<T>(run:(client:PoolClient)=>Promise<T>):Promise<T> {
+     const client=await this.pool.connect();
+     try {
+@@ -120,13 +133,19 @@ export class Store {
+     return {cursor:Number(row.seq),signals,signalAlternatives};
+   }
+   async bars(instrumentId:string,before:number,limit:number):Promise<Bar[]> {
+-    const {rows}=await this.pool.query('SELECT value FROM bars WHERE instrument_id=$1 AND open_at<$2 ORDER BY open_at DESC LIMIT $3',[instrumentId,before,limit]);
+-    return rows.reverse().map(row=>row.value);
++    const bars=await this.marketRead(`bars|${instrumentId}|${before}|${limit}`,async()=>{
++      const {rows}=await this.pool.query('SELECT value FROM bars WHERE instrument_id=$1 AND open_at<$2 ORDER BY open_at DESC LIMIT $3',[instrumentId,before,limit]);
++      return rows.reverse().map(row=>row.value as Bar);
++    });
++    return bars.map(bar=>({...bar}));
+   }
+   async chartInstrument(id:string):Promise<{tickSize:string;status:string;turnover24h:string|null;priceChange24h:number|null}|undefined> {
+-    const {rows:[row]}=await this.pool.query(`SELECT value->>'tickSize' AS "tickSize",status,
++    const row=await this.marketRead(`instrument|${id}`,async()=>{
++      const {rows:[row]}=await this.pool.query(`SELECT value->>'tickSize' AS "tickSize",status,
+       value->>'turnover24h' AS "turnover24h",value->'priceChange24h' AS "priceChange24h" FROM instruments WHERE id=$1`,[id]);
+-    return row;
++      return row;
++    });
++    return row&&{...row};
+   }
+   async saveBars(instrumentId:string,bars:Bar[]) {
+     if(!bars.length) return;
+@@ -135,6 +154,7 @@ export class Store {
+       ON CONFLICT(instrument_id,open_at) DO UPDATE SET value=excluded.value
+       WHERE excluded.value->>'quality'='complete' OR bars.value->>'quality'='partial' OR
+       (excluded.value->>'quality'='corrected' AND (excluded.value->>'revision')::integer>(bars.value->>'revision')::integer)`,[instrumentId,JSON.stringify(bars)]);
++    for(const key of this.marketReads.keys())if(key.startsWith(`bars|${instrumentId}|`))this.marketReads.delete(key);
+   }
+   async markers(instrumentId:string,since:number,until:number):Promise<Signal[]> {
+     const {rows}=await this.pool.query('SELECT value FROM signals WHERE instrument_id=$1 AND market_at >= $2 AND market_at < $3 ORDER BY seq',
+@@ -165,6 +185,7 @@ export class Store {
+         FROM jsonb_array_elements($1::jsonb) AS elements(value)
+         ON CONFLICT(id) DO UPDATE SET value=excluded.value,status='trading',last_seen=excluded.last_seen`,[data]);
+     });
++    for(const key of this.marketReads.keys())if(key.startsWith('instrument|')||key.startsWith('watchlist|'))this.marketReads.delete(key);
+   }
+   async listInstruments(query:string) {
+     const {rows}=await this.pool.query("SELECT value,status FROM instruments WHERE value->>'symbol' LIKE $1 ORDER BY status DESC,(value->>'symbol'=$2) DESC,value->>'symbol' LIMIT 50",
+@@ -172,9 +193,12 @@ export class Store {
+     return rows;
+   }
+   async watchlist(exchange:Exchange):Promise<Instrument[]> {
+-    const {rows}=await this.pool.query(`SELECT value FROM instruments WHERE status='trading' AND split_part(id,':',1)=$1
++    const market=await this.marketRead(`watchlist|${exchange}`,async()=>{
++      const {rows}=await this.pool.query(`SELECT value FROM instruments WHERE status='trading' AND split_part(id,':',1)=$1
+       ORDER BY (value->>'turnover24h')::numeric DESC NULLS LAST,id`,[exchange]);
+-    return rows.map(row=>row.value);
++      return rows.map(row=>row.value as Instrument);
++    });
++    return market.map(instrument=>({...instrument}));
+   }
+   async activeRules(id:string):Promise<RuleId[]> {
+     const {rows}=await this.pool.query("SELECT rule_id FROM detector_state WHERE instrument_id=$1 AND active AND rule_id NOT IN ('volume','pump')",[id]);
+diff --git a/apps/web/src/api.ts b/apps/web/src/api.ts
+index 07a21de..6f68d3b 100644
+--- a/apps/web/src/api.ts
++++ b/apps/web/src/api.ts
+@@ -1,6 +1,6 @@
+ export async function api<T>(path:string,init?:RequestInit):Promise<T> {
+   const response=await fetch('/api/'+path,init);
+-  if(!response.ok) throw Error((await response.json().catch(()=>({}))).error??'Ошибка запроса');
++  if(!response.ok) throw Object.assign(Error((await response.json().catch(()=>({}))).error??'Ошибка запроса'),{status:response.status});
+   if(response.status===204) return undefined as T;
+   return response.json() as Promise<T>;
+ }
+diff --git a/apps/web/src/features/chart/DrawingTools.tsx b/apps/web/src/features/chart/DrawingTools.tsx
+index 087366d..02d0a65 100644
+--- a/apps/web/src/features/chart/DrawingTools.tsx
++++ b/apps/web/src/features/chart/DrawingTools.tsx
+@@ -1,18 +1,22 @@
+ import {createContext,useCallback,useContext,useEffect,useRef,useState} from 'react';
+ import type {ReactNode} from 'react';
+ import {api,mutation} from '../../api.ts';
++import {PriceAlertEditor,PriceAlertList,usePriceAlerts} from '../price-alerts/PriceAlerts.tsx';
+ import {MarketChart} from './MarketChart.tsx';
+ import type {MarketChartProps} from './MarketChart.tsx';
+ import {hotkeyLabel,toolLabels,tools,usableKey} from './annotations.ts';
+ import {chartPalettes,useTheme} from '../../theme.tsx';
+-import type {Annotation,Coordinate,Drawing,DrawingColor,DrawingTool} from './annotations.ts';
++import type {Annotation,Coordinate,Drawing,DrawingColor} from './annotations.ts';
+ 
+ const empty:Drawing[]=[];
+ const chartShortcutDefaults={gridZoom:'KeyZ',signalMarkers:'KeyM'} as const;
+ const chartShortcutLabels={gridZoom:'Общий масштаб графиков',signalMarkers:'Метки сигналов в скринере'} as const;
+ type ChartShortcut=keyof typeof chartShortcutDefaults;
+ const chartShortcuts=Object.keys(chartShortcutDefaults) as ChartShortcut[];
+-const shortcuts=[...tools,...chartShortcuts] as const;
++const chartTools=[...tools,'priceAlert'] as const;
++type ChartTool=typeof chartTools[number];
++const chartToolLabels={...toolLabels,priceAlert:'Сигнальный уровень'};
++const shortcuts=[...chartTools,...chartShortcuts] as const;
+ type Shortcut=typeof shortcuts[number];
+ type ShortcutKeys=Partial<Record<Shortcut,string>>;
+ const DrawingContext=createContext<{
+@@ -122,7 +126,7 @@ export function ChartHotkeySettings() {
+     <div className="section-title"><h2>Горячие клавиши</h2></div>
+     <p>Выбери поле и нажми букву или цифру. Backspace очищает назначение.</p>
+     <div className="fields">{shortcuts.map(tool=><label key={tool}>
+-      {tool==='gridZoom'||tool==='signalMarkers'?chartShortcutLabels[tool]:toolLabels[tool]}
++      {tool==='gridZoom'||tool==='signalMarkers'?chartShortcutLabels[tool]:chartToolLabels[tool]}
+       <input readOnly value={keys[tool]?hotkeyLabel(keys[tool]):''} placeholder="Не назначена"
+         onKeyDown={event=>{
+           if(event.ctrlKey||event.metaKey||event.altKey||event.shiftKey) return;
+@@ -132,7 +136,7 @@ export function ChartHotkeySettings() {
+   </section>;
+ }
+ 
+-const symbols:Record<DrawingTool,string>={ray:'→',trend:'╱',rectangle:'▭'};
++const symbols:Record<ChartTool,string>={ray:'→',trend:'╱',rectangle:'▭',priceAlert:'┄'};
+ 
+ export function DrawingChart({id,...props}:{id:string}&Omit<MarketChartProps,'drawings'|'draft'|'onPoint'|'onRemove'|'onEdit'|'tools'>) {
+   const {theme}=useTheme();
+@@ -140,10 +144,14 @@ export function DrawingChart({id,...props}:{id:string}&Omit<MarketChartProps,'dr
+   const neutralLabel=theme==='light'?'Тёмный цвет':'Белый цвет';
+   const {drawings,load,add,remove,edit,keys,color,choose,collapsed,toggle}=useContext(DrawingContext)!;
+   const rows=drawings[id]??empty;
++  const priceAlerts=usePriceAlerts();
++  const levels=priceAlerts.alerts.filter(alert=>alert.instrumentId===id);
++  const [levelPrice,setLevelPrice]=useState<string>();
++  const [levelsOpen,setLevelsOpen]=useState(false);
+   const panel=useRef<HTMLDivElement>(null);
+   const saving=useRef(false);
+   const deleting=useRef(new Set<string>());
+-  const [mode,setMode]=useState<DrawingTool>();
++  const [mode,setMode]=useState<ChartTool>();
+   const [pending,setPending]=useState<Coordinate>();
+   const [error,setError]=useState('');
+   useEffect(()=>{
+@@ -151,7 +159,7 @@ export function DrawingChart({id,...props}:{id:string}&Omit<MarketChartProps,'dr
+     void load(id).catch(error=>{if(active) setError(error.message);});
+     return ()=>{active=false;};
+   },[load,id]);
+-  const select=useCallback((next?:DrawingTool)=>{
++  const select=useCallback((next?:ChartTool)=>{
+     setMode(next);setPending(undefined);setError('');
+   },[]);
+   useEffect(()=>{
+@@ -163,7 +171,7 @@ export function DrawingChart({id,...props}:{id:string}&Omit<MarketChartProps,'dr
+       if(!chart) return;
+       const hovered=document.querySelector('[data-drawing-chart]:hover');
+       if(hovered?hovered!==chart:!chart.contains(document.activeElement)) return;
+-      const next=tools.find(tool=>keys[tool]===event.code);
++      const next=chartTools.find(tool=>keys[tool]===event.code);
+       if(next||event.key==='Escape'&&mode) {
+         event.preventDefault();select(next);
+       }
+@@ -193,25 +201,29 @@ export function DrawingChart({id,...props}:{id:string}&Omit<MarketChartProps,'dr
+   }
+   function place(point:Coordinate) {
+     if(!mode) return;
+-    if(mode==='ray') void save({kind:'ray',from:point,color});
++    if(mode==='priceAlert'){setLevelPrice(point.price);select();}
++    else if(mode==='ray') void save({kind:'ray',from:point,color});
+     else if(!pending) setPending(point);
+     else if(pending.time!==point.time&&(mode!=='rectangle'||Number(pending.price)!==Number(point.price))) {
+       void save({kind:mode,from:pending,to:point,color});
+     }
+   }
+-  return <MarketChart {...props} drawings={rows} draft={mode?{kind:mode,from:pending,color}:undefined}
++  return <MarketChart {...props} priceAlerts={levels} drawings={rows} draft={mode&&mode!=='priceAlert'?{kind:mode,from:pending,color}:undefined}
+       onPoint={mode?place:undefined} onRemove={drawing=>void erase(drawing)} onEdit={update} tools={<>
+       <div className="drawing-tools" role="group" aria-label="Инструменты рисования" ref={panel}>
+         <button type="button" aria-label={collapsed?'Показать инструменты':'Скрыть инструменты'} aria-expanded={!collapsed}
+           title={collapsed?'Показать инструменты':'Скрыть инструменты'} onClick={toggle}>{collapsed?'›':'‹'}</button>
+         {!collapsed&&<>
+-          {tools.map(tool=><button type="button" key={tool} aria-label={toolLabels[tool]} aria-pressed={mode===tool}
+-            title={toolLabels[tool]+(keys[tool]?' · '+hotkeyLabel(keys[tool]):'')} onClick={()=>select(mode===tool?undefined:tool)}>{symbols[tool]}</button>)}
++          {chartTools.map(tool=><button type="button" key={tool} aria-label={chartToolLabels[tool]} aria-pressed={mode===tool}
++            title={chartToolLabels[tool]+(keys[tool]?' · '+hotkeyLabel(keys[tool]):'')} onClick={()=>select(mode===tool?undefined:tool)}>{symbols[tool]}</button>)}
++          <button type="button" aria-label="Ценовые уровни" title="Ценовые уровни" onClick={()=>setLevelsOpen(true)}>≡{levels.length||''}</button>
+           {(['white','indigo'] as const).map(choice=><button type="button" className="drawing-color" key={choice}
+             aria-label={choice==='white'?neutralLabel:'Фиолетовый цвет'} title={choice==='white'?neutralLabel:'Фиолетовый цвет'}
+             aria-pressed={color===choice} onClick={()=>choose(choice)}><span style={{background:drawingColors[choice]}}/></button>)}
+         </>}
+       </div>
++      {levelPrice!==undefined&&<PriceAlertEditor instrumentId={id} initialPrice={levelPrice} historical={props.eventAt!==undefined} onClose={()=>setLevelPrice(undefined)}/>}
++      {levelsOpen&&<PriceAlertList instrumentId={id} onClose={()=>setLevelsOpen(false)}/>}
+       {error&&<div className="drawing-hint error" role="alert">{error}</div>}
+     </>}/>;
+ }
+diff --git a/apps/web/src/features/chart/ExpandedInstrument.tsx b/apps/web/src/features/chart/ExpandedInstrument.tsx
+index 4d4953e..ed37e1a 100644
+--- a/apps/web/src/features/chart/ExpandedInstrument.tsx
++++ b/apps/web/src/features/chart/ExpandedInstrument.tsx
+@@ -4,6 +4,7 @@ import type {Chart,Signal} from '../../../../../packages/contracts/src/wire.ts';
+ import type {ChartFrame} from '../../../../../packages/contracts/src/time.ts';
+ import {CardMetrics} from '../screener/CardMetrics.tsx';
+ import {InstrumentPlots} from './InstrumentPlots.tsx';
++import {CopyTicker} from '../../components/CopyTicker.tsx';
+ 
+ export function ExpandedInstrument({id,chart,signal,onClose,onOpenSingle,children}:{
+   id:string;chart?:Chart;signal?:Signal;onClose:()=>void;
+@@ -24,7 +25,7 @@ export function ExpandedInstrument({id,chart,signal,onClose,onOpenSingle,childre
+   return <dialog ref={dialog} className="expanded-instrument" aria-label="Расширенный график инструмента"
+     onCancel={e=>{e.preventDefault();onClose();}}>
+     <header className="expanded-instrument-head">
+-      <div><h2>{id.split(':')[2]} <small>{id.startsWith('binance:')?'Binance':'Bybit'}</small></h2>
++      <div><h2 aria-label={id.split(':')[2]+' '+(id.startsWith('binance:')?'Binance':'Bybit')}><CopyTicker symbol={id.split(':')[2]}/> <small>{id.startsWith('binance:')?'Binance':'Bybit'}</small></h2>
+         <CardMetrics id={id} placement="header"/></div>
+       <button ref={closeButton} type="button" onClick={onClose}>Закрыть</button>
+     </header>
+diff --git a/apps/web/src/features/chart/InstrumentPanel.tsx b/apps/web/src/features/chart/InstrumentPanel.tsx
+index 77f7681..46d6c84 100644
+--- a/apps/web/src/features/chart/InstrumentPanel.tsx
++++ b/apps/web/src/features/chart/InstrumentPanel.tsx
+@@ -13,6 +13,7 @@ import {useChartFallback,useFallbackBars,useInstrumentQuote} from './use-chart-f
+ import {useOiArchive} from './use-oi-archive.ts';
+ import {fetchRecentChart,readRecentChart,recentChartDepth,recentChartFrames,usePreloadCharts} from './recent-chart.ts';
+ import {CardMetrics} from '../screener/CardMetrics.tsx';
++import {CopyTicker} from '../../components/CopyTicker.tsx';
+ 
+ const gapTime=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+ const shortNumber=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
+@@ -121,7 +122,7 @@ export function InstrumentPanel({id,chart,signal,revision,onClose,initialFrame='
+   const ticker=id.split(':')[2];
+   const description=signal?.evidence;
+   return <aside className="inspector" aria-label="График инструмента">
+-    <div className="inspector-head"><div><h2>{ticker}</h2><span>{id.startsWith('binance:')?'Binance':'Bybit'} · {frameLabels[frame]} · МСК</span></div>
++    <div className="inspector-head"><div><h2 aria-label={ticker}><CopyTicker symbol={ticker}/></h2><span>{id.startsWith('binance:')?'Binance':'Bybit'} · {frameLabels[frame]} · МСК</span></div>
+       <button onClick={onClose}>Закрыть</button></div>
+     <div className="instrument-metrics-row"><CardMetrics id={id} placement="header"/></div>
+     {signal&&<div className="inspector-signal"><strong>{ruleLabels[signal.ruleId]}</strong><span>Сигнал {gapTime.format(signal.marketAt)} МСК · Версия {signal.settingsVersion} · За 24 ч {signal.count24h}</span>
+diff --git a/apps/web/src/features/chart/MarketChart.tsx b/apps/web/src/features/chart/MarketChart.tsx
+index 58fa14a..799a4f6 100644
+--- a/apps/web/src/features/chart/MarketChart.tsx
++++ b/apps/web/src/features/chart/MarketChart.tsx
+@@ -1,7 +1,8 @@
+ import {useEffect,useRef,useState} from 'react';
+ import type {ReactNode} from 'react';
+-import {CandlestickSeries,HistogramSeries,LineSeries,ColorType,CrosshairMode,TickMarkType,createChart,createSeriesMarkers} from 'lightweight-charts';
++import {LineStyle,CandlestickSeries,HistogramSeries,LineSeries,ColorType,CrosshairMode,TickMarkType,createChart,createSeriesMarkers} from 'lightweight-charts';
+ import type {IChartApi,IPriceLine,ISeriesApi,ISeriesMarkersPluginApi,Logical,Time,UTCTimestamp} from 'lightweight-charts';
++import type {PriceAlert} from '../../../../../packages/contracts/src/price-alerts.ts';
+ import type {Bar} from '../../../../../packages/contracts/src/market.ts';
+ import {frameBucket,frameMs} from '../../../../../packages/contracts/src/time.ts';
+ import type {ChartFrame} from '../../../../../packages/contracts/src/time.ts';
+@@ -33,13 +34,13 @@ const emptyOi:ChartOiPoint[]=[];
+ type DrawingDrag={id:number;x:number;y:number;target:NonNullable<ReturnType<ChartHandles['drawingLayer']['hitTarget']>>;value:Annotation|null};
+ export type SharedChartZoom={span?:number;onChange:(span:number)=>void};
+ export type MarketChartProps={bars:Bar[];signals:Signal[];expanded?:boolean;oi?:ChartOiPoint[];drawings?:Drawing[];draft?:DrawingDraft;
+-  sharedZoom?:SharedChartZoom;
++  priceAlerts?:PriceAlert[];sharedZoom?:SharedChartZoom;
+   tickSize?:string;frame?:ChartFrame;eventAt?:number;windowBars?:number;windowRevision?:number;fitInitialWindow?:boolean;
+   onEarlier?:()=>void;onZoomOut?:()=>void;onPoint?:(p:Coordinate)=>void;onRemove?:(drawing:Drawing)=>void;
+   onEdit?:(drawing:Drawing,value:Annotation)=>Promise<void>;tools?:ReactNode};
+ 
+ export function MarketChart({bars,signals,expanded=false,oi=emptyOi,sharedZoom,drawings=emptyDrawings,draft,
+-  tickSize,frame='3m',eventAt,windowBars=60,windowRevision=0,fitInitialWindow=false,onPoint,onRemove,onEdit,onEarlier,onZoomOut,tools}:MarketChartProps) {
++  priceAlerts,tickSize,frame='3m',eventAt,windowBars=60,windowRevision=0,fitInitialWindow=false,onPoint,onRemove,onEdit,onEarlier,onZoomOut,tools}:MarketChartProps) {
+   const [measurement,setMeasurement]=useState<PriceMeasurement|null>(null);
+   const {theme}=useTheme();
+   const palette=chartPalettes[theme];
+@@ -454,6 +455,13 @@ export function MarketChart({bars,signals,expanded=false,oi=emptyOi,sharedZoom,d
+       for(const line of lines) h.candles.removePriceLine(line);
+     };
+   },[drawings,expanded,frame,eventAt,palette]);
++  useEffect(()=>{
++    const h=handles.current;
++    if(!h)return;
++    const lines=(priceAlerts??[]).map(alert=>h.candles.createPriceLine({price:Number(alert.price),color:alert.enabled?'#f59e0b':'#b8792499',
++      lineStyle:LineStyle.Dashed,lineWidth:1,axisLabelVisible:true,title:(alert.enabled?'Уровень':alert.triggeredAt?'Сработал':'Пауза')+' '+alert.price}));
++    return ()=>{if(handles.current===h)for(const line of lines)h.candles.removePriceLine(line);};
++  },[priceAlerts,expanded,frame,fitInitialWindow]);
+   useEffect(()=>{handles.current?.refreshDrawingPointer();},[draft,expanded,frame]);
+   return <div className={'chart'+(expanded?' expanded':'')} aria-label="Свечи и оборот, МСК" data-drawing-chart={tools?true:undefined}>
+     <div className="chart-surface" ref={host}/>
+diff --git a/apps/web/src/features/chart/price-ruler.ts b/apps/web/src/features/chart/price-ruler.ts
+index 9f32f34..cae76ef 100644
+--- a/apps/web/src/features/chart/price-ruler.ts
++++ b/apps/web/src/features/chart/price-ruler.ts
+@@ -15,6 +15,7 @@ export function elapsedLabel(start:number,end:number) {
+ }
+ 
+ export function rangeTurnover(bars:readonly Pick<Bar,'openAt'|'turnover'>[],start:number,end:number) {
++  if(!Number.isFinite(start)||!Number.isFinite(end))return null;
+   const from=Math.min(start,end),to=Math.max(start,end);
+   let total:number|null=null;
+   for(const bar of bars) {
+diff --git a/apps/web/src/features/listings/Listings.tsx b/apps/web/src/features/listings/Listings.tsx
+index bbb87c0..2a711fd 100644
+--- a/apps/web/src/features/listings/Listings.tsx
++++ b/apps/web/src/features/listings/Listings.tsx
+@@ -3,6 +3,7 @@ import type {FormEvent,ReactNode} from 'react';
+ import type {Listing,ListingCalendar} from '../../../../server/src/listings/store.ts';
+ import type {ListingExchange,ListingMarket,ListingStatus} from '../../../../server/src/listings/normalize.ts';
+ import './listings.css';
++import {CopyTicker} from '../../components/CopyTicker.tsx';
+ 
+ const utc=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'UTC'});
+ const timeZone='Europe/Moscow';
+@@ -46,7 +47,7 @@ function ListingDetails({item,archive,children}:{item:Listing;archive:boolean;ch
+   return <article className="listing-box listing-info" aria-labelledby="selected-listing">
+     <header>
+       <span className="listing-exchange" data-exchange={item.exchange}>{exchange}</span>
+-      <h2 id="selected-listing">{item.symbol}</h2>
++      <h2 id="selected-listing" aria-label={item.symbol}><CopyTicker symbol={item.symbol}/></h2>
+       <p>{marketLabel[item.market]}</p>
+     </header>
+     <dl>
+@@ -241,7 +242,7 @@ export function Listings({csrf}:{csrf:string}) {
+         </div>}
+         {[...dayGroups(visible,archive)].map(([day,{heading,rows}])=><div className="listing-day-group" key={day}>
+           <h2 className="listing-day">{heading}</h2>
+-          {rows.map(item=><button className="listing-row" key={item.id} aria-pressed={item.id===selected?.id} onClick={()=>select(item.id)}>
++          {rows.map(item=><div className="listing-row-wrap" key={item.id}><button className="listing-row" aria-label={'Открыть листинг '+item.symbol} aria-pressed={item.id===selected?.id} onClick={()=>select(item.id)}>
+             <span className="listing-row-time"><strong>{item.startsAt===null?'—':times.format(item.startsAt)}</strong>
+               <small>{item.startsAt===null?'Ожидается':'МСК'}</small></span>
+             <span className="listing-pair"><strong>{item.symbol}</strong>
+@@ -251,7 +252,7 @@ export function Listings({csrf}:{csrf:string}) {
+               {item.status==='announced'&&item.startsAt===null?'Время уточняется':statusLabel[item.status]}
+             </span>
+             <span className="listing-arrow" aria-hidden="true">›</span>
+-          </button>)}
++          </button><span className="listing-row-copy"><CopyTicker symbol={item.symbol}/></span></div>)}
+         </div>)}
+         <div className="listing-footer">
+           {archive&&data&&(data.hasMoreArchive||offset>0)&&<nav className="listing-pages" aria-label="Страницы архива">
+diff --git a/apps/web/src/features/listings/listings.css b/apps/web/src/features/listings/listings.css
+index 6287d54..725c9a4 100644
+--- a/apps/web/src/features/listings/listings.css
++++ b/apps/web/src/features/listings/listings.css
+@@ -45,6 +45,12 @@
+   border-radius:0;
+ }
+ .listing-row+.listing-row {border-top:1px solid var(--listing-line)}
++.listing-row-wrap{position:relative}
++.listing-row-wrap+.listing-row-wrap{border-top:1px solid var(--listing-line)}
++.listing-row-wrap .listing-pair strong{visibility:hidden}
++.listing-row-copy{position:absolute;left:119px;top:13px;font-size:15px;font-weight:700;max-width:calc(100% - 300px)}
++.listing-row-copy .ticker{overflow-wrap:anywhere;text-align:left}
++@media(max-width:600px){.listing-row-copy{left:78px;max-width:calc(100% - 180px)}}
+ .listing-page .listing-row[aria-pressed=true] {border-left-color:var(--listing-green);background:var(--selected-bg,#1c302f)}
+ .listing-page .listing-row:hover {background:var(--surface-hover,#20323a)}
+ .listing-page .listing-row:focus-visible {outline-offset:-3px}
+diff --git a/apps/web/src/features/screener/SignalAlerts.tsx b/apps/web/src/features/screener/SignalAlerts.tsx
+index 36d12f7..b6cd9b1 100644
+--- a/apps/web/src/features/screener/SignalAlerts.tsx
++++ b/apps/web/src/features/screener/SignalAlerts.tsx
+@@ -3,22 +3,16 @@ import type {RuleId} from '../../../../../packages/contracts/src/settings.ts';
+ import type {Signal} from '../../../../../packages/contracts/src/wire.ts';
+ import {ruleLabels} from '../settings/Settings.tsx';
+ import './signal-alerts.css';
++import {notificationSounds as sounds,playTone,type NotificationSound} from '../../notification-audio.ts';
++import {CopyTicker} from '../../components/CopyTicker.tsx';
+ 
+ const colors={amber:'Янтарь',mint:'Мята',sky:'Небо',lilac:'Сирень'} as const;
+-const sounds={
+-  double:{label:'Двойной тон',wave:'sine',notes:[[660,0,.085],[880,.1,.13]]},
+-  bell:{label:'Колокольчик',wave:'sine',notes:[[1046,0,.19],[1568,.02,.1]]},
+-  single:{label:'Один тон',wave:'triangle',notes:[[520,0,.15]]},
+-  rising:{label:'Три ноты вверх',wave:'sine',notes:[[523.25,0,.2],[659.25,.17,.2],[783.99,.34,.38]]},
+-  chimes:{label:'Перезвон',wave:'sine',notes:[[987.77,0,.23],[739.99,.14,.24],[880,.32,.23],[659.25,.49,.29]]},
+-  falling:{label:'Мягкий спуск',wave:'triangle',notes:[[659.25,0,.31],[440,.26,.38]]},
+-} as const;
+ type Color=keyof typeof colors;
+-type Sound=keyof typeof sounds;
+-type Preferences={sound:Sound|'off';color:Color};
++type Sound=NotificationSound;
++type Preferences={sound:Sound|'off';color:Color;volume:number};
+ type Highlight={seq:number;startedAt:number};
+ const storageKey='kontur.signalAlerts';
+-const defaults:Preferences={sound:'double',color:'amber'};
++const defaults:Preferences={sound:'double',color:'amber',volume:1};
+ const highlightMs=7000;
+ const soundInterval=600;
+ 
+@@ -27,31 +21,11 @@ function readPreferences():Preferences {
+     const value=JSON.parse(localStorage.getItem(storageKey)??'null') as Partial<Preferences>|null;
+     const sound=value?.sound,color=value?.color;
+     return {sound:typeof sound==='string'&&(sound==='off'||Object.hasOwn(sounds,sound))?sound:defaults.sound,
+-      color:typeof color==='string'&&Object.hasOwn(colors,color)?color:defaults.color};
++      color:typeof color==='string'&&Object.hasOwn(colors,color)?color:defaults.color,
++      volume:typeof value?.volume==='number'&&Number.isFinite(value.volume)?Math.max(0,Math.min(1,value.volume)):defaults.volume};
+   }catch{return defaults;}
+ }
+ 
+-function play(context:AudioContext,sound:Sound) {
+-  const {wave,notes}=sounds[sound];
+-  const base=context.currentTime+.01;
+-  let durationMs=0;
+-  for(const [frequency,offset,duration] of notes) {
+-    const start=base+offset,end=start+duration;
+-    durationMs=Math.max(durationMs,(offset+duration)*1000+10);
+-    const oscillator=context.createOscillator();
+-    const gain=context.createGain();
+-    oscillator.type=wave;
+-    oscillator.frequency.value=frequency;
+-    gain.gain.setValueAtTime(.0001,start);
+-    gain.gain.exponentialRampToValueAtTime(.06,start+.012);
+-    gain.gain.exponentialRampToValueAtTime(.0001,end);
+-    oscillator.connect(gain).connect(context.destination);
+-    oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};
+-    oscillator.start(start);
+-    oscillator.stop(end);
+-  }
+-  return durationMs;
+-}
+ 
+ export function useSignalAlerts(visible:string[],active:boolean,hiddenRules:ReadonlySet<RuleId>,background=false,exchange='all') {
+   const [preferences,setPreferences]=useState(readPreferences);
+@@ -63,13 +37,13 @@ export function useSignalAlerts(visible:string[],active:boolean,hiddenRules:Read
+   const nextSound=useRef(0);
+   const receive=useCallback((signal:Signal)=>{pending.current.push(signal);},[]);
+   const dismiss=useCallback((seq:number)=>setNotifications(prior=>prior.filter(signal=>signal.seq!==seq)),[]);
+-  const sound=useCallback((required=false)=>{
++  const sound=useCallback(()=>{
+     const startedAt=performance.now(),audio=context.current;
+-    const choice=preferences.sound==='off'?(required?defaults.sound:undefined):preferences.sound;
+-    if(choice&&choice!=='off'&&audio?.state==='running'&&startedAt>=nextSound.current) {
+-      nextSound.current=startedAt+Math.max(soundInterval,play(audio,choice));
++    const choice=preferences.sound;
++    if(choice!=='off'&&preferences.volume>0&&audio?.state==='running'&&startedAt>=nextSound.current) {
++      nextSound.current=startedAt+Math.max(soundInterval,playTone(audio,choice,preferences.volume));
+     }
+-  },[preferences.sound]);
++  },[preferences.sound,preferences.volume]);
+   const highlight=useCallback((keys:string[],seq:number)=>{
+     const startedAt=performance.now();
+     setHighlights(prior=>new Map([...prior,...keys.map(key=>[key,{seq,startedAt}] as const)]));
+@@ -122,7 +96,7 @@ export function useSignalAlerts(visible:string[],active:boolean,hiddenRules:Read
+         (exchange==='all'||signal.instrumentId.startsWith(exchange+':')));
+       if(hits.length) {
+         setNotifications(prior=>[...prior,...hits].slice(-3));
+-        sound(true);
++        sound();
+       }
+       return;
+     }
+@@ -146,7 +120,7 @@ export function useSignalAlerts(visible:string[],active:boolean,hiddenRules:Read
+   return {preferences,setPreferences,soundReady,enableSound,receive,highlights,highlight,notifications,dismiss,
+     preview:async(sound:Sound)=>{
+       if(!await enableSound()||!context.current) return false;
+-      play(context.current,sound);
++      playTone(context.current,sound,preferences.volume);
+       return true;
+     },
+   };
+@@ -168,13 +142,13 @@ function SignalToast({signal,color,onOpen,onDismiss}:{signal:Signal;color:Color;
+     const timer=setTimeout(()=>onDismiss(signal.seq),8000);
+     return ()=>clearTimeout(timer);
+   },[hovered,focused,onDismiss,signal.seq]);
+-  return <button type="button" className="signal-toast" data-signal-color={color} onClick={onOpen}
++  return <div className="signal-toast-wrap"><button type="button" className="signal-toast" data-signal-color={color} onClick={onOpen}
+     onMouseEnter={()=>setHovered(true)} onMouseLeave={()=>setHovered(false)} onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)}
+     aria-label={`${signal.instrumentId.split(':')[2]} · ${ruleLabels[signal.ruleId]}. Открыть скринер`}>
+     <span className="signal-toast-icon" aria-hidden="true">⌁</span>
+     <span className="signal-toast-copy"><strong>{signal.instrumentId.split(':')[2]}</strong><span>{ruleLabels[signal.ruleId]}</span></span>
+     <span className="signal-toast-arrow" aria-hidden="true">↗</span>
+-  </button>;
++  </button><span className="signal-toast-ticker"><CopyTicker symbol={signal.instrumentId.split(':')[2]}/></span></div>;
+ }
+ 
+ export function SignalNotifications({alerts,onOpen}:{alerts:SignalAlerts;onOpen:()=>void}) {
+@@ -200,6 +174,9 @@ export function SignalAlertSettings({alerts}:{alerts:SignalAlerts}) {
+           {Object.entries(sounds).map(([key,sound])=><option value={key} key={key}>{sound.label}</option>)}
+           <option value="off">Без звука в скринере</option>
+         </select>
++      </label><label>Громкость скринера · {Math.round(preferences.volume*100)}%
++        <input aria-label="Громкость скринера" type="range" min="0" max="100" step="1" value={Math.round(preferences.volume*100)}
++          onChange={event=>setPreferences(prev=>({...prev,volume:Number(event.target.value)/100}))}/>
+       </label></div>
+       <button type="button" disabled={preferences.sound==='off'} onClick={()=>{
+         if(preferences.sound!=='off') void preview(preferences.sound).then(played=>setPreviewError(!played));
+diff --git a/apps/web/src/features/screener/signal-alerts.css b/apps/web/src/features/screener/signal-alerts.css
+index 70a170c..23b3ed4 100644
+--- a/apps/web/src/features/screener/signal-alerts.css
++++ b/apps/web/src/features/screener/signal-alerts.css
+@@ -72,6 +72,9 @@
+ .signal-toast-copy strong{font-size:16px;letter-spacing:.025em}
+ .signal-toast-copy>span{font-size:13px;color:var(--muted)}
+ .signal-toast-arrow{margin-left:auto;color:var(--signal-accent);font-size:20px}
++.signal-toast-wrap{position:relative;pointer-events:auto}
++.signal-toast-wrap .signal-toast-copy strong{visibility:hidden}
++.signal-toast-ticker{position:absolute;left:70px;top:18px;font-size:16px;font-weight:700;letter-spacing:.025em;max-width:calc(100% - 105px)}
+ @media(prefers-reduced-motion:no-preference){
+   .signal-toast{animation:signal-toast-enter .32s cubic-bezier(.2,.8,.2,1) both}
+   @keyframes signal-toast-enter{from{transform:translateX(calc(100% + 24px));opacity:0}to{transform:translateX(0);opacity:1}}
+diff --git a/apps/web/src/features/settings/Settings.tsx b/apps/web/src/features/settings/Settings.tsx
+index b042de8..1ba5b4a 100644
+--- a/apps/web/src/features/settings/Settings.tsx
++++ b/apps/web/src/features/settings/Settings.tsx
+@@ -5,6 +5,7 @@ import type {Exchange} from '../../../../../packages/contracts/src/market.ts';
+ import type {MarketFilters,RuleId,SettingsVersion,Settings as Model} from '../../../../../packages/contracts/src/settings.ts';
+ import {api,mutation} from '../../api.ts';
+ import {ChartHotkeySettings} from '../chart/DrawingTools.tsx';
++import {PriceAlertSettings} from '../price-alerts/PriceAlerts.tsx';
+ import {SignalAlertSettings} from '../screener/SignalAlerts.tsx';
+ import type {SignalAlerts} from '../screener/SignalAlerts.tsx';
+ import {AppearanceSettings} from '../../theme.tsx';
+@@ -174,7 +175,7 @@ function SettingsForm({initial,csrf,onSaved,signalAlerts,hiddenRules,onToggleRul
+       </label></div>
+       {chartControls}
+     </section>}
+-    {category==='alerts'&&<SignalAlertSettings alerts={signalAlerts}/>}
++    {category==='alerts'&&<><SignalAlertSettings alerts={signalAlerts}/><PriceAlertSettings/></>}
+     {category==='hotkeys'&&<ChartHotkeySettings/>}
+     {category==='signals'&&<><section className="settings-block">
+       <h2>Показывать в скринере</h2>
+diff --git a/apps/web/src/features/watchlist/Watchlist.tsx b/apps/web/src/features/watchlist/Watchlist.tsx
+index 1b51014..7f89a2f 100644
+--- a/apps/web/src/features/watchlist/Watchlist.tsx
++++ b/apps/web/src/features/watchlist/Watchlist.tsx
+@@ -1,6 +1,7 @@
+ import {useEffect,useMemo,useRef,useState} from 'react';
+ import type {Exchange,WatchlistRow} from '../../../../../packages/contracts/src/market.ts';
+ import {normalizeSymbolQuery} from '../../../../../packages/contracts/src/symbols.ts';
++import {CopyTicker} from '../../components/CopyTicker.tsx';
+ import {chartFrames} from '../../../../../packages/contracts/src/time.ts';
+ import type {ChartFrame} from '../../../../../packages/contracts/src/time.ts';
+ import type {Chart} from '../../../../../packages/contracts/src/wire.ts';
+@@ -187,8 +188,7 @@ export function Watchlist({selected,onSelect,chart,onOpen,initialDepth}:{
+             <td className="watch-flag-cell"><button className="watch-flag"
+               aria-label={(marked.has(row.id)?'Снять флажок ':'Отметить флажком ')+row.symbol}
+               aria-pressed={marked.has(row.id)} onClick={e=>{e.stopPropagation();toggleFavorite(row.id);}}><Flag/></button></td>
+-            <td><button className="watch-ticker" aria-current={row.id===selected?'true':undefined}
+-              onClick={e=>{e.stopPropagation();onSelect(row.id);}}>{row.symbol.replace(/USDT$/,'')}</button></td>
++            <td><CopyTicker symbol={row.symbol} className="watch-ticker" aria-current={row.id===selected?'true':undefined}>{row.symbol.replace(/USDT$/,'')}</CopyTicker></td>
+             <td className={row.priceChange24h===null||row.priceChange24h===0?'':row.priceChange24h>0?'positive':'negative'}>
+               {row.priceChange24h===null?'—':signed.format(row.priceChange24h)+'%'}</td>
+             <td title={row.trades24h===null?'Биржа не передала число сделок':undefined}>{row.trades24h===null?'—':compact.format(row.trades24h)}</td>
+diff --git a/apps/web/src/main.tsx b/apps/web/src/main.tsx
+index a0da9c8..b9d0a53 100644
+--- a/apps/web/src/main.tsx
++++ b/apps/web/src/main.tsx
+@@ -3,6 +3,7 @@ import {recentChartDepth,usePreloadCharts} from './features/chart/recent-chart.t
+ import type {FormEvent} from 'react';
+ import {createRoot} from 'react-dom/client';
+ import type {Bootstrap,Chart,ServerMessage,Signal} from '../../../packages/contracts/src/wire.ts';
++import type {PriceAlertEvent} from '../../../packages/contracts/src/price-alerts.ts';
+ import type {Bar,Instrument} from '../../../packages/contracts/src/market.ts';
+ import {normalizeSymbolQuery} from '../../../packages/contracts/src/symbols.ts';
+ import {screenerChartDepth,watchlistChartDepth} from '../../../packages/contracts/src/profile.ts';
+@@ -27,6 +28,8 @@ import {Listings} from './features/listings/Listings.tsx';
+ import {MarketGrid,useMarketGrid} from './features/market-grid/MarketGrid.tsx';
+ import {api,mutation} from './api.ts';
+ import './style.css';
++import {PriceAlertsProvider,PriceAlertNotifications,usePriceAlerts} from './features/price-alerts/PriceAlerts.tsx';
++import {CopyTicker} from './components/CopyTicker.tsx';
+ import {ThemeProvider} from './theme.tsx';
+ import './theme.css';
+ 
+@@ -75,6 +78,8 @@ type Tab='screener'|'market'|'watchlist'|'listings';
+ const exchangeOptions=[['all','Все биржи'],['binance','Binance'],['bybit','Bybit']] as const;
+ type Detail={id:string;signal?:Signal;frame:ChartFrame;startLive?:boolean;expanded?:boolean};
+ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
++  const priceAlerts=usePriceAlerts();
++  const priceReceive=priceAlerts.receive,priceRefresh=priceAlerts.refresh;
+   const [data,setData]=useState<Bootstrap>();
+   const [charts,setCharts]=useState<Record<string,Chart>>({});
+   const [connection,setConnection]=useState('Подключение');
+@@ -136,25 +141,53 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
+     let stopped=false;
+     let retry:ReturnType<typeof setTimeout>|undefined;
+     let chartRefresh:ReturnType<typeof setTimeout>|undefined;
++    const bootstrapRequest=new AbortController();
++    let bootstrapDelay=1000;
+     const load=async()=>{
+       try {
+-        const snapshot=await api<Bootstrap>('bootstrap');
++        const snapshot=await api<Bootstrap>('bootstrap',{signal:AbortSignal.any([bootstrapRequest.signal,AbortSignal.timeout(15_000)])});
+         if(stopped) return;
++        bootstrapDelay=1000;
++        setError('');
+         cursor.current=snapshot.cursor;
+         setData(snapshot);
+         setGrid(snapshot.workspace.value.size);
+         setRecent(snapshot.signals);
+         setScreenerSignals([...snapshot.signals,...snapshot.signalAlternatives??[]].sort((a,b)=>b.seq-a.seq));
+         connect(false);
+-      } catch(e) {if(!stopped) setError((e as Error).message);}
++      } catch(e) {
++        if(stopped) return;
++        if(e instanceof Error&&'status' in e&&e.status===401) {onLogout();return;}
++        setError((e as Error).message);
++        retry=setTimeout(()=>void load(),bootstrapDelay);
++        bootstrapDelay=Math.min(30_000,bootstrapDelay*2);
++      }
+     };
+     const connect=(refreshSources=true)=>{
+       if(stopped) return;
+       const ws=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws');
+       let resync=false;
+       let feedReady=false;
++      let priceReady=false;
++      let priceChanged=false;
++      let pricePending:PriceAlertEvent[]=[];
++      let priceRetry:ReturnType<typeof setTimeout>|undefined;
++      const recoverPrices=()=>{
++        if(stopped||socket.current!==ws||ws.readyState!==WebSocket.OPEN)return;
++        void priceRefresh(true).then(applied=>{
++          if(stopped||socket.current!==ws||ws.readyState!==WebSocket.OPEN)return;
++          if(!applied){priceRetry=setTimeout(recoverPrices,1500);return;}
++          priceReady=true;
++          const pending=pricePending.sort((a,b)=>a.seq-b.seq);
++          pricePending=[];
++          for(const event of pending)priceReceive(event,false);
++          if(pending.length||priceChanged)void priceRefresh().catch(()=>{});
++          priceChanged=false;
++        }).catch(()=>{priceRetry=setTimeout(recoverPrices,1500);});
++      };
+       socket.current=ws;
+       ws.onopen=()=>{
++        recoverPrices();
+         setConnection('В эфире');
+         setOnline(x=>x+1);
+         ws.send(JSON.stringify({type:'feed.subscribe',afterSeq:cursor.current}));
+@@ -175,6 +208,15 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
+         if(stopped||socket.current!==ws) return;
+         const message=JSON.parse(event.data) as ServerMessage;
+         switch(message.type) {
++          case 'price-alert.created':
++            if(priceReady)priceReceive(message.event);
++            else if(pricePending.length<500)pricePending.push(message.event);
++            else {resync=true;ws.close();}
++            break;
++          case 'price-alert.changed':
++            if(priceReady)void priceRefresh().catch(()=>{});
++            else priceChanged=true;
++            break;
+           case 'feed.ready':
+             feedReady=true;
+             break;
+@@ -233,18 +275,19 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
+         }
+       };
+       ws.onclose=event=>{
++        clearTimeout(priceRetry);
+         if(stopped||socket.current!==ws) return;
+         setConnection('Связь прервана');
+         chartKey.current='';
+         if(resync) retry=setTimeout(()=>void load(),1000);
+         else if(event.code===1008) {
+-          void api('session').then(()=>{retry=setTimeout(connect,1500);}).catch(onLogout);
++          void api('session').then(()=>{if(!stopped)retry=setTimeout(connect,1500);}).catch(()=>{if(!stopped)onLogout();});
+         } else retry=setTimeout(connect,1500);
+       };
+     };
+     void load();
+-    return ()=>{stopped=true;clearTimeout(retry);clearTimeout(chartRefresh);socket.current?.close();};
+-  },[onLogout,receiveAlert]);
++    return ()=>{stopped=true;bootstrapRequest.abort();clearTimeout(retry);clearTimeout(chartRefresh);socket.current?.close();};
++  },[onLogout,receiveAlert,priceReceive,priceRefresh]);
+   useEffect(()=>{
+     const ws=socket.current;
+     if(!ws||ws.readyState!==WebSocket.OPEN) return;
+@@ -296,9 +339,14 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
+     setHiddenRules(next);
+     localStorage.setItem('kontur.hiddenRules',[...next].join(','));
+   }
+-  const notifications=backgroundAlerts?<SignalNotifications alerts={signalAlerts} onOpen={()=>{
++  useEffect(()=>{
++    const open=(event:Event)=>{const id=(event as CustomEvent<string>).detail;setTab('watchlist');setWatchId(id);setDetail({id,frame:'3m',startLive:true});setSettingsOpen(false);};
++    window.addEventListener('kontur.open-price-alert',open);
++    return ()=>window.removeEventListener('kontur.open-price-alert',open);
++  },[]);
++  const notifications=<>{backgroundAlerts?<SignalNotifications alerts={signalAlerts} onOpen={()=>{
+     setTab('screener');setDetail(undefined);closeSettings();
+-  }}/>:null;
++  }}/>:null}<PriceAlertNotifications onOpen={id=>{setTab('watchlist');setWatchId(id);setDetail({id,frame:'3m',startLive:true});closeSettings();}}/></>;
+   return <DrawingProvider csrf={csrf}>{tab==='screener'&&!settingsOpen&&<ScreenerMarkerShortcut onToggle={toggleSignalMarkers}/>}
+     <ChartFeedContext.Provider value={{sources:data?.sources??{},
+     socketInterrupted:connection==='Связь прервана'}}><div className="shell">
+@@ -341,7 +389,7 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
+           const alertColor=highlight&&signalAlerts.preferences.color;
+           return <article className="signal-card" data-testid="signal-card" data-signal-color={alertColor}
+             aria-label={alertColor?'Новый сигнал '+symbol(id):undefined} key={id}>
+-            <div className="card-head"><div className="identity"><button className="ticker" onClick={()=>void navigator.clipboard?.writeText(symbol(id))} title="Копировать тикер">{symbol(id)}</button>
++            <div className="card-head"><div className="identity"><CopyTicker className="ticker" symbol={symbol(id)}/>
+               <span className="exchange">{exchangeName(id)}</span></div>
+               <div className="card-actions">{s&&<time>{timestamp.format(s.marketAt)}</time>}
+                 <button onClick={()=>pin(id)} title={pins.includes(id)?'Открепить':'Закрепить'} aria-label={pins.includes(id)?'Открепить '+symbol(id):'Закрепить '+symbol(id)}>
+@@ -404,6 +452,6 @@ function App() {
+   const logout=useRef(()=>setSession(null));
+   useEffect(()=>{void api<{csrf:string}>('session').then(x=>setSession(x.csrf)).catch(()=>setSession(null));},[]);
+   if(session===undefined) return <main className="login-page"><Brand/></main>;
+-  return session?<Dashboard csrf={session} onLogout={logout.current}/>:<Login onLogin={setSession}/>;
++  return session?<PriceAlertsProvider csrf={session}><Dashboard csrf={session} onLogout={logout.current}/></PriceAlertsProvider>:<Login onLogin={setSession}/>;
+ }
+ createRoot(document.getElementById('root')!).render(<ThemeProvider><App/></ThemeProvider>);
+diff --git a/deploy/compose.yaml b/deploy/compose.yaml
+index 1fecc18..41050a0 100644
+--- a/deploy/compose.yaml
++++ b/deploy/compose.yaml
+@@ -5,7 +5,7 @@ services:
+     image: postgres:18-bookworm
+     environment:
+       POSTGRES_USER: postgres
+-      POSTGRES_DB: kontur
++      POSTGRES_DB: ${KONTUR_DB_NAME:-kontur}
+       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+       KONTUR_DB_PASSWORD: ${KONTUR_DB_PASSWORD:?Set KONTUR_DB_PASSWORD in .env}
+       KONTUR_DB_NAME: ${KONTUR_DB_NAME:-kontur}
+@@ -34,6 +34,7 @@ services:
+       HOST: 0.0.0.0
+       PORT: "4178"
+       KONTUR_MODE: ${KONTUR_MODE:-live}
++      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+       BINANCE_REST: ${BINANCE_REST:-https://fapi.binance.com}
+       BINANCE_WS: ${BINANCE_WS:-wss://fstream.binance.com/market/stream}
+       BYBIT_REST: ${BYBIT_REST:-https://api.bybit.com}
+diff --git a/deploy/init-postgres.sql b/deploy/init-postgres.sql
+index fdcd38c..f9669eb 100644
+--- a/deploy/init-postgres.sql
++++ b/deploy/init-postgres.sql
+@@ -1,3 +1,3 @@
+ \getenv app_password KONTUR_DB_PASSWORD
+ CREATE ROLE kontur LOGIN PASSWORD :'app_password';
+-ALTER DATABASE kontur OWNER TO kontur;
++SELECT format('ALTER DATABASE %I OWNER TO kontur', current_database()) \gexec
+diff --git a/packages/contracts/src/wire.ts b/packages/contracts/src/wire.ts
+index ec47b65..4c82aac 100644
+--- a/packages/contracts/src/wire.ts
++++ b/packages/contracts/src/wire.ts
+@@ -2,6 +2,7 @@ import {z} from 'zod';
+ import {instrumentSchema} from './market.ts';
+ import type {Bar,Exchange,SourceState} from './market.ts';
+ import type {RuleId,SettingsVersion,Workspace} from './settings.ts';
++import type {PriceAlertEvent} from './price-alerts.ts';
+ 
+ export type Evidence = Record<string, string|number|boolean|null>;
+ export type Candidate = {
+@@ -23,6 +24,8 @@ export const clientMessage = z.discriminatedUnion('type',[
+   z.object({type:z.literal('chart.subscribe'),ids:z.array(instrumentSchema).max(9).refine(a=>new Set(a).size===a.length),generation:z.number().int().nonnegative()}),
+ ]);
+ export type ServerMessage =
++  | {type:'price-alert.created';event:PriceAlertEvent}
++  | {type:'price-alert.changed';alertId?:string}
+   | {type:'signal.created'; signal:Signal}
+   | {type:'feed.ready'; cursor:number}
+   | {type:'resync.required'}
+diff --git a/tests/contract/auth.test.ts b/tests/contract/auth.test.ts
+index 3742e8c..43cc178 100644
+--- a/tests/contract/auth.test.ts
++++ b/tests/contract/auth.test.ts
+@@ -8,6 +8,28 @@ let app: ReturnType<typeof createApp> | undefined;
+ afterEach(async () => { await app?.close(); app=undefined; });
+ 
+ describe('private transport', () => {
++  it('revokes an upgrade whose session lookup was already in flight during logout',async()=>{
++    const origin='http://127.0.0.1',token='a'.repeat(64),session={expiresAt:Date.now()+60000,csrf:'test'};
++    let release!:()=>void,started!:()=>void,calls=0;
++    const gate=new Promise<void>(r=>{release=r;}),lookup=new Promise<void>(r=>{started=r;});
++    app=createApp({origin,ownerHash:await hashPassword('test-long-owner-pass'),secureCookie:false,sessions:{
++      saveSession:async()=>{},deleteSession:async()=>{},getSession:async()=>{
++        if(++calls===1){started();await gate;}return session;
++      },
++    }});
++    const url=await app.listen({host:'127.0.0.1',port:0});
++    const ws=new WebSocket(url.replace('http:','ws:')+'/ws',{origin,headers:{cookie:'kontur_session='+token}});
++    const outcome=new Promise<string>(resolve=>{
++      ws.once('open',()=>resolve('opened'));ws.once('error',()=>resolve('denied'));
++      ws.once('unexpected-response',(_request,response)=>{response.resume();resolve('denied');});
++    });
++    try{
++      await lookup;
++      const logout=await app.inject({method:'POST',url:'/api/logout',headers:{origin,cookie:'kontur_session='+token,'x-csrf-token':'test'}});
++      expect(logout.statusCode).toBe(200);release();
++      expect(await outcome).toBe('denied');
++    }finally{release();ws.terminate();}
++  });
+   it('rejects unauthenticated bootstrap and WebSocket upgrades', async () => {
+     app = createApp({origin:'http://127.0.0.1', ownerHash: await hashPassword('test-long-owner-pass'), secureCookie:false});
+     expect((await app.inject('/api/bootstrap')).statusCode).toBe(401);
+diff --git a/tests/e2e/listings.spec.ts b/tests/e2e/listings.spec.ts
+index c5c4bb9..5eee4f3 100644
+--- a/tests/e2e/listings.spec.ts
++++ b/tests/e2e/listings.spec.ts
+@@ -11,6 +11,7 @@ const perpetual:Listing={...spot,id:'perpetual',exchange:'bybit',market:'perpetu
+   title:'Bybit futures listing',url:announcement,announcementId:'bltabc123',startsAt:null};
+ 
+ test('shows Moscow trading days and selects upcoming announcements within the active filters',async({page})=>{
++  await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async(value:string)=>{Reflect.set(window,'copiedTicker',value);}}}));
+   await page.route('**/api/**',async route=>{
+     const url=new URL(route.request().url());
+     if(url.pathname==='/api/session') return route.fulfill({json:{csrf:'test'}});
+@@ -36,13 +37,17 @@ test('shows Moscow trading days and selects upcoming announcements within the ac
+   await expect(details).toContainText('01:30 МСК');
+   await expect(details.getByRole('link',{name:'Анонс Binance'})).toHaveAttribute('href',binanceAnnouncement);
+ 
+-  await calendar.getByRole('button',{name:/OTHERUSDT/}).click();
++  await calendar.getByRole('button',{name:'Копировать OTHERUSDT',exact:true}).click();
++  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'copiedTicker'))).toBe('OTHERUSDT');
++  await expect(details.getByRole('heading',{name:/EXAMPLE/})).toBeVisible();
++  await calendar.getByRole('button',{name:'Открыть листинг OTHERUSDT',exact:true}).click();
+   await expect(details.getByRole('heading',{name:'OTHERUSDT'})).toBeVisible();
++  await details.getByRole('button',{name:'Копировать OTHERUSDT',exact:true}).click();
+   await expect(details.getByRole('link',{name:'Анонс Bybit'})).toHaveAttribute('href',announcement);
+ 
+   await calendar.getByRole('button',{name:'Binance',exact:true}).click();
+   await expect(details.getByRole('heading',{name:/EXAMPLE/})).toBeVisible();
+-  await expect(calendar.getByRole('button',{name:/OTHERUSDT/})).toHaveCount(0);
++  await expect(calendar.getByRole('button',{name:'Открыть листинг OTHERUSDT',exact:true})).toHaveCount(0);
+   await calendar.getByRole('combobox',{name:'Рынок'}).selectOption('perpetual');
+   await expect(calendar.getByText('Листингов по этим фильтрам пока нет.')).toBeVisible();
+   await expect(details.getByRole('heading',{name:/EXAMPLE/})).toHaveCount(0);
+diff --git a/tests/e2e/screener-controls.spec.ts b/tests/e2e/screener-controls.spec.ts
+index 3f313d6..3918151 100644
+--- a/tests/e2e/screener-controls.spec.ts
++++ b/tests/e2e/screener-controls.spec.ts
+@@ -380,7 +380,7 @@ test('native timeframe candles render live, screener rules stay local, and cards
+   await expect(watch.getByRole('heading',{name:'BTCUSDT'})).toBeVisible();
+   const table=watch.getByRole('table');
+   await expect(table.locator('tbody tr')).toHaveCount(60);
+-  await expect(table.getByRole('button',{name:'BTC',exact:true})).toBeVisible();
++  await expect(table.getByRole('button',{name:'Копировать BTCUSDT',exact:true})).toBeVisible();
+   await page.context().grantPermissions(['clipboard-read','clipboard-write']);
+   await watch.getByRole('heading',{name:'BTCUSDT'}).getByRole('button').click();
+   await expect.poll(()=>page.evaluate(()=>navigator.clipboard.readText())).toBe('BTCUSDT');
+@@ -438,15 +438,15 @@ test('native timeframe candles render live, screener rules stay local, and cards
+   await watch.getByText('Фильтры по показателям').click();
+   await watch.getByLabel('Объём 24 ч от, USDT').fill('5000000');
+   await expect(table.locator('tbody tr')).toHaveCount(1);
+-  await expect(table.getByRole('button',{name:'BTC',exact:true})).toBeVisible();
++  await expect(table.getByRole('button',{name:'Копировать BTCUSDT',exact:true})).toBeVisible();
+   await watch.getByLabel('Объём 24 ч от, USDT').clear();
+   await watch.getByLabel('NATR от, %').fill('1');
+-  await expect(table.getByRole('button',{name:'ETH',exact:true})).toHaveCount(0);
++  await expect(table.getByRole('button',{name:'Копировать ETHUSDT',exact:true})).toHaveCount(0);
+   await watch.getByLabel('NATR от, %').clear();
+   await watch.getByLabel('Поиск монеты').fill('FILL64USDT');
+-  await expect(table.getByRole('button',{name:'FILL64',exact:true})).toBeVisible();
++  await expect(table.getByRole('button',{name:'Копировать FILL64USDT',exact:true})).toBeVisible();
+   await watch.getByLabel('Поиск монеты').fill('ETH');
+-  await table.getByRole('button',{name:'ETH',exact:true}).click();
++  await table.locator('tbody tr').filter({hasText:'ETH'}).locator('td').nth(2).click();
+   await expect(watch.getByRole('heading',{name:'ETHUSDT'})).toBeVisible();
+   await watch.getByRole('button',{name:'Развернуть 1 час'}).click();
+   await expect(inspectorFrames.getByRole('button',{name:'1 час',exact:true})).toHaveAttribute('aria-pressed','true');
+diff --git a/tests/e2e/signal-alerts.spec.ts b/tests/e2e/signal-alerts.spec.ts
+index a66acad..0dd30f6 100644
+--- a/tests/e2e/signal-alerts.spec.ts
++++ b/tests/e2e/signal-alerts.spec.ts
+@@ -53,7 +53,7 @@ test('previews alert choices and restarts the fading highlight on fresh signals'
+   await expect(preview).toHaveCSS('animation-name','none');
+   await page.emulateMedia({reducedMotion:'no-preference'});
+   const sound=page.getByLabel('Звуковой сигнал');
+-  await expect(sound.locator('option')).toHaveCount(7);
++  await expect(sound.locator('option')).toHaveCount(11);
+   await sound.selectOption('rising');
+   await page.getByRole('button',{name:'Прослушать',exact:true}).click();
+   await expect.poll(played).toBe(3);
+@@ -98,16 +98,16 @@ test('previews alert choices and restarts the fading highlight on fresh signals'
+   await expect(page.getByLabel('Звуковой сигнал')).toHaveValue('rising');
+ });
+ 
+-test('notifies with sound on every other tab and opens the screener from the whole toast',async({page})=>{
++for(const preference of [{sound:'off',volume:1},{sound:'bell',volume:0}])test(`respects silence ${preference.sound}/${preference.volume} on every other tab and opens the whole toast`,async({page})=>{
+   const errors:string[]=[];
+   page.on('pageerror',error=>errors.push(error.message));
+-  await page.addInitScript(()=>{
+-    localStorage.setItem('kontur.signalAlerts',JSON.stringify({sound:'off',color:'mint'}));
++  await page.addInitScript(preference=>{
++    localStorage.setItem('kontur.signalAlerts',JSON.stringify({...preference,color:'mint'}));
+     let played=0;
+     const start=OscillatorNode.prototype.start;
+     OscillatorNode.prototype.start=function(when=0){played++;start.call(this,when);};
+     Object.defineProperty(window,'testNotesPlayed',{get:()=>played});
+-  });
++  },preference);
+   let socket:WebSocketRoute|undefined;
+   await page.routeWebSocket('**/ws',ws=>{
+     socket=ws;
+@@ -143,7 +143,7 @@ test('notifies with sound on every other tab and opens the screener from the who
+       await expect(toasts).toHaveCSS('transform','matrix(1, 0, 0, 1, 0, 0)');
+       await page.screenshot({path:'test-results/signal-toast.png'});
+     }
+-    await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'testNotesPlayed') as number)).toBeGreaterThan(before);
++    expect(await page.evaluate(()=>Reflect.get(window,'testNotesPlayed') as number)).toBe(before);
+     await toasts.click({position:{x:6,y:6}});
+     await expect(nav.getByRole('button',{name:'Скринер',exact:true})).toHaveAttribute('aria-current','page');
+     await expect(toasts).toHaveCount(0);
+diff --git a/tests/e2e/vertical.spec.ts b/tests/e2e/vertical.spec.ts
+index 5d6d3d7..7b099e5 100644
+--- a/tests/e2e/vertical.spec.ts
++++ b/tests/e2e/vertical.spec.ts
+@@ -106,8 +106,9 @@ test('private dashboard renders the replayed Binance signal and candlestick char
+   await checkPriceRuler(page,card.locator('.chart'));
+   await page.getByRole('button',{name:'Настройки',exact:true}).click();
+   await page.getByRole('button',{name:'Горячие клавиши',exact:true}).click();
+-  await page.getByLabel('Горизонтальный луч').press('KeyX');
+-  await expect(page.getByLabel('Горизонтальный луч')).toHaveValue('X');
++  const rayShortcut=page.getByRole('dialog',{name:'Настройки'}).getByRole('textbox',{name:'Горизонтальный луч',exact:true});
++  await rayShortcut.press('KeyX');
++  await expect(rayShortcut).toHaveValue('X');
+   await page.getByRole('dialog',{name:'Настройки'}).getByRole('button',{name:'Закрыть',exact:true}).click();
+   const toolset=card.getByRole('group',{name:'Инструменты рисования'});
+   await toolset.getByRole('button',{name:'Скрыть инструменты'}).click();
+diff --git a/tests/e2e/watchlist-depth.spec.ts b/tests/e2e/watchlist-depth.spec.ts
+index f9ce527..2446f25 100644
+--- a/tests/e2e/watchlist-depth.spec.ts
++++ b/tests/e2e/watchlist-depth.spec.ts
+@@ -160,7 +160,7 @@ test('watchlist plots and the single chart use their own saved candle depth',asy
+   await expect(plots).toHaveCount(1);
+   await expect(watch.locator('.watch-heading').getByRole('group',{name:'Показатели монеты'})).toBeVisible();
+   await expect(plots.first().getByRole('group',{name:'Показатели монеты'})).toHaveCount(0);
+-  await watch.getByRole('button',{name:'ETH',exact:true}).click();
++  await watch.locator('tbody tr').filter({hasText:'ETH'}).locator('td').nth(2).click();
+   await expect(watch.getByRole('heading',{name:'ETHUSDT'})).toBeVisible();
+   await expect(timeframe(1)).toHaveText('5м');
+   await watch.getByRole('button',{name:'Развернуть 5м'}).click();
+diff --git a/tests/unit/price-ruler.test.ts b/tests/unit/price-ruler.test.ts
+index e01af04..59319bc 100644
+--- a/tests/unit/price-ruler.test.ts
++++ b/tests/unit/price-ruler.test.ts
+@@ -24,3 +24,7 @@ it('sums only real candles inside and including the selected time slots',()=>{
+   expect(rangeTurnover(candles,360_000,360_000)).toBeNull();
+   expect(rangeTurnover(candles,720_000,720_000)).toBe(0);
+ });
++
++it('does not present the entire chart turnover for invalid time coordinates',()=>{
++  expect(rangeTurnover([{openAt:0,turnover:'100'}],NaN,NaN)).toBeNull();
++});
+diff --git a/tests/unit/supervisor-recovery.test.ts b/tests/unit/supervisor-recovery.test.ts
+index 10294a1..a942446 100644
+--- a/tests/unit/supervisor-recovery.test.ts
++++ b/tests/unit/supervisor-recovery.test.ts
+@@ -5,6 +5,7 @@ import type {Adapter,MarketObservation} from '../../apps/server/src/exchanges/ad
+ import {TemporaryRestError} from '../../apps/server/src/exchanges/rest.ts';
+ import type {Engine} from '../../apps/server/src/market/engine.ts';
+ import {supervise} from '../../apps/server/src/market/supervisor.ts';
++import {RuleState} from '../../apps/server/src/market/rule-state.ts';
+ 
+ vi.mock('node:timers/promises',()=>({
+   setTimeout:(ms:number,_value:undefined,{signal}:{signal:AbortSignal})=>new Promise<void>((resolve,reject)=>{
+@@ -15,6 +16,87 @@ vi.mock('node:timers/promises',()=>({
+   }),
+ }));
+ 
++it('marks liquidation coverage incomplete when a replacement connection becomes active',async()=>{
++  vi.useFakeTimers();
++  const stop=new AbortController(),at=Date.now();
++  const item:Instrument={id:'binance:usdt-perp:SOLUSDT',exchange:'binance',symbol:'SOLUSDT',base:'SOL',
++    tickSize:'0.01',qtyStep:'1',price:'1',turnover24h:'9000000',updatedAt:at};
++  const settings=structuredClone(profile);
++  Object.assign(settings.liq,{minimum:'15000',oiPercent:'0',rangePercent:'0'});
++  const rules=new RuleState(at-3600000);
++  rules.consume({kind:'liquidation',instrumentId:item.id,eventAt:at,receivedAt:at,point:{time:at,long:'15000',short:'0'}},settings);
++  const connections:{deliver:(event:MarketObservation)=>void;close():void}[]=[];
++  const adapter:Adapter={exchange:'binance',grouping:{size:1,rotationMs:1000},loadUniverse:async()=>[item],
++    loadHistory:async()=>[],loadFunding:async()=>new Map(),subscribe(_symbols,deliver){
++      let finish!:(reason:string)=>void;
++      const done=new Promise<string>(resolve=>{finish=resolve;});
++      const close=()=>finish('closed');connections.push({deliver,close});
++      return {ready:Promise.resolve(),done,close};
++    }};
++  const gaps:unknown[][]=[];
++  const statuses:SourceState[]=[];
++  const engine={settings:{version:1,value:settings},workspaceRevision:1,
++    readiness:()=>({liq:Number(rules.ready('liq',settings))}),status:(_exchange:string,status:SourceState)=>statuses.push(status),
++    metrics:{queue(){}},drop(){},observe:async(event:MarketObservation)=>rules.consume(event,settings),seedLive:async()=>{},
++    setScanning(){},announceSeed(){},repairRange:()=>null,reset(){},
++    resetLiquidations:async(_exchange:string,time:number)=>rules.resetLiquidations(time),
++    store:{workspace:async()=>({value:{pins:[]}}),saveInstruments:async()=>{},saveBars:async()=>{},
++      groupGap:async(...args:unknown[])=>{gaps.push(args);}},
++  } as unknown as Engine;
++  const task=supervise(adapter,engine,stop.signal);
++  try {
++    await vi.advanceTimersByTimeAsync(0);
++    expect(statuses.at(-1)?.readyByRule?.liq).toBe(1);
++    await vi.advanceTimersByTimeAsync(2100);
++    connections[1].deliver({kind:'liquidation',instrumentId:item.id,eventAt:Date.now(),receivedAt:Date.now(),
++      point:{time:Date.now(),long:'15000',short:'0'}});
++    connections[1].deliver({kind:'trade',instrumentId:item.id,eventAt:Date.now(),receivedAt:Date.now(),tradeId:'switch',
++      source:'aggTrade',quality:'complete',price:'1',qtyBase:'1',quoteTurnover:'1'});
++    await vi.advanceTimersByTimeAsync(2000);
++    expect(statuses.at(-1)?.readyByRule?.liq).toBe(0);
++    expect(gaps).toContainEqual(['binance',expect.any(Number),expect.any(Number),
++      'Смена потока: неполное покрытие ликвидаций',[item.id]]);
++  }finally{stop.abort();await task;vi.useRealTimers();}
++});
++
++it('warms newly subscribed instruments even if recording the handover gap temporarily fails',async()=>{
++  vi.useFakeTimers();
++  const stop=new AbortController(),at=Date.now();
++  const instruments:Instrument[]=['SOLUSDT','OPUSDT'].map(symbol=>({id:'binance:usdt-perp:'+symbol,
++    exchange:'binance',symbol,base:symbol.slice(0,-4),tickSize:'0.01',qtyStep:'1',price:'1',turnover24h:'9000000',updatedAt:at}));
++  const [existing,added]=instruments;
++  let includeAdded=false;
++  const connections:{deliver:(event:MarketObservation)=>void;symbols:string[]}[]=[];
++  const adapter:Adapter={exchange:'binance',grouping:{size:2,rotationMs:Infinity},
++    loadUniverse:async()=>includeAdded?instruments:[existing],loadHistory:async()=>[],loadFunding:async()=>new Map(),
++    subscribe(symbols,deliver){
++      let finish!:(reason:string)=>void;
++      const done=new Promise<string>(resolve=>{finish=resolve;});
++      connections.push({deliver,symbols});
++      return {ready:Promise.resolve(),done,close:()=>finish('closed')};
++    }};
++  const statuses:SourceState[]=[],observed:MarketObservation[]=[];
++  const engine={settings:{version:1,value:profile},workspaceRevision:1,
++    readiness:()=>({volume:0}),status:(_exchange:string,status:SourceState)=>statuses.push(status),
++    metrics:{queue(){}},drop(){},observe:async(event:MarketObservation)=>{observed.push(event);},seedLive:async()=>{},
++    setScanning(){},announceSeed(){},repairRange:()=>null,reset(){},resetLiquidations:async()=>{},
++    store:{workspace:async()=>({value:{pins:[]}}),saveInstruments:async()=>{},saveBars:async()=>{},
++      groupGap:async()=>{throw Error('Temporary gap INSERT failure');}},
++  } as unknown as Engine;
++  const task=supervise(adapter,engine,stop.signal);
++  try {
++    await vi.advanceTimersByTimeAsync(0);
++    includeAdded=true;engine.settings={...engine.settings,version:2};
++    await vi.advanceTimersByTimeAsync(2100);
++    expect(connections[1].symbols).toEqual([existing.symbol,added.symbol]);
++    connections[1].deliver({kind:'trade',instrumentId:added.id,eventAt:Date.now(),receivedAt:Date.now(),tradeId:'new',
++      source:'aggTrade',quality:'complete',price:'1',qtyBase:'1',quoteTurnover:'1'});
++    await vi.advanceTimersByTimeAsync(2000);
++    expect(statuses.at(-1)?.unavailableIds).toEqual([]);
++    expect(observed).toContainEqual(expect.objectContaining({instrumentId:added.id,tradeId:'new'}));
++  }finally{stop.abort();await task;vi.useRealTimers();}
++});
++
+ it('keeps Binance trades live through a failed history request and catalogue refresh',async()=>{
+   vi.useFakeTimers();
+   const stop=new AbortController();
+diff --git a/tools/replay/session.ts b/tools/replay/session.ts
+index 940bb2e..5cbcdc9 100644
+--- a/tools/replay/session.ts
++++ b/tools/replay/session.ts
+@@ -17,7 +17,7 @@ import {z} from 'zod';
+ type Row =
+   | {kind:'profile';at:number;settings:SettingsVersion}
+   | {kind:'seed';at:number;id:string;observedAt:number;bars:Bar[];oi:OiPoint[];scanning:boolean}
+-  | {kind:'gap';at:number;exchange:Exchange;ids?:string[]}
++  | {kind:'gap';at:number;exchange:Exchange;ids?:string[];scope?:'liq'}
+   | {kind:'repair';at:number;id:string;bars:Bar[]}
+   | {kind:'oi-history';at:number;id:string;oi:OiPoint[]}
+   | {kind:'tick';at:number}
+@@ -37,7 +37,7 @@ const rowSchema=z.discriminatedUnion('kind',[
+   z.object({kind:z.literal('seed'),at:timeSchema,id:instrumentSchema,observedAt:timeSchema,bars:z.array(barSchema).max(500),oi:z.array(oiPoint).max(20000),scanning:z.boolean()}),
+   // Old market recordings may still contain rows for the removed scanner.
+   z.object({kind:z.literal('formation-history'),at:timeSchema}),
+-  z.object({kind:z.literal('gap'),at:timeSchema,exchange:exchangeSchema,ids:z.array(instrumentSchema).optional()}),
++  z.object({kind:z.literal('gap'),at:timeSchema,exchange:exchangeSchema,ids:z.array(instrumentSchema).optional(),scope:z.literal('liq').optional()}),
+   z.object({kind:z.literal('repair'),at:timeSchema,id:instrumentSchema,bars:z.array(barSchema).max(500)}),
+   z.object({kind:z.literal('oi-history'),at:timeSchema,id:instrumentSchema,oi:z.array(oiPoint).max(20000)}),
+   z.object({kind:z.literal('tick'),at:timeSchema}),
+@@ -111,7 +111,10 @@ export async function replayTrace(engine:Engine,path:string,speed:number,signal?
+         engine.announceSeed(row.id,row.observedAt);
+         const exchange=row.id.split(':')[0] as Exchange;
+         engine.status(exchange,{state:'live',at:row.at,active:1,selected:1,ready:0,reason:'Повтор живой записи'});
+-      } else if(row.kind==='gap') engine.reset(row.exchange,row.at,row.ids);
++      } else if(row.kind==='gap') {
++        if(row.scope==='liq') await engine.resetLiquidations(row.exchange,row.at,row.ids??[]);
++        else engine.reset(row.exchange,row.at,row.ids);
++      }
+       else if(row.kind==='repair') await engine.restoreBars(row.id,row.bars,row.at);
+       else if(row.kind==='oi-history') await engine.mergeOiHistory(row.id,row.oi);
+       else if(row.kind==='tick') await engine.maintenance(row.at,true);
+diff --git a/tsconfig.json b/tsconfig.json
+index a72501a..42b2a2c 100644
+--- a/tsconfig.json
++++ b/tsconfig.json
+@@ -1,7 +1,7 @@
+ {
+   "compilerOptions":{
+     "target":"ES2024","module":"NodeNext","moduleResolution":"NodeNext","lib":["ES2024","DOM","DOM.Iterable"],
+-    "strict":true,"noEmit":true,"allowImportingTsExtensions":true,"verbatimModuleSyntax":true,
++    "strict":true,"noEmit":true,"allowImportingTsExtensions":true,"verbatimModuleSyntax":true,"erasableSyntaxOnly":true,
+     "jsx":"react-jsx","skipLibCheck":true,"types":["node","vite/client"]
+   },
+   "include":["apps/**/*.ts","apps/**/*.tsx","packages/**/*.ts","tests/**/*.ts","tools/**/*.ts","playwright.config.ts"]

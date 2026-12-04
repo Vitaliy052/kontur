@@ -1,0 +1,8302 @@
+{
+  "observedAt": "2026-12-04T11:22:47.056Z",
+  "readOnly": true,
+  "limitPerInstrument": 500,
+  "summary": {
+    "all": {
+      "total": 1034,
+      "noHistory": 435,
+      "staleOver6min": 210,
+      "gapped": 501,
+      "freshContiguous": 12
+    },
+    "binance": {
+      "total": 519,
+      "noHistory": 121,
+      "staleOver6min": 116,
+      "gapped": 347,
+      "freshContiguous": 7
+    },
+    "bybit": {
+      "total": 515,
+      "noHistory": 314,
+      "staleOver6min": 94,
+      "gapped": 154,
+      "freshContiguous": 5
+    }
+  },
+  "instruments": [
+    {
+      "id": "binance:usdt-perp:0GUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:1000000MOGUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:1000BONKUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:1000CATUSDT",
+      "count": 479,
+      "last": 1796296140000,
+      "ageMinutes": 1454,
+      "gaps": 1,
+      "missing": 776
+    },
+    {
+      "id": "binance:usdt-perp:1000CHEEMSUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:1000FLOKIUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:1000LUNCUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:1000PEPEUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:1000RATSUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:1000SATSUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:1000SHIBUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:1000XECUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:1INCHUSDT",
+      "count": 269,
+      "last": 1796377320000,
+      "ageMinutes": 101,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:1MBABYDOGEUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:2ZUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:4USDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:AAVEUSDT",
+      "count": 242,
+      "last": 1796214960000,
+      "ageMinutes": 2807,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:ACEUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 2,
+      "missing": 99
+    },
+    {
+      "id": "binance:usdt-perp:ACHUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:ACTUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:ACUUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:ADAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:AEROUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:AEVOUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:AGLDUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:AGTUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:AIAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:AIGENSYNUSDT",
+      "count": 500,
+      "last": 1796311260000,
+      "ageMinutes": 1202,
+      "gaps": 2,
+      "missing": 813
+    },
+    {
+      "id": "binance:usdt-perp:AINUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:AIOTUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:AIOUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:AIXBTUSDT",
+      "count": 294,
+      "last": 1795714740000,
+      "ageMinutes": 11144,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:AKEUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:AKTUSDT",
+      "count": 301,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:ALCHUSDT",
+      "count": 468,
+      "last": 1796373360000,
+      "ageMinutes": 167,
+      "gaps": 1,
+      "missing": 141
+    },
+    {
+      "id": "binance:usdt-perp:ALGOUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:ALICEUSDT",
+      "count": 500,
+      "last": 1796376960000,
+      "ageMinutes": 107,
+      "gaps": 1,
+      "missing": 2479
+    },
+    {
+      "id": "binance:usdt-perp:ALLOUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:ALPINEUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:ALTUSDT",
+      "count": 485,
+      "last": 1796377860000,
+      "ageMinutes": 92,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:ANIMEUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:ANKRUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:APEUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:API3USDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:APRUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:APTUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:ARBUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:ARCUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:ARIAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:ARKMUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:ARKUSDT",
+      "count": 269,
+      "last": 1796377320000,
+      "ageMinutes": 101,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:ARPAUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:ARUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:ARXUSDT",
+      "count": 500,
+      "last": 1796311260000,
+      "ageMinutes": 1202,
+      "gaps": 2,
+      "missing": 817
+    },
+    {
+      "id": "binance:usdt-perp:ASRUSDT",
+      "count": 290,
+      "last": 1795627260000,
+      "ageMinutes": 12602,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:ASTERUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:ASTRUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:ATHUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:ATOMUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 2,
+      "missing": 99
+    },
+    {
+      "id": "binance:usdt-perp:ATUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:AUCTIONUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:AUSDT",
+      "count": 500,
+      "last": 1796381280000,
+      "ageMinutes": 35,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:AVAAIUSDT",
+      "count": 500,
+      "last": 1796110560000,
+      "ageMinutes": 4547,
+      "gaps": 1,
+      "missing": 1007
+    },
+    {
+      "id": "binance:usdt-perp:AVAUSDT",
+      "count": 437,
+      "last": 1795902300000,
+      "ageMinutes": 8018,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:AVAXUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:AVNTUSDT",
+      "count": 301,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:AWEUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:AXLUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:AXSUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:AZTECUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:B2USDT",
+      "count": 500,
+      "last": 1795775940000,
+      "ageMinutes": 10124,
+      "gaps": 1,
+      "missing": 85
+    },
+    {
+      "id": "binance:usdt-perp:BABYUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:BANANAS31USDT",
+      "count": 301,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:BANANAUSDT",
+      "count": 467,
+      "last": 1796219820000,
+      "ageMinutes": 2726,
+      "gaps": 2,
+      "missing": 1132
+    },
+    {
+      "id": "binance:usdt-perp:BANDUSDT",
+      "count": 216,
+      "last": 1795700700000,
+      "ageMinutes": 11378,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:BANKUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:BANUSDT",
+      "count": 437,
+      "last": 1795902300000,
+      "ageMinutes": 8018,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:BARDUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:BASEDUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:BASUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:BATUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:BBUSDT",
+      "count": 500,
+      "last": 1796378220000,
+      "ageMinutes": 86,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:BCHUSDT",
+      "count": 242,
+      "last": 1796214960000,
+      "ageMinutes": 2807,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:BEAMXUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:BEATUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:BELUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:BERAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:BICOUSDT",
+      "count": 437,
+      "last": 1795902300000,
+      "ageMinutes": 8018,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:BIGTIMEUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:BILLUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:BIOUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:BIRBUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:BLESSUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:BLUAIUSDT",
+      "count": 500,
+      "last": 1796311260000,
+      "ageMinutes": 1202,
+      "gaps": 1,
+      "missing": 64
+    },
+    {
+      "id": "binance:usdt-perp:BLURUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:BMTUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:BNBUSDT",
+      "count": 242,
+      "last": 1796214960000,
+      "ageMinutes": 2807,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:BNTUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:BOMEUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 2,
+      "missing": 99
+    },
+    {
+      "id": "binance:usdt-perp:BRETTUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:BREVUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:BROCCOLI714USDT",
+      "count": 301,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:BROCCOLIF3BUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:BRUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:BSBUSDT",
+      "count": 500,
+      "last": 1796310720000,
+      "ageMinutes": 1211,
+      "gaps": 1,
+      "missing": 2021
+    },
+    {
+      "id": "binance:usdt-perp:BSVUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:BTCUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:BTRUSDT",
+      "count": 500,
+      "last": 1796379840000,
+      "ageMinutes": 59,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:BTWUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:BULLAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:BUSDT",
+      "count": 500,
+      "last": 1795793220000,
+      "ageMinutes": 9836,
+      "gaps": 1,
+      "missing": 85
+    },
+    {
+      "id": "binance:usdt-perp:C98USDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:CAKEUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:CAPUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:CARVUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:CATIUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:CCUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 2,
+      "missing": 99
+    },
+    {
+      "id": "binance:usdt-perp:CELOUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:CELRUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:CETUSUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:CFGUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:CFXUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:CGPTUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:CHILLGUYUSDT",
+      "count": 359,
+      "last": 1796310540000,
+      "ageMinutes": 1214,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:CHIPUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:CHRUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:CHZUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:CKBUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:CLANKERUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:CLOUSDT",
+      "count": 437,
+      "last": 1795902300000,
+      "ageMinutes": 8018,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:COAIUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:COLLECTUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:COMPUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:COOKIEUSDT",
+      "count": 437,
+      "last": 1795902300000,
+      "ageMinutes": 8018,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:COTIUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:COWUSDT",
+      "count": 272,
+      "last": 1796377860000,
+      "ageMinutes": 92,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:CROSSUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:CRVUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:CTKUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:CTRUSDT",
+      "count": 500,
+      "last": 1796311260000,
+      "ageMinutes": 1202,
+      "gaps": 1,
+      "missing": 64
+    },
+    {
+      "id": "binance:usdt-perp:CTSIUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:CTUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:CUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 118
+    },
+    {
+      "id": "binance:usdt-perp:CVCUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:CVXUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:CYBERUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:CYSUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:DASHUSDT",
+      "count": 235,
+      "last": 1796214960000,
+      "ageMinutes": 2807,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:DATAIPUSDT",
+      "count": 500,
+      "last": 1796234400000,
+      "ageMinutes": 2483,
+      "gaps": 1,
+      "missing": 64
+    },
+    {
+      "id": "binance:usdt-perp:DEEPUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:DEXEUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:DIAUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:DODOXUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:DOGEUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:DOGSUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:DOLOUSDT",
+      "count": 308,
+      "last": 1795902300000,
+      "ageMinutes": 8018,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:DOODUSDT",
+      "count": 500,
+      "last": 1796376960000,
+      "ageMinutes": 107,
+      "gaps": 1,
+      "missing": 177
+    },
+    {
+      "id": "binance:usdt-perp:DOSUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:DOTUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:DRIFTUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:DUSKUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:DYDXUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:DYMUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:EDENUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:EDGEUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:EDUUSDT",
+      "count": 500,
+      "last": 1796370120000,
+      "ageMinutes": 221,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:EGLDUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:EIGENUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:ELSAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:ENAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:ENJUSDT",
+      "count": 267,
+      "last": 1796376960000,
+      "ageMinutes": 107,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:ENSOUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:ENSUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:ERAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:ESPORTSUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:ESPUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:ETCUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:ETHFIUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:ETHUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:ETHWUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:EULUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:EVAAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:FARTCOINUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:FETUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:FFUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:FHEUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:FIDAUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:FIGHTUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:FILUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:FLOCKUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 540
+    },
+    {
+      "id": "binance:usdt-perp:FLOWUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:FLUIDUSDT",
+      "count": 297,
+      "last": 1796123880000,
+      "ageMinutes": 4325,
+      "gaps": 1,
+      "missing": 1
+    },
+    {
+      "id": "binance:usdt-perp:FLUXUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:FOGOUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 2,
+      "missing": 99
+    },
+    {
+      "id": "binance:usdt-perp:FOLKSUSDT",
+      "count": 500,
+      "last": 1796311260000,
+      "ageMinutes": 1202,
+      "gaps": 1,
+      "missing": 64
+    },
+    {
+      "id": "binance:usdt-perp:FORMUSDT",
+      "count": 500,
+      "last": 1796378580000,
+      "ageMinutes": 80,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:FRAXUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:FUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:GALAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:GASUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:GENIUSUSDT",
+      "count": 308,
+      "last": 1795902300000,
+      "ageMinutes": 8018,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:GIGGLEUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:GLMUSDT",
+      "count": 225,
+      "last": 1795615560000,
+      "ageMinutes": 12797,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:GMTUSDT",
+      "count": 271,
+      "last": 1796377680000,
+      "ageMinutes": 95,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:GMXUSDT",
+      "count": 500,
+      "last": 1796377860000,
+      "ageMinutes": 92,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:GOATUSDT",
+      "count": 290,
+      "last": 1795627260000,
+      "ageMinutes": 12602,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:GPSUSDT",
+      "count": 500,
+      "last": 1796376960000,
+      "ageMinutes": 107,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:GRAMUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:GRASSUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:GRIFFAINUSDT",
+      "count": 301,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:GRTUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:GRVTUSDT",
+      "count": 500,
+      "last": 1796382180000,
+      "ageMinutes": 20,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:GTCUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:GUAUSDT",
+      "count": 500,
+      "last": 1796311260000,
+      "ageMinutes": 1202,
+      "gaps": 1,
+      "missing": 64
+    },
+    {
+      "id": "binance:usdt-perp:GUNUSDT",
+      "count": 500,
+      "last": 1796127840000,
+      "ageMinutes": 4259,
+      "gaps": 2,
+      "missing": 558
+    },
+    {
+      "id": "binance:usdt-perp:GUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:GWEIUSDT",
+      "count": 500,
+      "last": 1796142420000,
+      "ageMinutes": 4016,
+      "gaps": 2,
+      "missing": 1540
+    },
+    {
+      "id": "binance:usdt-perp:HAEDALUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:HANAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:HBARUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:HEIUSDT",
+      "count": 500,
+      "last": 1796373360000,
+      "ageMinutes": 167,
+      "gaps": 2,
+      "missing": 1773
+    },
+    {
+      "id": "binance:usdt-perp:HEMIUSDT",
+      "count": 276,
+      "last": 1796378580000,
+      "ageMinutes": 80,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:HIVEUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:HMSTRUSDT",
+      "count": 500,
+      "last": 1796159880000,
+      "ageMinutes": 3725,
+      "gaps": 1,
+      "missing": 615
+    },
+    {
+      "id": "binance:usdt-perp:HOLOUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:HOMEUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:HOTUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:HUMAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:HUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:HYPERUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:HYPEUSDT",
+      "count": 242,
+      "last": 1796214960000,
+      "ageMinutes": 2807,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:ICNTUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:ICPUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:IDOLUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 2,
+      "missing": 99
+    },
+    {
+      "id": "binance:usdt-perp:IDUSDT",
+      "count": 500,
+      "last": 1796378580000,
+      "ageMinutes": 80,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:ILVUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:IMXUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:INITUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:INJUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:INUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:INXUSDT",
+      "count": 500,
+      "last": 1796234400000,
+      "ageMinutes": 2483,
+      "gaps": 1,
+      "missing": 1495
+    },
+    {
+      "id": "binance:usdt-perp:IOSTUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:IOTAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:IOTXUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:IOUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:IRYSUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:JASMYUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:JCTUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 2,
+      "missing": 99
+    },
+    {
+      "id": "binance:usdt-perp:JELLYJELLYUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:JOEUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:JSTUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:JTOUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:JUPUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:KAIAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:KAITOUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:KASUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:KATUSDT",
+      "count": 314,
+      "last": 1796126940000,
+      "ageMinutes": 4274,
+      "gaps": 1,
+      "missing": 1
+    },
+    {
+      "id": "binance:usdt-perp:KAVAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:KERNELUSDT",
+      "count": 500,
+      "last": 1795969980000,
+      "ageMinutes": 6890,
+      "gaps": 2,
+      "missing": 166
+    },
+    {
+      "id": "binance:usdt-perp:KGENUSDT",
+      "count": 500,
+      "last": 1796365440000,
+      "ageMinutes": 299,
+      "gaps": 2,
+      "missing": 2745
+    },
+    {
+      "id": "binance:usdt-perp:KITEUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:KMNOUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:KNCUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:KOMAUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:KSMUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:LABUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 2,
+      "missing": 99
+    },
+    {
+      "id": "binance:usdt-perp:LAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:LAYERUSDT",
+      "count": 500,
+      "last": 1795901040000,
+      "ageMinutes": 8039,
+      "gaps": 1,
+      "missing": 169
+    },
+    {
+      "id": "binance:usdt-perp:LDOUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 2,
+      "missing": 99
+    },
+    {
+      "id": "binance:usdt-perp:LIGHTUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:LINEAUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:LINKUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:LISTAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:LITUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:LPTUSDT",
+      "count": 267,
+      "last": 1796376960000,
+      "ageMinutes": 107,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:LQTYUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:LSKUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:LTCUSDT",
+      "count": 242,
+      "last": 1796214960000,
+      "ageMinutes": 2807,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:LUMIAUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:LUNA2USDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:LYNUSDT",
+      "count": 500,
+      "last": 1796382540000,
+      "ageMinutes": 14,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:MAGICUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:MAGMAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:MANAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:MANTAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:MANTRAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:MARSCOINUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:MASKUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:MAVIAUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:MAVUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:MEGAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:MELANIAUSDT",
+      "count": 500,
+      "last": 1796377860000,
+      "ageMinutes": 92,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:MEMEUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:MERLUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:METISUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:METUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:MEUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:MEWUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:MINAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:MIRAUSDT",
+      "count": 500,
+      "last": 1796311260000,
+      "ageMinutes": 1202,
+      "gaps": 1,
+      "missing": 64
+    },
+    {
+      "id": "binance:usdt-perp:MMTUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:MOCAUSDT",
+      "count": 500,
+      "last": 1795793220000,
+      "ageMinutes": 9836,
+      "gaps": 1,
+      "missing": 85
+    },
+    {
+      "id": "binance:usdt-perp:MONUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:MOODENGUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:MORPHOUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:MOVEUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:MOVRUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:MTLUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:MUBARAKUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:MUSDT",
+      "count": 301,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:MYXUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:NAORISUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:NEARUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:NEIROUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 2,
+      "missing": 99
+    },
+    {
+      "id": "binance:usdt-perp:NEOUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:NEWTUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:NIGHTUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:NILUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:NMRUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:NOMUSDT",
+      "count": 500,
+      "last": 1796377860000,
+      "ageMinutes": 92,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:NOTUSDT",
+      "count": 243,
+      "last": 1796311260000,
+      "ageMinutes": 1202,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:NXPCUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:OGNUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:OGUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:ONDOUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:ONEUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:ONGUSDT",
+      "count": 500,
+      "last": 1796159880000,
+      "ageMinutes": 3725,
+      "gaps": 1,
+      "missing": 2461
+    },
+    {
+      "id": "binance:usdt-perp:ONTUSDT",
+      "count": 332,
+      "last": 1796132880000,
+      "ageMinutes": 4175,
+      "gaps": 1,
+      "missing": 1
+    },
+    {
+      "id": "binance:usdt-perp:ONUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:OPENUSDT",
+      "count": 500,
+      "last": 1796378760000,
+      "ageMinutes": 77,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:OPGUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:OPNUSDT",
+      "count": 500,
+      "last": 1796379120000,
+      "ageMinutes": 71,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:OPUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:ORCAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:ORDERUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:ORDIUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 2,
+      "missing": 99
+    },
+    {
+      "id": "binance:usdt-perp:OUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 2,
+      "missing": 99
+    },
+    {
+      "id": "binance:usdt-perp:PARTIUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:PAXGUSDT",
+      "count": 242,
+      "last": 1796214960000,
+      "ageMinutes": 2807,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:PENDLEUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:PENGUUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:PEOPLEUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:PHAROSUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:PHAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:PIEVERSEUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:PIPPINUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:PIXELUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:PLAYUSDT",
+      "count": 290,
+      "last": 1795714020000,
+      "ageMinutes": 11156,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:PLUMEUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:PNUTUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:POLUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:POLYXUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:PONSUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:POPCATUSDT",
+      "count": 500,
+      "last": 1796373360000,
+      "ageMinutes": 167,
+      "gaps": 2,
+      "missing": 2893
+    },
+    {
+      "id": "binance:usdt-perp:PORTALUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 2,
+      "missing": 99
+    },
+    {
+      "id": "binance:usdt-perp:POWERUSDT",
+      "count": 265,
+      "last": 1796118120000,
+      "ageMinutes": 4421,
+      "gaps": 1,
+      "missing": 1
+    },
+    {
+      "id": "binance:usdt-perp:POWRUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:PRLUSDT",
+      "count": 451,
+      "last": 1795865760000,
+      "ageMinutes": 8627,
+      "gaps": 1,
+      "missing": 169
+    },
+    {
+      "id": "binance:usdt-perp:PROMUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:PROVEUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:PUMPUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:PUNDIXUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:PYTHUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 2,
+      "missing": 99
+    },
+    {
+      "id": "binance:usdt-perp:QNTUSDT",
+      "count": 242,
+      "last": 1796214960000,
+      "ageMinutes": 2807,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:QTUMUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 2,
+      "missing": 99
+    },
+    {
+      "id": "binance:usdt-perp:QUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:RAREUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:RAVEUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:RAYSOLUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 2,
+      "missing": 99
+    },
+    {
+      "id": "binance:usdt-perp:RECALLUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:REDUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:RENDERUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:RESOLVUSDT",
+      "count": 500,
+      "last": 1796382180000,
+      "ageMinutes": 20,
+      "gaps": 2,
+      "missing": 99
+    },
+    {
+      "id": "binance:usdt-perp:REUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 2,
+      "missing": 99
+    },
+    {
+      "id": "binance:usdt-perp:REZUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:RIFUSDT",
+      "count": 500,
+      "last": 1796377860000,
+      "ageMinutes": 92,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:RIVERUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:RLCUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:ROBOUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 2,
+      "missing": 99
+    },
+    {
+      "id": "binance:usdt-perp:RONINUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:ROSEUSDT",
+      "count": 276,
+      "last": 1796378580000,
+      "ageMinutes": 80,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:RPLUSDT",
+      "count": 290,
+      "last": 1795627260000,
+      "ageMinutes": 12602,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:RSRUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:RUNEUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:RVNUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:SAFEUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:SAGAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:SAHARAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:SANDUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:SANTOSUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:SAPIENUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:SCRUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:SEIUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 2,
+      "missing": 99
+    },
+    {
+      "id": "binance:usdt-perp:SENTUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:SFPUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:SHELLUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:SIGNUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:SIRENUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:SKLUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:SKRUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:SKYAIUSDT",
+      "count": 500,
+      "last": 1796374980000,
+      "ageMinutes": 140,
+      "gaps": 2,
+      "missing": 783
+    },
+    {
+      "id": "binance:usdt-perp:SKYUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:SLPUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:SLXUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:SNXUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:SOLUSDT",
+      "count": 242,
+      "last": 1796214960000,
+      "ageMinutes": 2807,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:SOLVUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:SOMIUSDT",
+      "count": 301,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:SONICUSDT",
+      "count": 290,
+      "last": 1795627260000,
+      "ageMinutes": 12602,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:SOONUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:SOPHUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:SPACEUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:SPELLUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:SPKUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:SPORTFUNUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:SPXUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:SQDUSDT",
+      "count": 500,
+      "last": 1796218740000,
+      "ageMinutes": 2744,
+      "gaps": 1,
+      "missing": 64
+    },
+    {
+      "id": "binance:usdt-perp:SSVUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:STABLEUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 2440
+    },
+    {
+      "id": "binance:usdt-perp:STARUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:STBLUSDT",
+      "count": 500,
+      "last": 1796234400000,
+      "ageMinutes": 2483,
+      "gaps": 1,
+      "missing": 2110
+    },
+    {
+      "id": "binance:usdt-perp:STEEMUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:STOUSDT",
+      "count": 500,
+      "last": 1795769460000,
+      "ageMinutes": 10232,
+      "gaps": 1,
+      "missing": 85
+    },
+    {
+      "id": "binance:usdt-perp:STRKUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:STXUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:SUIUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:SUNUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:SUPERUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:SUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:SUSHIUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:SWARMSUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:SXTUSDT",
+      "count": 500,
+      "last": 1796376960000,
+      "ageMinutes": 107,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:SYNUSDT",
+      "count": 500,
+      "last": 1796365440000,
+      "ageMinutes": 299,
+      "gaps": 2,
+      "missing": 1117
+    },
+    {
+      "id": "binance:usdt-perp:SYRUPUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:TACUSDT",
+      "count": 500,
+      "last": 1796311260000,
+      "ageMinutes": 1202,
+      "gaps": 2,
+      "missing": 802
+    },
+    {
+      "id": "binance:usdt-perp:TAGUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:TAIKOUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:TAKEUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:TAOUSDT",
+      "count": 242,
+      "last": 1796214960000,
+      "ageMinutes": 2807,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:TAUSDT",
+      "count": 500,
+      "last": 1796159880000,
+      "ageMinutes": 3725,
+      "gaps": 1,
+      "missing": 933
+    },
+    {
+      "id": "binance:usdt-perp:THETAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:THEUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:TIAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:TLMUSDT",
+      "count": 500,
+      "last": 1795969980000,
+      "ageMinutes": 6890,
+      "gaps": 1,
+      "missing": 166
+    },
+    {
+      "id": "binance:usdt-perp:TNSRUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:TOSHIUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:TOWNSUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:TRADOORUSDT",
+      "count": 500,
+      "last": 1796382720000,
+      "ageMinutes": 11,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:TRBUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 2,
+      "missing": 99
+    },
+    {
+      "id": "binance:usdt-perp:TREEUSDT",
+      "count": 500,
+      "last": 1796311260000,
+      "ageMinutes": 1202,
+      "gaps": 1,
+      "missing": 64
+    },
+    {
+      "id": "binance:usdt-perp:TRIAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:TRUMPUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:TRUSTUSDT",
+      "count": 273,
+      "last": 1796129280000,
+      "ageMinutes": 4235,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:TRUTHUSDT",
+      "count": 491,
+      "last": 1796211360000,
+      "ageMinutes": 2867,
+      "gaps": 1,
+      "missing": 64
+    },
+    {
+      "id": "binance:usdt-perp:TRXUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:TSTUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:TURBOUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:TURTLEUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:TUSDT",
+      "count": 500,
+      "last": 1795969980000,
+      "ageMinutes": 6890,
+      "gaps": 2,
+      "missing": 1208
+    },
+    {
+      "id": "binance:usdt-perp:TUTUSDT",
+      "count": 470,
+      "last": 1796376960000,
+      "ageMinutes": 107,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:TWTUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:UAIUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:UBUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:UMAUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:UNIUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:USDCUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:USELESSUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:USTCUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:USUALUSDT",
+      "count": 500,
+      "last": 1796311260000,
+      "ageMinutes": 1202,
+      "gaps": 3,
+      "missing": 1993
+    },
+    {
+      "id": "binance:usdt-perp:USUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:VANAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:VELVETUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:VETUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:VIRTUALUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:VTHOUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:VVVUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:WALUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:WAXPUSDT",
+      "count": 500,
+      "last": 1795714740000,
+      "ageMinutes": 11144,
+      "gaps": 1,
+      "missing": 192
+    },
+    {
+      "id": "binance:usdt-perp:WCTUSDT",
+      "count": 437,
+      "last": 1795969980000,
+      "ageMinutes": 6890,
+      "gaps": 1,
+      "missing": 165
+    },
+    {
+      "id": "binance:usdt-perp:WETUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:WIFUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 2,
+      "missing": 99
+    },
+    {
+      "id": "binance:usdt-perp:WLDUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:WLFIUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:WOOUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:WUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:XAIUSDT",
+      "count": 445,
+      "last": 1795969980000,
+      "ageMinutes": 6890,
+      "gaps": 1,
+      "missing": 368
+    },
+    {
+      "id": "binance:usdt-perp:XANUSDT",
+      "count": 500,
+      "last": 1796374260000,
+      "ageMinutes": 152,
+      "gaps": 2,
+      "missing": 99
+    },
+    {
+      "id": "binance:usdt-perp:XAUTUSDT",
+      "count": 242,
+      "last": 1796214960000,
+      "ageMinutes": 2807,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:XLMUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:XMRUSDT",
+      "count": 242,
+      "last": 1796214960000,
+      "ageMinutes": 2807,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:XNYUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:XPINUSDT",
+      "count": 500,
+      "last": 1795969980000,
+      "ageMinutes": 6890,
+      "gaps": 1,
+      "missing": 165
+    },
+    {
+      "id": "binance:usdt-perp:XPLUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:XRPUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:XTZUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:XVGUSDT",
+      "count": 500,
+      "last": 1795713120000,
+      "ageMinutes": 11171,
+      "gaps": 1,
+      "missing": 192
+    },
+    {
+      "id": "binance:usdt-perp:XVSUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:YBUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 2,
+      "missing": 99
+    },
+    {
+      "id": "binance:usdt-perp:YFIUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:YGGUSDT",
+      "count": 219,
+      "last": 1796368320000,
+      "ageMinutes": 251,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:ZAMAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:ZBTUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:ZECUSDT",
+      "count": 242,
+      "last": 1796214960000,
+      "ageMinutes": 2807,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:ZENUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:ZEREBROUSDT",
+      "count": 500,
+      "last": 1795714740000,
+      "ageMinutes": 11144,
+      "gaps": 1,
+      "missing": 192
+    },
+    {
+      "id": "binance:usdt-perp:ZESTUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:ZETAUSDT",
+      "count": 294,
+      "last": 1795714740000,
+      "ageMinutes": 11144,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:ZILUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:ZKCUSDT",
+      "count": 290,
+      "last": 1795627260000,
+      "ageMinutes": 12602,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:ZKPUSDT",
+      "count": 267,
+      "last": 1796376960000,
+      "ageMinutes": 107,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:ZKUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:ZORAUSDT",
+      "count": 495,
+      "last": 1796159340000,
+      "ageMinutes": 3734,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:ZROUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:ZRXUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:哈基米USDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:币安人生USDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:我踏马来了USDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "binance:usdt-perp:牛来USDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "binance:usdt-perp:龙虾USDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:0GUSDT",
+      "count": 327,
+      "last": 1795793220000,
+      "ageMinutes": 9836,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:1000000BABYDOGEUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:1000000MOGUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:10000NEXUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:10000SATSUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:1000BONKUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:1000BTTUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:1000CATUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:1000FLOKIUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:1000LUNCUSDT",
+      "count": 500,
+      "last": 1795700880000,
+      "ageMinutes": 11375,
+      "gaps": 1,
+      "missing": 192
+    },
+    {
+      "id": "bybit:usdt-perp:1000NEIROCTOUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:1000PEPEUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:1000RATSUSDT",
+      "count": 363,
+      "last": 1796311260000,
+      "ageMinutes": 1202,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:1000TAGUSDT",
+      "count": 500,
+      "last": 1795969980000,
+      "ageMinutes": 6890,
+      "gaps": 2,
+      "missing": 166
+    },
+    {
+      "id": "bybit:usdt-perp:1000TOSHIUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:1000TURBOUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:1000XECUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:1INCHUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:2ZUSDT",
+      "count": 500,
+      "last": 1796142240000,
+      "ageMinutes": 4019,
+      "gaps": 1,
+      "missing": 1539
+    },
+    {
+      "id": "bybit:usdt-perp:4USDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:AAVEUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ACEUSDT",
+      "count": 500,
+      "last": 1796286960000,
+      "ageMinutes": 1607,
+      "gaps": 1,
+      "missing": 64
+    },
+    {
+      "id": "bybit:usdt-perp:ACHUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ACTUSDT",
+      "count": 390,
+      "last": 1796140440000,
+      "ageMinutes": 4049,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ACUUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ADAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:AEONUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:AEROUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:AEVOUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:AGLDUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:AIGENSYNUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:AIOUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:AIOZUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:AIXBTUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:AKEUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:AKTUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ALCHUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ALGOUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:ALICEUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ALLOUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ALPINEUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ALTUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ANIMEUSDT",
+      "count": 500,
+      "last": 1796306400000,
+      "ageMinutes": 1283,
+      "gaps": 1,
+      "missing": 64
+    },
+    {
+      "id": "bybit:usdt-perp:ANKRUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:APEUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:APEXUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:API3USDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:APRUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:APTUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:ARBUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:ARCUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ARIAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:ARKMUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ARKUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ARPAUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ARUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ARXUSDT",
+      "count": 210,
+      "last": 1795969980000,
+      "ageMinutes": 6890,
+      "gaps": 1,
+      "missing": 1
+    },
+    {
+      "id": "bybit:usdt-perp:ASRUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ASTERUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:ASTRUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ATHUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ATOMUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:ATUSDT",
+      "count": 294,
+      "last": 1795714740000,
+      "ageMinutes": 11144,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:AUCTIONUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:AUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:AVAAIUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:AVAUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:AVAXUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:AVNTUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:AWEUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:AXISUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:AXLUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:AXSUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:AZTECUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:B2USDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:B3USDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:BABYUSDT",
+      "count": 294,
+      "last": 1795714740000,
+      "ageMinutes": 11144,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:BANANAS31USDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:BANANAUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:BANDUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:BANKUSDT",
+      "count": 367,
+      "last": 1795889700000,
+      "ageMinutes": 8228,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:BANUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:BARDUSDT",
+      "count": 500,
+      "last": 1796311260000,
+      "ageMinutes": 1202,
+      "gaps": 1,
+      "missing": 64
+    },
+    {
+      "id": "bybit:usdt-perp:BASEDUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:BATUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:BBUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:BCHUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:BEAMUSDT",
+      "count": 406,
+      "last": 1796143500000,
+      "ageMinutes": 3998,
+      "gaps": 1,
+      "missing": 1
+    },
+    {
+      "id": "bybit:usdt-perp:BEATUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:BELUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:BERAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:BICOUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:BIGTIMEUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:BILLUSDT",
+      "count": 500,
+      "last": 1796371200000,
+      "ageMinutes": 203,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:BIOUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:BIRBUSDT",
+      "count": 294,
+      "last": 1795714740000,
+      "ageMinutes": 11144,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:BLENDUSDT",
+      "count": 350,
+      "last": 1796234400000,
+      "ageMinutes": 2483,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:BLESSUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:BLUAIUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:BLURUSDT",
+      "count": 500,
+      "last": 1796228100000,
+      "ageMinutes": 2588,
+      "gaps": 2,
+      "missing": 70
+    },
+    {
+      "id": "bybit:usdt-perp:BMTUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:BNBUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:BNTUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:BOBAUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:BOMEUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:BRETTUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:BREVUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:BROCCOLIUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:BRUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:BSBUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:BSVUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:BTCUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:BTRUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:BTWUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:BUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:C98USDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:CAKEUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:CAPUSDT",
+      "count": 500,
+      "last": 1796302080000,
+      "ageMinutes": 1355,
+      "gaps": 1,
+      "missing": 64
+    },
+    {
+      "id": "bybit:usdt-perp:CARVUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:CASHCATUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:CATIUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:CCUSDT",
+      "count": 290,
+      "last": 1795627260000,
+      "ageMinutes": 12602,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:CELOUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:CETUSUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:CFGUSDT",
+      "count": 500,
+      "last": 1795969980000,
+      "ageMinutes": 6890,
+      "gaps": 2,
+      "missing": 166
+    },
+    {
+      "id": "bybit:usdt-perp:CFXUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:CGPTUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:CHILLGUYUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:CHIPUSDT",
+      "count": 209,
+      "last": 1796309820000,
+      "ageMinutes": 1226,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:CHRUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:CHZUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:CKBUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:CLANKERUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:CLOUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:COAIUSDT",
+      "count": 500,
+      "last": 1796224140000,
+      "ageMinutes": 2654,
+      "gaps": 2,
+      "missing": 65
+    },
+    {
+      "id": "bybit:usdt-perp:COMPUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:COOKIEUSDT",
+      "count": 349,
+      "last": 1795886460000,
+      "ageMinutes": 8282,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:COREUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:COTIUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:COWUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:CPUSDT",
+      "count": 351,
+      "last": 1796309100000,
+      "ageMinutes": 1238,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:CROSSUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:CROUSDT",
+      "count": 272,
+      "last": 1796377860000,
+      "ageMinutes": 92,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:CRVUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:CTCUSDT",
+      "count": 259,
+      "last": 1795714740000,
+      "ageMinutes": 11144,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:CTRUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:CTUSDT",
+      "count": 269,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:CUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:CVCUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:CVXUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:CYBERUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:CYSUSDT",
+      "count": 285,
+      "last": 1795626360000,
+      "ageMinutes": 12617,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:DASHUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:DATAUSDT",
+      "count": 500,
+      "last": 1796230800000,
+      "ageMinutes": 2543,
+      "gaps": 2,
+      "missing": 68
+    },
+    {
+      "id": "bybit:usdt-perp:DBRUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:DEEPUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:DEXEUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:DGAIUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:DIAUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:DNAUSDT",
+      "count": 242,
+      "last": 1795618620000,
+      "ageMinutes": 12746,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:DOGEUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:DOLOUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:DOODUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:DOSUSDT",
+      "count": 499,
+      "last": 1795699440000,
+      "ageMinutes": 11399,
+      "gaps": 1,
+      "missing": 192
+    },
+    {
+      "id": "bybit:usdt-perp:DOTUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:DRIFTUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:DRVUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:DUSKUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:DYDXUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:DYMUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:EDENUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:EDGEUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:EDUUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:EGLDUSDT",
+      "count": 261,
+      "last": 1796375880000,
+      "ageMinutes": 125,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:EIGENUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:ELSAUSDT",
+      "count": 500,
+      "last": 1796311260000,
+      "ageMinutes": 1202,
+      "gaps": 1,
+      "missing": 64
+    },
+    {
+      "id": "bybit:usdt-perp:ENAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:ENJUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ENSOUSDT",
+      "count": 347,
+      "last": 1796132700000,
+      "ageMinutes": 4178,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ENSUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ERAUSDT",
+      "count": 500,
+      "last": 1795969980000,
+      "ageMinutes": 6890,
+      "gaps": 2,
+      "missing": 1694
+    },
+    {
+      "id": "bybit:usdt-perp:ESPORTSUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ESPUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ETCUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:ETHBTCUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 2,
+      "missing": 99
+    },
+    {
+      "id": "bybit:usdt-perp:ETHFIUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:ETHUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:EULUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:EVAAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:FARTCOINUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:FETUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:FFUSDT",
+      "count": 301,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:FHEUSDT",
+      "count": 301,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:FIDAUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:FIGHTUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:FILUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:FLOCKUSDT",
+      "count": 500,
+      "last": 1796230800000,
+      "ageMinutes": 2543,
+      "gaps": 1,
+      "missing": 64
+    },
+    {
+      "id": "bybit:usdt-perp:FLOWUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:FLRUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:FLUIDUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:FLUXUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:FOGOUSDT",
+      "count": 254,
+      "last": 1796311260000,
+      "ageMinutes": 1202,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:FOLKSUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:FORMUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:FUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:GALAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:GASUSDT",
+      "count": 498,
+      "last": 1796159880000,
+      "ageMinutes": 3725,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:GENIUSUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:GIGGLEUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:GLMUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:GMTUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:GMXUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:GOATUSDT",
+      "count": 290,
+      "last": 1795627260000,
+      "ageMinutes": 12602,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:GPSUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:GRAMUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:GRASSUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:GRIFFAINUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:GRTUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:GRVTUSDT",
+      "count": 500,
+      "last": 1796159700000,
+      "ageMinutes": 3728,
+      "gaps": 2,
+      "missing": 584
+    },
+    {
+      "id": "bybit:usdt-perp:GUNUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:GWEIUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:HAEDALUSDT",
+      "count": 500,
+      "last": 1795969800000,
+      "ageMinutes": 6893,
+      "gaps": 2,
+      "missing": 166
+    },
+    {
+      "id": "bybit:usdt-perp:HANAUSDT",
+      "count": 500,
+      "last": 1796234400000,
+      "ageMinutes": 2483,
+      "gaps": 1,
+      "missing": 64
+    },
+    {
+      "id": "bybit:usdt-perp:HBARUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:HEIUSDT",
+      "count": 234,
+      "last": 1795865760000,
+      "ageMinutes": 8627,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:HEMIUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:HIVEUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:HMSTRUSDT",
+      "count": 500,
+      "last": 1795969980000,
+      "ageMinutes": 6890,
+      "gaps": 3,
+      "missing": 1006
+    },
+    {
+      "id": "bybit:usdt-perp:HNTUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:HOLOUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:HOMEUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:HUMAUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:HUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:HYPERUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:HYPEUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ICNTUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:ICPUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:IDOLUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 1000
+    },
+    {
+      "id": "bybit:usdt-perp:IDUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ILVUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:IMXUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:INITUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:INJUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:INUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:INXUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:IOSTUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:IOTAUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:IOTXUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:IOUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:IRYSUSDT",
+      "count": 500,
+      "last": 1795714740000,
+      "ageMinutes": 11144,
+      "gaps": 1,
+      "missing": 192
+    },
+    {
+      "id": "bybit:usdt-perp:JASMYUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:JCTUSDT",
+      "count": 500,
+      "last": 1796378760000,
+      "ageMinutes": 77,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:JELLYJELLYUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:JSTUSDT",
+      "count": 381,
+      "last": 1796138820000,
+      "ageMinutes": 4076,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:JTOUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:JUPUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:KAIAUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:KAITOUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:KASUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:KATUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:KAVAUSDT",
+      "count": 500,
+      "last": 1795902300000,
+      "ageMinutes": 8018,
+      "gaps": 1,
+      "missing": 169
+    },
+    {
+      "id": "bybit:usdt-perp:KERNELUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:KGENUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:KIIUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:KITEUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:KMNOUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:KNCUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:KSMUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:LABUSDT",
+      "count": 500,
+      "last": 1796132700000,
+      "ageMinutes": 4178,
+      "gaps": 2,
+      "missing": 558
+    },
+    {
+      "id": "bybit:usdt-perp:LAUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:LDOUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:LIGHTUSDT",
+      "count": 500,
+      "last": 1796234400000,
+      "ageMinutes": 2483,
+      "gaps": 1,
+      "missing": 64
+    },
+    {
+      "id": "bybit:usdt-perp:LINEAUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:LINKUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:LITUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:LONGXIAUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:LPTUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:LQTYUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:LRCUSDT",
+      "count": 351,
+      "last": 1795793220000,
+      "ageMinutes": 9836,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:LSKUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:LTCUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:LUMIAUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:LUNA2USDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:LYNUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:MAGICUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:MAGMAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:MANAUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:MANTAUSDT",
+      "count": 315,
+      "last": 1796311260000,
+      "ageMinutes": 1202,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:MARSCOINUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:MASKUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:MAVIAUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:MAVUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:MEGAUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:MELANIAUSDT",
+      "count": 500,
+      "last": 1796216580000,
+      "ageMinutes": 2780,
+      "gaps": 1,
+      "missing": 64
+    },
+    {
+      "id": "bybit:usdt-perp:MEMEUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:MERLUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:METISUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:METUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:MEUSDT",
+      "count": 500,
+      "last": 1796129640000,
+      "ageMinutes": 4229,
+      "gaps": 1,
+      "missing": 1668
+    },
+    {
+      "id": "bybit:usdt-perp:MEWUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:MINAUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:MIRAUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:MMTUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:MNTUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:MOCAUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:MONUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:MOODENGUSDT",
+      "count": 500,
+      "last": 1795793220000,
+      "ageMinutes": 9836,
+      "gaps": 1,
+      "missing": 85
+    },
+    {
+      "id": "bybit:usdt-perp:MORPHOUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:MOVEUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 3,
+      "missing": 2186
+    },
+    {
+      "id": "bybit:usdt-perp:MOVRUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:MTLUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:MUBARAKUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:MUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:MYXUSDT",
+      "count": 500,
+      "last": 1796221620000,
+      "ageMinutes": 2696,
+      "gaps": 2,
+      "missing": 65
+    },
+    {
+      "id": "bybit:usdt-perp:NAORISUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:NEARUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:NEOUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:NESAUSDT",
+      "count": 500,
+      "last": 1796159880000,
+      "ageMinutes": 3725,
+      "gaps": 2,
+      "missing": 737
+    },
+    {
+      "id": "bybit:usdt-perp:NEWTUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:NIGHTUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:NILUSDT",
+      "count": 415,
+      "last": 1796159880000,
+      "ageMinutes": 3725,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:NIULAIUSDT",
+      "count": 294,
+      "last": 1795714740000,
+      "ageMinutes": 11144,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:NMRUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:NOMUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:NOTUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:NXPCUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:OGNUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:OGUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:OKBUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ONDOUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:ONGUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ONTUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:OPENUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:OPGUSDT",
+      "count": 500,
+      "last": 1795902300000,
+      "ageMinutes": 8018,
+      "gaps": 1,
+      "missing": 169
+    },
+    {
+      "id": "bybit:usdt-perp:OPNUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:OPUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:ORCAUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ORDERUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ORDIUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:OROCHIUSDT",
+      "count": 290,
+      "last": 1795627260000,
+      "ageMinutes": 12602,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:OUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 939
+    },
+    {
+      "id": "bybit:usdt-perp:PARTIUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:PAXGUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:PEAQUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:PENDLEUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:PENGUUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:PEOPLEUSDT",
+      "count": 210,
+      "last": 1795969980000,
+      "ageMinutes": 6890,
+      "gaps": 1,
+      "missing": 1
+    },
+    {
+      "id": "bybit:usdt-perp:PHAROSUSDT",
+      "count": 500,
+      "last": 1795703040000,
+      "ageMinutes": 11339,
+      "gaps": 1,
+      "missing": 192
+    },
+    {
+      "id": "bybit:usdt-perp:PHAUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:PIEVERSEUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:PIPPINUSDT",
+      "count": 500,
+      "last": 1795703760000,
+      "ageMinutes": 11327,
+      "gaps": 1,
+      "missing": 192
+    },
+    {
+      "id": "bybit:usdt-perp:PIXELUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:PLAYSOUTUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:PLUMEUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:PNUTUSDT",
+      "count": 500,
+      "last": 1796311260000,
+      "ageMinutes": 1202,
+      "gaps": 1,
+      "missing": 64
+    },
+    {
+      "id": "bybit:usdt-perp:POLUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:POLYXUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:PONSUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:POPCATUSDT",
+      "count": 203,
+      "last": 1796365440000,
+      "ageMinutes": 299,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:PORTALUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 535
+    },
+    {
+      "id": "bybit:usdt-perp:POWERUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:POWRUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:PRLUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:PROVEUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:PUFFERUSDT",
+      "count": 411,
+      "last": 1795902300000,
+      "ageMinutes": 8018,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:PUMPFUNUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:PUNDIXUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:PYTHUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:QNTUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:QTUMUSDT",
+      "count": 500,
+      "last": 1796234400000,
+      "ageMinutes": 2483,
+      "gaps": 1,
+      "missing": 64
+    },
+    {
+      "id": "bybit:usdt-perp:QUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:RAREUSDT",
+      "count": 500,
+      "last": 1796308200000,
+      "ageMinutes": 1253,
+      "gaps": 1,
+      "missing": 64
+    },
+    {
+      "id": "bybit:usdt-perp:RAVEUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:RAYDIUMUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:RECALLUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:REDUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:RENDERUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:RESOLVUSDT",
+      "count": 500,
+      "last": 1796234400000,
+      "ageMinutes": 2483,
+      "gaps": 1,
+      "missing": 64
+    },
+    {
+      "id": "bybit:usdt-perp:REUSDT",
+      "count": 360,
+      "last": 1796135040000,
+      "ageMinutes": 4139,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:REZUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:RIVERUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:RLCUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:RLUSDUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ROBOUSDT",
+      "count": 500,
+      "last": 1795969980000,
+      "ageMinutes": 6890,
+      "gaps": 2,
+      "missing": 166
+    },
+    {
+      "id": "bybit:usdt-perp:RONINUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ROSEUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:RPLUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:RSRUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:RUNEUSDT",
+      "count": 213,
+      "last": 1796209740000,
+      "ageMinutes": 2894,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:RVNUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:SAFEUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:SAGAUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:SAHARAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:SANDUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:SAPIENUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:SEIUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:SENTUSDT",
+      "count": 500,
+      "last": 1796311260000,
+      "ageMinutes": 1202,
+      "gaps": 1,
+      "missing": 64
+    },
+    {
+      "id": "bybit:usdt-perp:SHELLUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:SHIB1000USDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:SIGNUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:SIRENUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:SKLUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:SKRUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:SKYAI1USDT",
+      "count": 290,
+      "last": 1795627260000,
+      "ageMinutes": 12602,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:SKYUSDT",
+      "count": 500,
+      "last": 1796216220000,
+      "ageMinutes": 2786,
+      "gaps": 2,
+      "missing": 65
+    },
+    {
+      "id": "bybit:usdt-perp:SLPUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:SLXUSDT",
+      "count": 500,
+      "last": 1795793220000,
+      "ageMinutes": 9836,
+      "gaps": 1,
+      "missing": 85
+    },
+    {
+      "id": "bybit:usdt-perp:SNTUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:SNXUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:SOLAYERUSDT",
+      "count": 440,
+      "last": 1795704120000,
+      "ageMinutes": 11321,
+      "gaps": 1,
+      "missing": 192
+    },
+    {
+      "id": "bybit:usdt-perp:SOLUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:SOMIUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:SONICUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:SOONUSDT",
+      "count": 235,
+      "last": 1796376960000,
+      "ageMinutes": 107,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:SOPHUSDT",
+      "count": 500,
+      "last": 1796234400000,
+      "ageMinutes": 2483,
+      "gaps": 1,
+      "missing": 67
+    },
+    {
+      "id": "bybit:usdt-perp:SOSOUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:SPACEUSDT",
+      "count": 361,
+      "last": 1796310900000,
+      "ageMinutes": 1208,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:SPKUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:SPXUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:SQDUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:SSVUSDT",
+      "count": 500,
+      "last": 1795969980000,
+      "ageMinutes": 6890,
+      "gaps": 2,
+      "missing": 166
+    },
+    {
+      "id": "bybit:usdt-perp:STABLEUSDT",
+      "count": 301,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:STBLUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:STEEMUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:STONKUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:STOUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:STRKUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:STXUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 2,
+      "missing": 99
+    },
+    {
+      "id": "bybit:usdt-perp:SUIUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:SUNUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:SUPERUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:SUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:SUSHIUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:SXTUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:SYRUPUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:TACUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:TAIKOUSDT",
+      "count": 201,
+      "last": 1796375160000,
+      "ageMinutes": 137,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:TAOUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:TAUSDT",
+      "count": 421,
+      "last": 1795899420000,
+      "ageMinutes": 8066,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:THETAUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:THEUSDT",
+      "count": 500,
+      "last": 1795969980000,
+      "ageMinutes": 6890,
+      "gaps": 2,
+      "missing": 166
+    },
+    {
+      "id": "bybit:usdt-perp:TIAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:TLMUSDT",
+      "count": 437,
+      "last": 1795902300000,
+      "ageMinutes": 8018,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:TNSRUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:TRBUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:TREEUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:TRIAUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:TRUMPUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:TRUSTUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:TRUTHUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:TRXUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:TURTLEUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:TUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:TUTUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:TWTUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:UAIUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:UBUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:UMAUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:UNIUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:USD1USDT",
+      "count": 500,
+      "last": 1795969800000,
+      "ageMinutes": 6893,
+      "gaps": 2,
+      "missing": 166
+    },
+    {
+      "id": "bybit:usdt-perp:USDCUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:USDEUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:USELESSUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:USTCUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:USUALUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:USUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:VANAUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:VELOUSDT",
+      "count": 301,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:VELVETUSDT",
+      "count": 437,
+      "last": 1795902300000,
+      "ageMinutes": 8018,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:VETUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:VIRTUALUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:VVVUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:WALUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:WAVESUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:WAXPUSDT",
+      "count": 219,
+      "last": 1795627260000,
+      "ageMinutes": 12602,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:WCTUSDT",
+      "count": 430,
+      "last": 1795969980000,
+      "ageMinutes": 6890,
+      "gaps": 2,
+      "missing": 166
+    },
+    {
+      "id": "bybit:usdt-perp:WETUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:WIFUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:WLDUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:WLFIUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:WOOUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:WUSDT",
+      "count": 351,
+      "last": 1795793220000,
+      "ageMinutes": 9836,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:XAIUSDT",
+      "count": 210,
+      "last": 1795969980000,
+      "ageMinutes": 6890,
+      "gaps": 1,
+      "missing": 1
+    },
+    {
+      "id": "bybit:usdt-perp:XANUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:XAUTUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:XCNUSDT",
+      "count": 280,
+      "last": 1796120640000,
+      "ageMinutes": 4379,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:XDCUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:XDPUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:XLMUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:XMRUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:XNYUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:XPINUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:XPLUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:XRPUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:XTZUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:XVGUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:XVSUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:YBUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:YFIUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:YGGUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ZAMAUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ZBCNUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ZBTUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ZECUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ZENUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ZEREBROUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ZESTUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ZETAUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ZILUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ZKCUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ZKPUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ZKUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:ZORAUSDT",
+      "count": 313,
+      "last": 1796126760000,
+      "ageMinutes": 4277,
+      "gaps": 1,
+      "missing": 1
+    },
+    {
+      "id": "bybit:usdt-perp:ZROUSDT",
+      "count": 500,
+      "last": 1796383080000,
+      "ageMinutes": 5,
+      "gaps": 1,
+      "missing": 98
+    },
+    {
+      "id": "bybit:usdt-perp:ZRXUSDT",
+      "count": 0,
+      "last": null,
+      "ageMinutes": null,
+      "gaps": 0,
+      "missing": 0
+    }
+  ]
+}

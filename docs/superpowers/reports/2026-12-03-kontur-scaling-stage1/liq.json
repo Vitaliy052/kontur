@@ -1,0 +1,49 @@
+{
+  "synthetic": true,
+  "schemas": [
+    "stage1_liq_93f02ed6bfdc",
+    "stage1_liq_1b8d30d765e7"
+  ],
+  "runs": [
+    [
+      {
+        "ruleId": "liq",
+        "marketAt": 1796256300000,
+        "episodeKey": "1796256300000:liquidation",
+        "evidence": {
+          "long": "9000",
+          "short": "6000",
+          "total": "15000",
+          "coverage": "largest-snapshot-per-second",
+          "windowMs": 180000,
+          "oiPercent": "0.2",
+          "oiNotional": "7500000",
+          "rangePercent": "2"
+        },
+        "settingsVersion": 2,
+        "previousAt": null,
+        "count24h": 1
+      }
+    ],
+    [
+      {
+        "ruleId": "liq",
+        "marketAt": 1796256300000,
+        "episodeKey": "1796256300000:liquidation",
+        "evidence": {
+          "long": "9000",
+          "short": "6000",
+          "total": "15000",
+          "coverage": "largest-snapshot-per-second",
+          "windowMs": 180000,
+          "oiPercent": "0.2",
+          "oiNotional": "7500000",
+          "rangePercent": "2"
+        },
+        "settingsVersion": 2,
+        "previousAt": null,
+        "count24h": 1
+      }
+    ]
+  ]
+}

@@ -1,0 +1,110 @@
+diff --git a/apps/server/src/market/chart-history.ts b/apps/server/src/market/chart-history.ts
+index 7050ff2..51894c2 100644
+--- a/apps/server/src/market/chart-history.ts
++++ b/apps/server/src/market/chart-history.ts
+@@ -21,6 +21,7 @@ export async function loadChartPage(local:Bar[],options:{now:number;before?:numb
+   for(const bar of bars.values()) if(bar.final&&bar.quality!=='partial'&&bar.openAt<closedBefore) known++;
+ 
+   const history:ChartHistory={nextBefore:null};
++  if(known<expected&&!options.page) history.unavailable=true;
+   if(known<expected&&options.page) {
+     try {
+       const upstream=await options.page(closedBefore,expected);
+@@ -53,7 +54,7 @@ export async function loadNativeChartPage(options:{now:number;before?:number;lim
+   const from=Math.max(floor,before-options.limit*step);
+   const bars:Bar[]=[];
+   const history:ChartHistory={nextBefore:null};
+-  if(!options.page) return {bars,history};
++  if(!options.page) return {bars,history:{...history,unavailable:true}};
+   let cursor=before;
+   while(cursor>from) {
+     const count=Math.min(500,(cursor-from)/step);
+diff --git a/apps/web/src/features/chart/ScreenerChart.tsx b/apps/web/src/features/chart/ScreenerChart.tsx
+index 1cc51ce..680efd9 100644
+--- a/apps/web/src/features/chart/ScreenerChart.tsx
++++ b/apps/web/src/features/chart/ScreenerChart.tsx
+@@ -5,7 +5,7 @@ import type {ChartFrame} from '../../../../../packages/contracts/src/time.ts';
+ import type {RuleId} from '../../../../../packages/contracts/src/settings.ts';
+ import {DrawingChart} from './DrawingTools.tsx';
+ import type {SharedChartZoom} from './MarketChart.tsx';
+-import {fetchChartArchive,mergeChartBars,mergeChartOi,signalBars} from './chart-data.ts';
++import {fetchChartArchive,mergeChartBars,mergeChartOi,signalBars,needsChartHistory} from './chart-data.ts';
+ import {useChartHistory} from './use-chart-history.ts';
+ import {useChartFallback,useFallbackBars,useInstrumentQuote} from './use-chart-fallback.tsx';
+ import {useOiArchive} from './use-oi-archive.ts';
+@@ -28,7 +28,7 @@ export function ScreenerChart({id,chart,signals,hiddenRules,frame='3m',withOi=fa
+   const fallback=useChartFallback(id,frame,at===undefined,frame==='3m'&&quoteFeed.rest);
+   const snapshot=chart?.bars??empty;
+   const windowBars=cardDepth??(overview?96:60);
+-  const needsHistory=at!==undefined||frame!=='3m'||snapshot.length<windowBars;
++  const needsHistory=at!==undefined||frame!=='3m'||needsChartHistory(snapshot,frame,windowBars,Math.max(Date.now(),quoteFeed.quote?.at??0));
+   const historyDepth=frame==='3m'?100:recentChartFrames.includes(frame)?recentChartDepth:200;
+   const initial=useChartHistory(id,frame,Math.max(historyDepth,windowBars),
+     needsHistory&&(at!==undefined||frame!=='3m'||chart!==undefined||overview||cardDepth!==undefined&&fallback.degraded),withOi,!fallback.degraded,at,archiveDays);
+@@ -77,6 +77,7 @@ export function ScreenerChart({id,chart,signals,hiddenRules,frame='3m',withOi=fa
+     {initial?.unavailable?'История временно недоступна':initial?.chart?'Свечей пока нет':'Загружаю свечи…'}
+   </div>;
+   return <DrawingChart id={id} bars={bars} signals={markers} tickSize={initial?.chart?.tickSize??chart?.tickSize}
++    historyUnavailable={initial?.unavailable}
+     frame={frame} windowBars={windowBars} fitInitialWindow={cardDepth!==undefined} eventAt={at}
+     onEarlier={earlier} onZoomOut={history?undefined:earlier}
+     expanded={withOi} oi={oi} sharedZoom={sharedZoom}/>;
+diff --git a/apps/web/src/features/chart/use-chart-history.ts b/apps/web/src/features/chart/use-chart-history.ts
+index bb5435f..1125616 100644
+--- a/apps/web/src/features/chart/use-chart-history.ts
++++ b/apps/web/src/features/chart/use-chart-history.ts
+@@ -1,5 +1,6 @@
+ import {useEffect,useRef,useState} from 'react';
+ import type {ChartFrame} from '../../../../../packages/contracts/src/time.ts';
++import {frameBucket,frameMs} from '../../../../../packages/contracts/src/time.ts';
+ import type {Chart} from '../../../../../packages/contracts/src/wire.ts';
+ import {fetchChartArchive,mergeChartBars,mergeChartOi} from './chart-data.ts';
+ import {fetchRecentChart,readRecentChart,recentChartDepth,recentChartFrames} from './recent-chart.ts';
+@@ -18,30 +19,41 @@ export function useChartHistory(id:string,frame:ChartFrame,depth:number,enabled=
+     const seed=shared?readRecentChart(id,frame,at,panels):undefined;
+     if(seed) setState({key,chart:seed,unavailable:false});
+     let gotHistory=false;
++    let coveredThrough:number|undefined;
+     async function refresh() {
+-      if(gotHistory&&!currentEnabled.current) {
++      const requestedAt=at??Date.now();
++      // A successful full request establishes coverage even for a short new
++      // listing or a genuine upstream gap. Only time missed since that query
++      // can exceed the current + two closed candles returned by a tail poll.
++      const repair=coveredThrough===undefined||
++        frameBucket(requestedAt,frame)-frameBucket(coveredThrough,frame)>=3*frameMs(frame);
++      if(gotHistory&&!currentEnabled.current&&!repair) {
+         next=setTimeout(()=>void refresh(),8000);
+         return;
+       }
+       try{
+         const chart=!gotHistory&&shared?await fetchRecentChart(id,frame,at,panels):
+-          await fetchChartArchive(id,undefined,controller.signal,frame,at,gotHistory?3:depth,panels,gotHistory?undefined:days);
++          await fetchChartArchive(id,undefined,controller.signal,frame,at,repair?depth:3,panels,repair?days:undefined);
+         if(controller.signal.aborted) return;
+         const unavailable=chart.history?.unavailable??false;
+-        if(chart.bars.length&&!unavailable) gotHistory=true;
++        if(!unavailable) {
++          gotHistory=true;
++          coveredThrough=Math.min(requestedAt,chart.history?.asOf??requestedAt);
++        }
+         setState(prev=>{
+           const previous=prev?.key===key?prev.chart:undefined;
+           if(!previous) return {key,chart,unavailable};
+           const bars=mergeChartBars(previous.bars,chart.bars).slice(-depth);
+-          return {key,unavailable,chart:{...chart,history:previous.history&&{
++          const combined={...chart,history:previous.history&&{
+             ...previous.history,asOf:chart.history?.asOf??previous.history.asOf},
+             bars,oi:panels?mergeChartOi(previous.oi,chart.oi).filter(point=>point.time>=(bars[0]?.openAt??Infinity)):chart.oi,
+-            signals:chart.signals.length?[...new Map([...previous.signals,...chart.signals].map(signal=>[signal.id,signal])).values()]:previous.signals}};
++            signals:chart.signals.length?[...new Map([...previous.signals,...chart.signals].map(signal=>[signal.id,signal])).values()]:previous.signals};
++          return {key,unavailable,chart:combined};
+         });
+       }catch{
+         if(!controller.signal.aborted) setState(prev=>({key,chart:prev?.key===key?prev.chart:undefined,unavailable:true}));
+       }finally{
+-        if(!controller.signal.aborted&&(!gotHistory||at===undefined&&frame!=='3m'))next=setTimeout(()=>void refresh(),8000);
++        if(!controller.signal.aborted&&(!gotHistory||at===undefined))next=setTimeout(()=>void refresh(),8000);
+       }
+     }
+     void refresh();

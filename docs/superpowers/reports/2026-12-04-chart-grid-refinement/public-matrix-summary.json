@@ -1,0 +1,260 @@
+{
+  "at": "2026-12-04T11:54:05.766Z",
+  "attempts": 43,
+  "uniquePairs": 36,
+  "successfulPairs": 36,
+  "pairs": [
+    {
+      "id": "bybit:usdt-perp:RAREUSDT",
+      "frame": "1m",
+      "count": 100,
+      "unavailable": false,
+      "file": "engine-native-matrix.json"
+    },
+    {
+      "id": "bybit:usdt-perp:RAREUSDT",
+      "frame": "3m",
+      "count": 99,
+      "unavailable": false,
+      "file": "engine-native-matrix.json"
+    },
+    {
+      "id": "bybit:usdt-perp:RAREUSDT",
+      "frame": "5m",
+      "count": 100,
+      "unavailable": false,
+      "file": "engine-native-matrix.json"
+    },
+    {
+      "id": "bybit:usdt-perp:RAREUSDT",
+      "frame": "15m",
+      "count": 100,
+      "unavailable": false,
+      "file": "engine-native-matrix.json"
+    },
+    {
+      "id": "bybit:usdt-perp:IDOLUSDT",
+      "frame": "1m",
+      "count": 100,
+      "unavailable": false,
+      "file": "engine-native-matrix.json"
+    },
+    {
+      "id": "bybit:usdt-perp:IDOLUSDT",
+      "frame": "3m",
+      "count": 99,
+      "unavailable": false,
+      "file": "engine-native-matrix.json"
+    },
+    {
+      "id": "bybit:usdt-perp:IDOLUSDT",
+      "frame": "5m",
+      "count": 100,
+      "unavailable": false,
+      "file": "engine-native-matrix.json"
+    },
+    {
+      "id": "bybit:usdt-perp:IDOLUSDT",
+      "frame": "15m",
+      "count": 100,
+      "unavailable": false,
+      "file": "engine-native-matrix.json"
+    },
+    {
+      "id": "bybit:usdt-perp:ACTUSDT",
+      "frame": "1m",
+      "count": 99,
+      "unavailable": false,
+      "file": "engine-native-matrix.json"
+    },
+    {
+      "id": "bybit:usdt-perp:ACTUSDT",
+      "frame": "3m",
+      "count": 99,
+      "unavailable": false,
+      "file": "engine-native-matrix.json"
+    },
+    {
+      "id": "bybit:usdt-perp:ACTUSDT",
+      "frame": "5m",
+      "count": 100,
+      "unavailable": false,
+      "file": "engine-native-matrix.json"
+    },
+    {
+      "id": "bybit:usdt-perp:ACTUSDT",
+      "frame": "15m",
+      "count": 100,
+      "unavailable": false,
+      "file": "engine-native-matrix.json"
+    },
+    {
+      "id": "bybit:usdt-perp:BTCUSDT",
+      "frame": "1m",
+      "count": 100,
+      "unavailable": false,
+      "file": "engine-native-matrix.json"
+    },
+    {
+      "id": "bybit:usdt-perp:BTCUSDT",
+      "frame": "3m",
+      "count": 99,
+      "unavailable": false,
+      "file": "engine-native-matrix.json"
+    },
+    {
+      "id": "bybit:usdt-perp:BTCUSDT",
+      "frame": "5m",
+      "count": 100,
+      "unavailable": false,
+      "file": "engine-native-matrix.json"
+    },
+    {
+      "id": "bybit:usdt-perp:BTCUSDT",
+      "frame": "15m",
+      "count": 100,
+      "unavailable": false,
+      "file": "engine-native-matrix.json"
+    },
+    {
+      "id": "binance:usdt-perp:ZECUSDT",
+      "frame": "1m",
+      "count": 100,
+      "unavailable": false,
+      "file": "reported-coins-followup.json"
+    },
+    {
+      "id": "binance:usdt-perp:BTCUSDT",
+      "frame": "1m",
+      "count": 100,
+      "unavailable": false,
+      "file": "engine-native-recheck.json"
+    },
+    {
+      "id": "binance:usdt-perp:ETHUSDT",
+      "frame": "1m",
+      "count": 100,
+      "unavailable": false,
+      "file": "engine-native-matrix.json"
+    },
+    {
+      "id": "binance:usdt-perp:ETHUSDT",
+      "frame": "3m",
+      "count": 99,
+      "unavailable": false,
+      "file": "engine-native-matrix.json"
+    },
+    {
+      "id": "binance:usdt-perp:ETHUSDT",
+      "frame": "5m",
+      "count": 100,
+      "unavailable": false,
+      "file": "engine-native-matrix.json"
+    },
+    {
+      "id": "binance:usdt-perp:ETHUSDT",
+      "frame": "15m",
+      "count": 100,
+      "unavailable": false,
+      "file": "engine-native-matrix.json"
+    },
+    {
+      "id": "binance:usdt-perp:ACTUSDT",
+      "frame": "1m",
+      "count": 100,
+      "unavailable": false,
+      "file": "engine-native-matrix.json"
+    },
+    {
+      "id": "binance:usdt-perp:ACTUSDT",
+      "frame": "3m",
+      "count": 99,
+      "unavailable": false,
+      "file": "engine-native-matrix.json"
+    },
+    {
+      "id": "binance:usdt-perp:ACTUSDT",
+      "frame": "5m",
+      "count": 100,
+      "unavailable": false,
+      "file": "engine-native-matrix.json"
+    },
+    {
+      "id": "binance:usdt-perp:ACTUSDT",
+      "frame": "15m",
+      "count": 100,
+      "unavailable": false,
+      "file": "engine-native-matrix.json"
+    },
+    {
+      "id": "binance:usdt-perp:ZECUSDT",
+      "frame": "3m",
+      "count": 99,
+      "unavailable": false,
+      "file": "reported-coins-followup.json"
+    },
+    {
+      "id": "binance:usdt-perp:ZECUSDT",
+      "frame": "5m",
+      "count": 100,
+      "unavailable": false,
+      "file": "reported-coins-followup.json"
+    },
+    {
+      "id": "binance:usdt-perp:ZECUSDT",
+      "frame": "15m",
+      "count": 100,
+      "unavailable": false,
+      "file": "reported-coins-followup.json"
+    },
+    {
+      "id": "binance:usdt-perp:BTCUSDT",
+      "frame": "3m",
+      "count": 99,
+      "unavailable": false,
+      "file": "engine-native-recheck.json"
+    },
+    {
+      "id": "binance:usdt-perp:BTCUSDT",
+      "frame": "5m",
+      "count": 100,
+      "unavailable": false,
+      "file": "engine-native-recheck.json"
+    },
+    {
+      "id": "binance:usdt-perp:BTCUSDT",
+      "frame": "15m",
+      "count": 100,
+      "unavailable": false,
+      "file": "engine-native-recheck.json"
+    },
+    {
+      "id": "binance:usdt-perp:EVAAUSDT",
+      "frame": "1m",
+      "count": 100,
+      "unavailable": false,
+      "file": "reported-coins-followup.json"
+    },
+    {
+      "id": "binance:usdt-perp:EVAAUSDT",
+      "frame": "3m",
+      "count": 99,
+      "unavailable": false,
+      "file": "reported-coins-followup.json"
+    },
+    {
+      "id": "binance:usdt-perp:EVAAUSDT",
+      "frame": "5m",
+      "count": 100,
+      "unavailable": false,
+      "file": "reported-coins-followup.json"
+    },
+    {
+      "id": "binance:usdt-perp:EVAAUSDT",
+      "frame": "15m",
+      "count": 100,
+      "unavailable": false,
+      "file": "reported-coins-followup.json"
+    }
+  ]
+}

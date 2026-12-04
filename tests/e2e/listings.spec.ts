@@ -11,6 +11,7 @@ const perpetual:Listing={...spot,id:'perpetual',exchange:'bybit',market:'perpetu
   title:'Bybit futures listing',url:announcement,announcementId:'bltabc123',startsAt:null};
 
 test('shows Moscow trading days and selects upcoming announcements within the active filters',async({page})=>{
+  await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async(value:string)=>{Reflect.set(window,'copiedTicker',value);}}}));
   await page.route('**/api/**',async route=>{
     const url=new URL(route.request().url());
     if(url.pathname==='/api/session') return route.fulfill({json:{csrf:'test'}});
@@ -36,13 +37,17 @@ test('shows Moscow trading days and selects upcoming announcements within the ac
   await expect(details).toContainText('01:30 МСК');
   await expect(details.getByRole('link',{name:'Анонс Binance'})).toHaveAttribute('href',binanceAnnouncement);
 
-  await calendar.getByRole('button',{name:/OTHERUSDT/}).click();
+  await calendar.getByRole('button',{name:'Копировать OTHERUSDT',exact:true}).click();
+  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'copiedTicker'))).toBe('OTHERUSDT');
+  await expect(details.getByRole('heading',{name:/EXAMPLE/})).toBeVisible();
+  await calendar.getByRole('button',{name:'Открыть листинг OTHERUSDT',exact:true}).click();
   await expect(details.getByRole('heading',{name:'OTHERUSDT'})).toBeVisible();
+  await details.getByRole('button',{name:'Копировать OTHERUSDT',exact:true}).click();
   await expect(details.getByRole('link',{name:'Анонс Bybit'})).toHaveAttribute('href',announcement);
 
   await calendar.getByRole('button',{name:'Binance',exact:true}).click();
   await expect(details.getByRole('heading',{name:/EXAMPLE/})).toBeVisible();
-  await expect(calendar.getByRole('button',{name:/OTHERUSDT/})).toHaveCount(0);
+  await expect(calendar.getByRole('button',{name:'Открыть листинг OTHERUSDT',exact:true})).toHaveCount(0);
   await calendar.getByRole('combobox',{name:'Рынок'}).selectOption('perpetual');
   await expect(calendar.getByText('Листингов по этим фильтрам пока нет.')).toBeVisible();
   await expect(details.getByRole('heading',{name:/EXAMPLE/})).toHaveCount(0);

@@ -1,0 +1,162 @@
+{
+  "baseRevision": "d3517e88ff02d8c13f451217885d2490a7ff63ad",
+  "branch": "codex/audit-hardening",
+  "uncommitted": true,
+  "sourceFiles": [
+    {
+      "path": "apps/server/src/api/app.ts",
+      "sha256": "719215ff78ba55f9eb44747504f8226adbdc82dd5bbbe423894787d53d9c62d1",
+      "archivePath": "source/apps/server/src/api/app.ts.snapshot"
+    },
+    {
+      "path": "apps/server/src/market/engine.ts",
+      "sha256": "d535ca8f45ebea9709dd3f60660a8d662485c8c595f36286f205aebe05634863",
+      "archivePath": "source/apps/server/src/market/engine.ts.snapshot"
+    },
+    {
+      "path": "apps/server/src/market/rule-state.ts",
+      "sha256": "f4b32df180f3ce1ded3f3b664b02cf3690dc584ee442f5da48cd8cef480c4da1",
+      "archivePath": "source/apps/server/src/market/rule-state.ts.snapshot"
+    },
+    {
+      "path": "apps/server/src/market/supervisor.ts",
+      "sha256": "82c02b2d402704b3bcb181c6e2280a9f688d85ffd7b1e4dd0e187ff6c82e6bbe",
+      "archivePath": "source/apps/server/src/market/supervisor.ts.snapshot"
+    },
+    {
+      "path": "apps/server/src/rules/pump.ts",
+      "sha256": "3455c6945893a5fc69b068355b61e47dace98b6e223bdc367ac28843492aa607",
+      "archivePath": "source/apps/server/src/rules/pump.ts.snapshot"
+    },
+    {
+      "path": "apps/server/src/storage/store.ts",
+      "sha256": "bc4de974b18b7e74c8ddf2061f2c957d40e0090173866939af31d47f6e643242",
+      "archivePath": "source/apps/server/src/storage/store.ts.snapshot"
+    },
+    {
+      "path": "apps/web/src/api.ts",
+      "sha256": "a17e5943648a0d09fe9ccdd806a0654ae289bbeadf5f64ec71924bf17d85e7b9",
+      "archivePath": "source/apps/web/src/api.ts.snapshot"
+    },
+    {
+      "path": "apps/web/src/main.tsx",
+      "sha256": "3e8c82fe1981614499174c15240e6e6335945b8cae3833dc8b4389b488b83ca0",
+      "archivePath": "source/apps/web/src/main.tsx.snapshot"
+    },
+    {
+      "path": "apps/web/src/features/chart/price-ruler.ts",
+      "sha256": "42627cb07cb4ed80d8334e02bd610be803bc2c594a0a8fb78e41ce1040b38215",
+      "archivePath": "source/apps/web/src/features/chart/price-ruler.ts.snapshot"
+    },
+    {
+      "path": "deploy/compose.yaml",
+      "sha256": "3f802864ca784d3acf9fe507d792fa55938b967acb6fd62aeca8a578aa936730",
+      "archivePath": "source/deploy/compose.yaml.snapshot"
+    },
+    {
+      "path": "deploy/init-postgres.sql",
+      "sha256": "1829306a9d0b01718afa08574da5a32bf63adbf77654cad7b806bd8bdaf9e5a3",
+      "archivePath": "source/deploy/init-postgres.sql.snapshot"
+    },
+    {
+      "path": "tools/replay/session.ts",
+      "sha256": "ed53d88f6e185558df224aeda70ec989ba3ba328a644ebdaa9ce4dce1fe5b255",
+      "archivePath": "source/tools/replay/session.ts.snapshot"
+    },
+    {
+      "path": "tools/replay/benchmark-client.ts",
+      "sha256": "982685f86e15a0e8a0ca698442bc9eb8b6723a9e7af944c736049bc71670fda7",
+      "archivePath": "source/tools/replay/benchmark-client.ts.snapshot"
+    },
+    {
+      "path": "tools/replay/benchmark-load.ts",
+      "sha256": "1a549bd5e92dee177af59ec8db44390acb2088776a4895dc0d9eb67ff570f780",
+      "archivePath": "source/tools/replay/benchmark-load.ts.snapshot"
+    },
+    {
+      "path": "tools/replay/load-server.ts",
+      "sha256": "3b9aad21d2b3ebeffa514f988d17f25acb1dfa697c6c1d33d21d192d287d2d35",
+      "archivePath": "source/tools/replay/load-server.ts.snapshot"
+    },
+    {
+      "path": "tools/replay/test-database.ts",
+      "sha256": "4828f714bcd173064ff251698e49d59c60e7a603410884580f9e3451d96b0a7a",
+      "archivePath": "source/tools/replay/test-database.ts.snapshot"
+    },
+    {
+      "path": "tools/replay/prepare-scaling-db.ts",
+      "sha256": "2c9ad15f5890d6588754bd1fa9a21d9a0d9e41ea94cfec2eddaf39084706f281",
+      "archivePath": "source/tools/replay/prepare-scaling-db.ts.snapshot"
+    },
+    {
+      "path": "tools/replay/verify-load-report.ts",
+      "sha256": "72cb85ef8ee60f3cb20fe8a686f45319a4f7487f3d4458c18e92be6c044b6b4d",
+      "archivePath": "source/tools/replay/verify-load-report.ts.snapshot"
+    },
+    {
+      "path": "tools/replay/scaling-fixtures.ts",
+      "sha256": "4a99c114ce8fa7a89f5bd5b14717fda1f268634679fbfbb87bf18aac7e324ce8",
+      "archivePath": "source/tools/replay/scaling-fixtures.ts.snapshot"
+    },
+    {
+      "path": "tools/replay/check-browser.ts",
+      "sha256": "ef5f0536a293d8470e882c68206ede00935eac6f8b815790d486b101958cb183",
+      "archivePath": "source/tools/replay/check-browser.ts.snapshot"
+    },
+    {
+      "path": "tools/replay/check-suite.ts",
+      "sha256": "d77be5b9520900d59c76712c36ba314a0c77c796d9ee263d8dee173d0198be82",
+      "archivePath": "source/tools/replay/check-suite.ts.snapshot"
+    },
+    {
+      "path": "tests/unit/audit-regressions.test.ts",
+      "sha256": "7ecf58e8dcf88fb7139fee6366db67e348cac148dcec22896ed121fc6d0bab1b",
+      "archivePath": "source/tests/unit/audit-regressions.test.ts.snapshot"
+    },
+    {
+      "path": "tests/unit/market-read-cache.test.ts",
+      "sha256": "41ae08882e6778ebf11e86ea3717be55f363fc925f0e881f195f3d9735da328f",
+      "archivePath": "source/tests/unit/market-read-cache.test.ts.snapshot"
+    },
+    {
+      "path": "tests/unit/liquidation-handover.test.ts",
+      "sha256": "99574c99435d45fa7c9b3a7477a8f253f1cb8414a56ebcc06d4bbabddbc0ad7e",
+      "archivePath": "source/tests/unit/liquidation-handover.test.ts.snapshot"
+    },
+    {
+      "path": "tests/unit/price-ruler.test.ts",
+      "sha256": "985b843bd9470ee706e195d0476067aa9da5613cf760d9b601ddb9e4639d4150",
+      "archivePath": "source/tests/unit/price-ruler.test.ts.snapshot"
+    },
+    {
+      "path": "tests/unit/supervisor-recovery.test.ts",
+      "sha256": "a13c9556d49daeda4138073fafb303dd635170d7bdc3aa27deabb91742c2d04e",
+      "archivePath": "source/tests/unit/supervisor-recovery.test.ts.snapshot"
+    },
+    {
+      "path": "tests/contract/auth.test.ts",
+      "sha256": "a47ccbc6683c92a10c94d4d5841ac03277ae0dc72f2913652618e1e911f5091f",
+      "archivePath": "source/tests/contract/auth.test.ts.snapshot"
+    },
+    {
+      "path": "tests/e2e/bootstrap-retry.spec.ts",
+      "sha256": "6153c12bab3a9ae6d78eeb65ec6637ef23b5b649cbc0a7338ae5f0f297ee09c2",
+      "archivePath": "source/tests/e2e/bootstrap-retry.spec.ts.snapshot"
+    },
+    {
+      "path": "tests/e2e/vertical.spec.ts",
+      "sha256": "c7efab224e49e5ed0a14a960e242f76f2961636916966ed712ea197705fdda7e",
+      "archivePath": "source/tests/e2e/vertical.spec.ts.snapshot"
+    },
+    {
+      "path": "tests/integration/scaling-baseline.test.ts",
+      "sha256": "59777447f83606a04e16941065289d229cebfb08a2de3a7dd7c463e2d295e70b",
+      "archivePath": "source/tests/integration/scaling-baseline.test.ts.snapshot"
+    },
+    {
+      "path": "tests/fixtures/scaling-baseline/expected.json",
+      "sha256": "ca386ab94080c8a513540ce31bc6b341edbe252cb25ab8bcbb7e6a7c6985f03c",
+      "archivePath": "source/tests/fixtures/scaling-baseline/expected.json.snapshot"
+    }
+  ]
+}

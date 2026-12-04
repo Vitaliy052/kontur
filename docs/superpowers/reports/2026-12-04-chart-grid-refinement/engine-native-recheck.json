@@ -1,0 +1,89 @@
+{
+  "observedAt": "2026-12-04T11:29:11.323Z",
+  "readOnly": true,
+  "limit": 100,
+  "rows": [
+    {
+      "id": "binance:usdt-perp:ZECUSDT",
+      "frame": "1m",
+      "count": 0,
+      "unavailable": true,
+      "local3mLast": 1796214960000,
+      "local3mClose": "806.44"
+    },
+    {
+      "id": "binance:usdt-perp:ZECUSDT",
+      "frame": "3m",
+      "count": 0,
+      "unavailable": true,
+      "local3mLast": 1796214960000,
+      "local3mClose": "806.44"
+    },
+    {
+      "id": "binance:usdt-perp:ZECUSDT",
+      "frame": "5m",
+      "count": 100,
+      "first": 1796353800000,
+      "last": 1796383500000,
+      "lastClose": "910.67",
+      "unavailable": false,
+      "local3mLast": 1796214960000,
+      "local3mClose": "806.44"
+    },
+    {
+      "id": "binance:usdt-perp:ZECUSDT",
+      "frame": "15m",
+      "count": 100,
+      "first": 1796293800000,
+      "last": 1796382900000,
+      "lastClose": "910.62",
+      "unavailable": false,
+      "local3mLast": 1796214960000,
+      "local3mClose": "806.44"
+    },
+    {
+      "id": "binance:usdt-perp:BTCUSDT",
+      "frame": "1m",
+      "count": 100,
+      "first": 1796377800000,
+      "last": 1796383740000,
+      "lastClose": "51031.80",
+      "unavailable": false,
+      "local3mLast": 1796383440000,
+      "local3mClose": "50975.20"
+    },
+    {
+      "id": "binance:usdt-perp:BTCUSDT",
+      "frame": "3m",
+      "count": 99,
+      "first": 1796365800000,
+      "last": 1796383440000,
+      "lastClose": "50975.20",
+      "unavailable": false,
+      "local3mLast": 1796383440000,
+      "local3mClose": "50975.20"
+    },
+    {
+      "id": "binance:usdt-perp:BTCUSDT",
+      "frame": "5m",
+      "count": 100,
+      "first": 1796353800000,
+      "last": 1796383500000,
+      "lastClose": "51011.10",
+      "unavailable": false,
+      "local3mLast": 1796383440000,
+      "local3mClose": "50975.20"
+    },
+    {
+      "id": "binance:usdt-perp:BTCUSDT",
+      "frame": "15m",
+      "count": 100,
+      "first": 1796293800000,
+      "last": 1796382900000,
+      "lastClose": "51001.90",
+      "unavailable": false,
+      "local3mLast": 1796383440000,
+      "local3mClose": "50975.20"
+    }
+  ]
+}

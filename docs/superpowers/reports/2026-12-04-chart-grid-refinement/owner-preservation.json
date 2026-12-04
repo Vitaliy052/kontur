@@ -1,0 +1,66 @@
+{
+  "at": "2026-12-04T11:52:28.469Z",
+  "otherPrivateDataUnchanged": true,
+  "before": {
+    "settings_versions": {
+      "count": 18,
+      "digest": "e66db2c83e56440c4bc21656417de058"
+    },
+    "drawings": {
+      "count": 35,
+      "digest": "e249318d75307a025af32435d7508165"
+    },
+    "price_alerts": {
+      "count": 1,
+      "digest": "a6c333ee5b77e2923cbcfe7622928d02"
+    },
+    "price_alert_events": {
+      "count": 1,
+      "digest": "bf7310d84bc1186036d6ad796d33013b"
+    },
+    "telegram_integration": {
+      "count": 1,
+      "digest": "01682f1c977dc7751403b245196253ad"
+    },
+    "sessions": {
+      "count": 1,
+      "digest": "e828df8bf054ee912aabddb96e03fe95"
+    }
+  },
+  "after": {
+    "settings_versions": {
+      "count": 18,
+      "digest": "e66db2c83e56440c4bc21656417de058"
+    },
+    "drawings": {
+      "count": 35,
+      "digest": "e249318d75307a025af32435d7508165"
+    },
+    "price_alerts": {
+      "count": 1,
+      "digest": "a6c333ee5b77e2923cbcfe7622928d02"
+    },
+    "price_alert_events": {
+      "count": 1,
+      "digest": "bf7310d84bc1186036d6ad796d33013b"
+    },
+    "telegram_integration": {
+      "count": 1,
+      "digest": "01682f1c977dc7751403b245196253ad"
+    },
+    "sessions": {
+      "count": 1,
+      "digest": "e828df8bf054ee912aabddb96e03fe95"
+    }
+  },
+  "workspace": {
+    "changed": true,
+    "versionBefore": 41,
+    "versionAfter": 42,
+    "marketExchanges": [
+      "binance"
+    ],
+    "otherFieldsUnchanged": true
+  },
+  "migrationRequired": false
+}

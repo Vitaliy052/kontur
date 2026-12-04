@@ -1,0 +1,45 @@
+{
+  "synthetic": true,
+  "schemas": [
+    "stage1_price_fast_e427c901237e",
+    "stage1_price_fast_0a8d299f4851"
+  ],
+  "runs": [
+    [
+      {
+        "ruleId": "price_fast",
+        "marketAt": 1796256060000,
+        "episodeKey": "1796256060000:60000",
+        "evidence": {
+          "price": "103",
+          "percent": "3",
+          "windowMs": 60000,
+          "reference": "100",
+          "threshold": "3",
+          "referenceAt": 1796256000000
+        },
+        "settingsVersion": 2,
+        "previousAt": null,
+        "count24h": 1
+      }
+    ],
+    [
+      {
+        "ruleId": "price_fast",
+        "marketAt": 1796256060000,
+        "episodeKey": "1796256060000:60000",
+        "evidence": {
+          "price": "103",
+          "percent": "3",
+          "windowMs": 60000,
+          "reference": "100",
+          "threshold": "3",
+          "referenceAt": 1796256000000
+        },
+        "settingsVersion": 2,
+        "previousAt": null,
+        "count24h": 1
+      }
+    ]
+  ]
+}

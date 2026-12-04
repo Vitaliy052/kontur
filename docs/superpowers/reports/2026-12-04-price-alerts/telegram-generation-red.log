@@ -1,0 +1,34 @@
+{"schema":"stage1_suite_63efec62a2b7","isolated":true}
+
+ RUN  v4.1.12 C:/Users/Программист/Desktop/scriner
+
+ ❯ tests/integration/telegram.test.ts (16 tests | 1 failed) 6600ms
+   × skips an event frozen for an older generation of the same chat 1134ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/telegram.test.ts > skips an event frozen for an older generation of the same chat
+AssertionError: expected 'sent' to be 'skipped' // Object.is equality
+
+Expected: "skipped"
+Received: "sent"
+
+ ❯ tests/integration/telegram.test.ts:125:68
+    123|   const {service,api}=await paired();const id=await event('42',Date.no…
+    124|   await pool.query('UPDATE price_alert_events SET telegram_generation=…
+    125|   await expect.poll(async()=>(await delivery(id)).telegram_status).toB…
+       |                                                                    ^
+    126|   expect(api.sends).toHaveLength(0);expect(service.destination()).toBe…
+    127| });
+
+Caused by: Error: Matcher did not succeed in time.
+ ❯ tests/integration/telegram.test.ts:125:3
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 15 passed (16)
+   Start at  10:29:36
+   Duration  8.38s (transform 384ms, setup 0ms, import 1.25s, tests 6.60s, environment 0ms)
+

@@ -1,0 +1,36 @@
+import {spawn} from 'node:child_process';
+import {resolve} from 'node:path';
+import fastifyStatic from '@fastify/static';
+import {createApp} from '../../apps/server/src/api/app.ts';
+import {registerOwnerRoutes} from '../../apps/server/src/api/owner.ts';
+import {hashPassword} from '../../apps/server/src/auth/hash.ts';
+import {Engine} from '../../apps/server/src/market/engine.ts';
+import {createInstrumentMetrics} from '../../apps/server/src/market/instrument-metrics.ts';
+import {Store} from '../../apps/server/src/storage/store.ts';
+import {runReplay} from './run.ts';
+import {testDatabase} from './test-database.ts';
+
+// Dedicated local replay server. Never uses the owner's database or browser session.
+const {pool,schema}=await testDatabase('e2e');
+const store=new Store(pool),origin='http://127.0.0.1:4196',password='audit-replay-test-only';
+let engine:Engine|undefined;
+const app=createApp({origin,ownerHash:await hashPassword(password),secureCookie:false,sessions:store,
+  data:{bootstrap:()=>engine!.bootstrap(),chart:(...args)=>engine!.chart(...args),
+    chartArchive:(id,before,limit,view)=>engine!.chart(id,before,limit,{days:30,...view}),
+    feed:(...args)=>store.feed(...args),feedCursor:()=>store.feedCursor()}});
+try {
+  engine=new Engine(store,await store.currentSettings(),app);
+  registerOwnerRoutes(app,store,engine,createInstrumentMetrics(store));
+  await app.register(fastifyStatic,{root:resolve('.pg/audit-web')});
+  await engine.recover();
+  await runReplay(engine,{startAt:Math.floor(Date.now()/180000)*180000,speed:Infinity});
+  await app.listen({host:'127.0.0.1',port:4196});
+  console.log(JSON.stringify({origin,schema,synthetic:true,externalExchangeRequests:0}));
+  const child=spawn(process.execPath,['node_modules/@playwright/test/cli.js','test',
+    'tests/e2e/crosshair.spec.ts','tests/e2e/vertical.spec.ts','--reporter=line'],{
+    env:{...process.env,TEST_ORIGIN:origin,TEST_OWNER_PASSWORD:password,TEST_LIVE:'',
+      PLAYWRIGHT_CHANNEL:process.env.PLAYWRIGHT_CHANNEL??'msedge'},stdio:'inherit'});
+  process.exitCode=await new Promise<number>((resolve,reject)=>{
+    child.once('error',reject);child.once('exit',code=>resolve(code??1));
+  });
+} finally {engine?.clearOutput();await app.close();await pool.end();}

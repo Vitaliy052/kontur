@@ -1,0 +1,97 @@
+
+Running 49 tests using 1 worker
+
+
+(node:15144) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[1/49] tests\e2e\bootstrap-retry.spec.ts:8:1 › recovers bootstrap after a transient failure and starts the feed at the recovered cursor
+[2/49] tests\e2e\bootstrap-retry.spec.ts:31:1 › expired bootstrap session returns to login without retrying
+[3/49] tests\e2e\bootstrap-retry.spec.ts:45:1 › cancels bootstrap retries when the user signs out during recovery
+[4/49] tests\e2e\chart-fallback.spec.ts:23:1 › only interrupted instruments use REST candles until a newer WebSocket trade arrives
+[5/49] tests\e2e\chart-fallback.spec.ts:99:1 › all watchlist timeframes share one live price for an instrument outside the screener feed
+[6/49] tests\e2e\chart-gaps.spec.ts:4:52 › 3m binance leaves missing time empty when archive is unavailable
+[7/49] tests\e2e\chart-gaps.spec.ts:4:52 › 3m bybit leaves missing time empty when archive is unavailable
+[8/49] tests\e2e\chart-open-modes.spec.ts:7:1 › opens one or four charts with the same metrics from each trading tab
+[9/49] tests\e2e\chart-preferences.spec.ts:57:1 › independent grid venues inherit legacy selection and persist with server workspace versions
+[10/49] tests\e2e\chart-preferences.spec.ts:91:1 › saved expanded depth applies to single and four charts from screener and grid
+[11/49] tests\e2e\chart-spacing.spec.ts:63:67 › B chart spacing 1280px dark
+[12/49] tests\e2e\chart-spacing.spec.ts:63:67 › B chart spacing 1280px light
+[13/49] tests\e2e\chart-spacing.spec.ts:63:67 › B chart spacing 380px dark
+[14/49] tests\e2e\chart-spacing.spec.ts:63:67 › B chart spacing 380px light
+[15/49] tests\e2e\chart-stale-window.spec.ts:8:44 › ZECUSDT: delayed archive replaces stale history without changing the final visible window
+[16/49] tests\e2e\chart-stale-window.spec.ts:8:44 › HYPEUSDT: delayed archive replaces stale history without changing the final visible window
+[17/49] tests\e2e\compact-grid-layout.spec.ts:46:36 › compact grid gives the chart space and keeps controls visible at 1500px
+tests\e2e\compact-grid-layout.spec.ts:46:36 › compact grid gives the chart space and keeps controls visible at 1500px
+{"width":1500,"originalChartHeight":186.65625,"bounds":{"card":{"x":25,"y":129,"width":480.65625,"height":265,"right":505.65625,"bottom":394},"header":{"x":26,"y":130,"width":478.65625,"height":33,"right":504.65625,"bottom":163},"identity":{"x":32,"y":136,"width":130.421875,"height":20,"right":162.421875,"bottom":156},"metrics":{"x":219.140625,"y":137.5,"width":176.796875,"height":17,"right":395.9375,"bottom":154.5},"actions":{"x":452.65625,"y":134,"width":46,"height":24,"right":498.65625,"bottom":158},"chart":{"x":26,"y":163,"width":478.65625,"height":230,"right":504.65625,"bottom":393}}}
+
+[18/49] tests\e2e\compact-grid-layout.spec.ts:46:36 › compact grid gives the chart space and keeps controls visible at 1280px
+tests\e2e\compact-grid-layout.spec.ts:46:36 › compact grid gives the chart space and keeps controls visible at 1280px
+{"width":1280,"originalChartHeight":186.65625,"bounds":{"card":{"x":25,"y":129,"width":407.328125,"height":265,"right":432.328125,"bottom":394},"header":{"x":26,"y":130,"width":405.328125,"height":33,"right":431.328125,"bottom":163},"identity":{"x":32,"y":136,"width":130.421875,"height":20,"right":162.421875,"bottom":156},"metrics":{"x":182.484375,"y":137.5,"width":176.796875,"height":17,"right":359.28125,"bottom":154.5},"actions":{"x":379.328125,"y":134,"width":46,"height":24,"right":425.328125,"bottom":158},"chart":{"x":26,"y":163,"width":405.328125,"height":230,"right":431.328125,"bottom":393}}}
+
+[19/49] tests\e2e\compact-grid-layout.spec.ts:46:36 › compact grid gives the chart space and keeps controls visible at 380px
+tests\e2e\compact-grid-layout.spec.ts:46:36 › compact grid gives the chart space and keeps controls visible at 380px
+{"width":380,"bounds":{"card":{"x":12,"y":289,"width":356,"height":296,"right":368,"bottom":585},"header":{"x":13,"y":290,"width":354,"height":54,"right":367,"bottom":344},"identity":{"x":19,"y":296,"width":130.421875,"height":20,"right":149.421875,"bottom":316},"metrics":{"x":19,"y":322,"width":342,"height":17,"right":361,"bottom":339},"actions":{"x":315,"y":294,"width":46,"height":24,"right":361,"bottom":318},"chart":{"x":13,"y":344,"width":354,"height":240,"right":367,"bottom":584}}}
+
+[20/49] tests\e2e\compact-grid-layout.spec.ts:84:31 › watchlist exchange selector and bright values at 1280px
+[21/49] tests\e2e\compact-grid-layout.spec.ts:84:31 › watchlist exchange selector and bright values at 380px
+[22/49] tests\e2e\copy-tickers.spec.ts:4:1 › copies full tickers in expanded charts and watchlist rows without selecting the row
+[23/49] tests\e2e\drawing-edits.spec.ts:9:1 › drag edits the ray stroke, trend endpoints and body, and rectangle in place
+[24/49] tests\e2e\listings.spec.ts:13:1 › shows Moscow trading days and selects upcoming announcements within the active filters
+[25/49] tests\e2e\market-grid.spec.ts:50:1 › ranks charts without signals and opens a market at the selected timeframe
+[26/49] tests\e2e\market-grid.spec.ts:98:1 › pages through up to 27 ranked charts in a 3 by 3 grid and subscribes to the visible instruments
+[27/49] tests\e2e\market-grid.spec.ts:140:1 › synchronizes zoom only when enabled and uses the shortcut set in settings
+[28/49] tests\e2e\market-grid.spec.ts:189:1 › the screener button synchronizes zoom between visible chart cards
+[29/49] tests\e2e\price-alerts-replay.spec.ts:4:1 › real PostgreSQL crossing delivers one price toast and remains silent after reload
+[30/49] tests\e2e\price-alerts.spec.ts:6:1 › buffers a live event beyond a delayed recovery snapshot without replaying older events
+[31/49] tests\e2e\price-alerts.spec.ts:61:1 › disconnected Telegram can be disabled on an existing price level before saving a new price
+[32/49] tests\e2e\price-alerts.spec.ts:107:1 › price tool confirms precise level separately from drawings and supports edit, rearm and delete
+[33/49] tests\e2e\price-alerts.spec.ts:203:1 › live price events notify on settings, respect independent mute and restore silently after reconnect
+  1) tests\e2e\price-alerts.spec.ts:203:1 › live price events notify on settings, respect independent mute and restore silently after reconnect 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('complementary', { name: 'График инструмента' })
+    Expected substring: "BTCUSDT"
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toContainText" getByRole('complementary', { name: 'График инструмента' }) with timeout 5000ms
+      - waiting for getByRole('complementary', { name: 'График инструмента' })
+
+
+      261 |   await settings.getByRole('button',{name:'Открыть график ценового уровня'}).click();
+      262 |   await expect(settings).toHaveCount(0);
+    > 263 |   await expect(page.getByRole('complementary',{name:'График инструмента'})).toContainText('BTCUSDT');
+          |                                                                             ^
+      264 |   expect(errors).toEqual([]);
+      265 | });
+      266 |
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\price-alerts.spec.ts:263:77
+
+    Error Context: test-results\price-alerts-live-price-ev-a26bb-re-silently-after-reconnect\error-context.md
+
+
+(node:21220) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[34/49] tests\e2e\screener-controls.spec.ts:31:1 › signal cards show 250 candles on an older profile and use the saved depth on new cards
+[35/49] tests\e2e\screener-controls.spec.ts:179:1 › native timeframe candles render live, screener rules stay local, and cards show market metrics
+[36/49] tests\e2e\shared-zoom-history.spec.ts:6:3 › Скринер: shared zoom backfills every chart without touching the followers (3m)
+[37/49] tests\e2e\shared-zoom-history.spec.ts:6:3 › Скринер: shared zoom backfills every chart without touching the followers (5m)
+[38/49] tests\e2e\shared-zoom-history.spec.ts:6:3 › Сетка: shared zoom backfills every chart without touching the followers (3m)
+[39/49] tests\e2e\shared-zoom-history.spec.ts:6:3 › Сетка: shared zoom backfills every chart without touching the followers (5m)
+[40/49] tests\e2e\signal-alerts.spec.ts:11:1 › previews alert choices and restarts the fading highlight on fresh signals
+[41/49] tests\e2e\signal-alerts.spec.ts:101:74 › respects silence off/1 on every other tab and opens the whole toast
+[42/49] tests\e2e\signal-alerts.spec.ts:101:74 › respects silence bell/0 on every other tab and opens the whole toast
+[43/49] tests\e2e\signal-alerts.spec.ts:163:1 › background alerts respect rules and exchange without replaying old or duplicate signals
+[44/49] tests\e2e\theme.spec.ts:63:1 › switches the whole dashboard to light, persists it and restores the original dark theme
+[45/49] tests\e2e\theme.spec.ts:118:1 › restores the saved light theme on the login screen
+[46/49] tests\e2e\theme.spec.ts:128:1 › uses dark by default for an invalid saved theme
+[47/49] tests\e2e\vertical.spec.ts:33:1 › ruler includes selected contiguous candles and leaves missing history and chart padding unknown
+[48/49] tests\e2e\volume-slider.spec.ts:4:1 › both volume tracks end at the thumb centres at zero and one hundred
+[49/49] tests\e2e\watchlist-depth.spec.ts:37:1 › watchlist plots and the single chart use their own saved candle depth
+  1 failed
+    tests\e2e\price-alerts.spec.ts:203:1 › live price events notify on settings, respect independent mute and restore silently after reconnect 
+  1 skipped
+  47 passed (2.8m)

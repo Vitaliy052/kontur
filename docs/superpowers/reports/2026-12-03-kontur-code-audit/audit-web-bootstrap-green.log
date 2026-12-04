@@ -1,0 +1,9 @@
+
+Running 2 tests using 1 worker
+
+
+(node:1932) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[1/2] tests\e2e\bootstrap-retry.spec.ts:8:1 › recovers bootstrap after a transient failure and starts the feed at the recovered cursor
+[2/2] tests\e2e\bootstrap-retry.spec.ts:31:1 › expired bootstrap session returns to login without retrying
+  2 passed (6.3s)

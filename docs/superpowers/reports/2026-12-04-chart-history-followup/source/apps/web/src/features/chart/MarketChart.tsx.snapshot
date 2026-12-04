@@ -1,0 +1,496 @@
+import {useEffect,useRef,useState} from 'react';
+import type {ReactNode} from 'react';
+import {LineStyle,CandlestickSeries,HistogramSeries,LineSeries,ColorType,CrosshairMode,TickMarkType,createChart,createSeriesMarkers} from 'lightweight-charts';
+import type {IChartApi,IPriceLine,ISeriesApi,ISeriesMarkersPluginApi,Logical,Time,UTCTimestamp} from 'lightweight-charts';
+import type {PriceAlert} from '../../../../../packages/contracts/src/price-alerts.ts';
+import type {Bar} from '../../../../../packages/contracts/src/market.ts';
+import {frameBucket,frameMs} from '../../../../../packages/contracts/src/time.ts';
+import type {ChartFrame} from '../../../../../packages/contracts/src/time.ts';
+import type {ChartOiPoint,Signal} from '../../../../../packages/contracts/src/wire.ts';
+import type {Annotation,Coordinate,Drawing,DrawingDraft} from './annotations.ts';
+import {chartPalettes,useTheme} from '../../theme.tsx';
+import {createDrawingLayer,translateDrawing} from './drawing-layer.ts';
+import {chartPanels,chartPriceFormat,chartSignalMarkers,chartTimeSlots} from './chart-data.ts';
+import {bindChartCrosshair} from './crosshair.ts';
+import {bindPriceRuler,rangeTurnover} from './price-ruler.ts';
+import type {PriceMeasurement} from './price-ruler.ts';
+import {syncOiPane} from './oi-pane-size.ts';
+
+const seconds=(ms:number)=>Math.floor(ms/1000) as UTCTimestamp;
+const pricing=(bar:Bar)=>({time:seconds(bar.openAt),open:+bar.open,high:+bar.high,low:+bar.low,close:+bar.close});
+const volume=(bar:Bar,palette:typeof chartPalettes[keyof typeof chartPalettes])=>({time:seconds(bar.openAt),value:+bar.turnover,
+  color:+bar.close>=+bar.open?palette.volumeUp:palette.volumeDown});
+const timeFormat=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit'});
+const dateFormat=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'short'});
+const detailTimeFormat=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+type ChartHandles={
+  api:IChartApi;candles:ISeriesApi<'Candlestick'>;volume:ISeriesApi<'Histogram'>;marks:ISeriesMarkersPluginApi<Time>;
+  drawingLayer:ReturnType<typeof createDrawingLayer>;
+  refreshDrawingPointer:()=>void;
+  oi?:ISeriesApi<'Line'>;
+};
+const emptyDrawings:Drawing[]=[];
+const emptyOi:ChartOiPoint[]=[];
+type DrawingDrag={id:number;x:number;y:number;target:NonNullable<ReturnType<ChartHandles['drawingLayer']['hitTarget']>>;value:Annotation|null};
+export type SharedChartZoom={span?:number;onChange:(span:number)=>void};
+export type MarketChartProps={bars:Bar[];signals:Signal[];expanded?:boolean;oi?:ChartOiPoint[];drawings?:Drawing[];draft?:DrawingDraft;
+  priceAlerts?:PriceAlert[];sharedZoom?:SharedChartZoom;
+  historyUnavailable?:boolean;
+  tickSize?:string;frame?:ChartFrame;eventAt?:number;windowBars?:number;windowRevision?:number;fitInitialWindow?:boolean;
+  onEarlier?:()=>void;onZoomOut?:()=>void;onPoint?:(p:Coordinate)=>void;onRemove?:(drawing:Drawing)=>void;
+  onEdit?:(drawing:Drawing,value:Annotation)=>Promise<void>;tools?:ReactNode};
+
+export function MarketChart({bars,signals,expanded=false,oi=emptyOi,sharedZoom,drawings=emptyDrawings,draft,
+  priceAlerts,historyUnavailable,tickSize,frame='3m',eventAt,windowBars=60,windowRevision=0,fitInitialWindow=false,onPoint,onRemove,onEdit,onEarlier,onZoomOut,tools}:MarketChartProps) {
+  const [measurement,setMeasurement]=useState<PriceMeasurement|null>(null);
+  const {theme}=useTheme();
+  const palette=chartPalettes[theme];
+  const colors=useRef(palette);
+  colors.current=palette;
+  const host=useRef<HTMLDivElement>(null);
+  const eventGuide=useRef<HTMLDivElement>(null);
+  const handles=useRef<ChartHandles|null>(null);
+  const previous=useRef<Bar[]>([]);
+  const axis=useRef<number[]>([]);
+  const action=useRef(onPoint);
+  const pendingDraft=useRef(draft);
+  const remove=useRef(onRemove);
+  const edit=useRef(onEdit);
+  const cutoff=useRef(eventAt);
+  const earlier=useRef(onEarlier);
+  const zoomOut=useRef(onZoomOut);
+  const viewportRevision=useRef(-1);
+  const manualViewport=useRef(false);
+  const format=useRef<{tickSize:string|undefined;price:ReturnType<typeof chartPriceFormat>}|undefined>(undefined);
+  const panelData=useRef<{bars:Bar[];oi:ChartOiPoint[]}|undefined>(undefined);
+  const zoom=useRef(sharedZoom);
+  zoom.current=sharedZoom;
+  action.current=onPoint;
+  pendingDraft.current=draft;
+  remove.current=onRemove;
+  edit.current=onEdit;
+  cutoff.current=eventAt;
+  earlier.current=onEarlier;
+  zoomOut.current=onZoomOut;
+  useEffect(()=>{
+    if(!host.current) return;
+    const surface=host.current;
+    const trackViewport=expanded||fitInitialWindow;
+    const palette=colors.current;
+    const api=createChart(surface,{
+      autoSize:true,layout:{background:{type:ColorType.Solid,color:palette.background},textColor:palette.text,fontFamily:'system-ui',fontSize:10,attributionLogo:true},
+      grid:{vertLines:{color:palette.grid},horzLines:{color:palette.grid}},
+      crosshair:{mode:CrosshairMode.Normal,vertLine:{visible:false},horzLine:{visible:false}},
+      timeScale:{borderColor:palette.border,timeVisible:true,secondsVisible:false,rightOffset:4,shiftVisibleRangeOnNewBar:!expanded,
+        lockVisibleTimeRangeOnResize:fitInitialWindow,
+        tickMarkFormatter:(time:Time,type:TickMarkType)=>typeof time==='number'
+          ?((expanded||frame!=='3m')&&type<=TickMarkType.DayOfMonth?dateFormat:timeFormat).format(time*1000):''},
+      localization:{timeFormatter:(time:Time)=>typeof time==='number'?(expanded?detailTimeFormat:timeFormat).format(time*1000):''},
+      rightPriceScale:{borderColor:palette.border,scaleMargins:{top:.10,bottom:.30}},
+    });
+    const candles=api.addSeries(CandlestickSeries,{upColor:palette.up,downColor:palette.down,borderVisible:false,wickUpColor:palette.up,wickDownColor:palette.down});
+    const volumes=api.addSeries(HistogramSeries,{priceScaleId:'volume',lastValueVisible:false,priceLineVisible:false,priceFormat:{type:'volume'}});
+    volumes.priceScale().applyOptions({scaleMargins:{top:.79,bottom:0}});
+    const marks=createSeriesMarkers(candles,[]);
+    const scale=api.timeScale();
+    const step=frameMs(frame);
+    const axisSize=()=>axis.current.length;
+    const axisTime=(index:number)=>axis.current[index];
+    function timeAt(x:number) {
+      const origin=scale.logicalToCoordinate(0 as Logical),second=scale.logicalToCoordinate(1 as Logical);
+      if(!previous.current.length||origin===null||second===null||origin===second) return null;
+      const logical=(x-origin)/(second-origin);
+      const index=Math.min(Math.max(0,Math.floor(logical)),axisSize()-1);
+      const before=axisTime(index);
+      const next=logical>=0&&index+1<axisSize()?axisTime(index+1):undefined;
+      return Math.round(before+(logical-index)*(next===undefined?step:next-before));
+    }
+    const xAt=(time:number)=>{
+      if(!previous.current.length) return null;
+      const size=axisSize();
+      let low=0,high=size;
+      while(low<high) {
+        const mid=(low+high)>>>1;
+        if(axisTime(mid)<=time) low=mid+1;
+        else high=mid;
+      }
+      const index=Math.max(0,low-1);
+      const before=axisTime(index),next=low>0&&low<size?axisTime(low):undefined;
+      const startX=scale.logicalToCoordinate(index as Logical),endX=scale.logicalToCoordinate((index+1) as Logical);
+      if(startX===null||endX===null) return null;
+      return startX+(endX-startX)*(time-before)/(next===undefined?step:next-before);
+    };
+    const priceY=(price:string)=>candles.priceToCoordinate(Number(price));
+    const layer=createDrawingLayer(point=>{
+      const x=xAt(point.time),y=priceY(point.price);
+      return x===null||y===null?null:{x,y};
+    },priceY,()=>cutoff.current===undefined?scale.width():scale.timeToCoordinate(seconds(frameBucket(cutoff.current,frame)))??scale.width(),()=>colors.current.drawings);
+    candles.attachPrimitive(layer.primitive);
+    let cursor:{x:number;y:number}|null=null;
+    let drag:DrawingDrag|null=null;
+    let disposed=false;
+    const editing=new Set<string>();
+    const refreshDrawingPointer=()=>{
+      const target=layer.pointer(pendingDraft.current,cursor);
+      if(drag) surface.dataset.drawingCursor='grabbing';
+      else if(edit.current&&target&&!editing.has(target.drawing.id)) {
+        surface.dataset.drawingCursor=target.part==='body'?'grab':'move';
+      } else delete surface.dataset.drawingCursor;
+    };
+    const chart:ChartHandles={api,candles,volume:volumes,marks,drawingLayer:layer,refreshDrawingPointer};
+    let detachOiPane:(()=>void)|undefined;
+    if(expanded) {
+      chart.oi=api.addSeries(LineSeries,{color:palette.oi,lineWidth:1,priceLineVisible:false,crosshairMarkerVisible:false,
+        priceFormat:{type:'volume'}},1);
+      const [main,openInterest]=api.panes();
+      if(main&&openInterest) detachOiPane=syncOiPane(surface,main,openInterest);
+    }
+    function plotPoint(event:MouseEvent) {
+      const pane=candles.getPane().getHTMLElement()?.getBoundingClientRect();
+      if(!pane) return null;
+      const x=event.clientX-pane.left-api.priceScale('left',0).width(),y=event.clientY-pane.top;
+      return x>=0&&x<=scale.width()&&y>=0&&y<pane.height?{x,y}:null;
+    }
+    let pressed:{x:number;y:number}|null=null;
+    let panStart:number|null=null;
+    let axisPointer:number|undefined;
+    let pendingZoom:number|undefined;
+    const touches=new Set<number>();
+    function drawingTime(x:number) {
+      const time=timeAt(x);
+      return time===null||time<0||cutoff.current!==undefined&&time>cutoff.current?null:time;
+    }
+    function drawingPrice(y:number) {
+      const price=candles.coordinateToPrice(y);
+      if(price===null||!Number.isFinite(price)||price<=0) return null;
+      const decimals=Math.min(24,Math.max(12,format.current?.price.precision??0));
+      const text=price.toFixed(decimals).replace(/\.?0+$/,'');
+      return Number(text)>0?text:null;
+    }
+    function moveDrawing(event:PointerEvent) {
+      if(!drag) return;
+      const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
+      const gap=drag.target.drawing.value.kind==='level'?Math.abs(dy):Math.hypot(dx,dy);
+      if(!drag.value&&gap<3) return;
+      const value=translateDrawing(drag.target,dx,dy,drawingTime,drawingPrice);
+      if(!value) return;
+      drag.value=gap===0?null:value;
+      layer.preview(drag.target.drawing,drag.value);
+    }
+    function finishDrawing(save=false) {
+      if(!drag) return;
+      const {id,target:{drawing},value}=drag;
+      drag=null;
+      if(surface.hasPointerCapture(id)) surface.releasePointerCapture(id);
+      const commit=edit.current;
+      if(save&&value&&commit) {
+        editing.add(drawing.id);
+        const clear=()=>{
+          if(disposed) return;
+          editing.delete(drawing.id);
+          layer.preview(drawing,null);
+          refreshDrawingPointer();
+        };
+        void commit(drawing,value).then(clear,clear);
+      } else layer.preview(drawing,null);
+      refreshDrawingPointer();
+    }
+    function reportZoomAfterInput() {
+      if(!zoom.current||pendingZoom!==undefined) return;
+      const before=scale.getVisibleLogicalRange();
+      if(!before) return;
+      pendingZoom=requestAnimationFrame(()=>{
+        pendingZoom=undefined;
+        const range=scale.getVisibleLogicalRange();
+        if(!range) return;
+        const span=range.to-range.from;
+        if(Math.abs(span-(before.to-before.from))>.01) zoom.current?.onChange(span);
+      });
+    }
+    const onPointerDown=(event:PointerEvent)=>{
+      const point=event.button===0?plotPoint(event):null;
+      pressed=action.current?point:null;
+      const target=!action.current&&edit.current&&point&&layer.hitTarget(point.x,point.y);
+      if(target&&!drag&&!editing.has(target.drawing.id)) {
+        event.preventDefault();
+        event.stopPropagation();
+        panStart=null;
+        drag={id:event.pointerId,x:event.clientX,y:event.clientY,target,value:null};
+        surface.setPointerCapture(event.pointerId);
+        refreshDrawingPointer();
+        return;
+      }
+      panStart=trackViewport&&event.button===0?event.clientX:null;
+      if(!zoom.current) return;
+      if(event.pointerType==='touch') touches.add(event.pointerId);
+      const pane=candles.getPane().getHTMLElement()?.getBoundingClientRect();
+      if(event.button===0&&pane&&event.clientY>=pane.bottom) axisPointer=event.pointerId;
+    };
+    const onClick=(event:MouseEvent)=>{
+      const point=plotPoint(event),start=pressed;
+      pressed=null;
+      if(!action.current||!point||!start||Math.hypot(point.x-start.x,point.y-start.y)>5) return;
+      const time=drawingTime(point.x),price=drawingPrice(point.y);
+      if(time!==null&&price!==null) action.current({time,price});
+    };
+    const onContextMenu=(event:MouseEvent)=>{
+      const point=plotPoint(event);
+      const drawing=point&&layer.hit(point.x,point.y);
+      if(drawing&&remove.current) {
+        event.preventDefault();
+        if(!drag&&!editing.has(drawing.id)) remove.current(drawing);
+      }
+    };
+    surface.addEventListener('pointerdown',onPointerDown,true);
+    const onPointerMove=(event:PointerEvent)=>{
+      if(drag?.id===event.pointerId) {
+        event.stopPropagation();
+        cursor=plotPoint(event);
+        moveDrawing(event);
+        return;
+      }
+      if(axisPointer===event.pointerId||touches.size>1) reportZoomAfterInput();
+      if(panStart!==null&&(event.buttons&1)&&Math.abs(event.clientX-panStart)>3) manualViewport.current=true;
+      cursor=plotPoint(event);refreshDrawingPointer();
+    };
+    const onPointerEnd=(event:PointerEvent)=>{
+      if(drag?.id===event.pointerId) {
+        event.stopPropagation();
+        if(event.type==='pointerup') moveDrawing(event);
+        finishDrawing(event.type==='pointerup');
+      }
+      touches.delete(event.pointerId);
+      if(axisPointer===event.pointerId) axisPointer=undefined;
+    };
+    const onPointerLeave=(event:PointerEvent)=>{
+      if(drag?.id===event.pointerId) return;
+      onPointerEnd(event);cursor=null;refreshDrawingPointer();
+    };
+    const onTouchStart=(event:TouchEvent)=>{
+      if(!drag) return;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    const onBlur=()=>finishDrawing();
+    surface.addEventListener('pointermove',onPointerMove,true);
+    for(const type of ['pointerup','pointercancel','lostpointercapture'] as const) surface.addEventListener(type,onPointerEnd,true);
+    surface.addEventListener('pointerleave',onPointerLeave);
+    surface.addEventListener('touchstart',onTouchStart,{passive:false,capture:true});
+    surface.addEventListener('click',onClick);
+    surface.addEventListener('contextmenu',onContextMenu);
+    window.addEventListener('blur',onBlur);
+    let historyTimer:ReturnType<typeof setTimeout>|undefined;
+    api.timeScale().subscribeVisibleLogicalRangeChange(range=>{
+      clearTimeout(historyTimer);
+      if(earlier.current&&range&&range.from<=12&&previous.current.length&&(!trackViewport||manualViewport.current)) {
+        historyTimer=setTimeout(()=>earlier.current?.(),120);
+      }
+    });
+    const onWheel=(event:WheelEvent)=>{
+      if(drag) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      if(event.deltaY) reportZoomAfterInput();
+      if(trackViewport&&(event.deltaX||event.deltaY)) manualViewport.current=true;
+      if(event.deltaY>0&&previous.current.length) zoomOut.current?.();
+    };
+    surface.addEventListener('wheel',onWheel,{passive:false,capture:true});
+    const detachRuler=bindPriceRuler(surface,()=>{
+      const pane=candles.getPane().getHTMLElement()?.getBoundingClientRect();
+      if(!pane) return null;
+      return {top:pane.top,left:pane.left+api.priceScale('left',0).width(),width:api.timeScale().width(),height:pane.height};
+    },y=>candles.coordinateToPrice(y),price=>candles.priceToCoordinate(price),timeAt,xAt,(fromX,toX)=>{
+      const start=scale.coordinateToLogical(fromX),end=scale.coordinateToLogical(toX);
+      if(start===null||end===null) return null;
+      const first=Math.max(0,Math.min(start,end)),last=Math.min(axisSize()-1,Math.max(start,end));
+      const observed=new Set(previous.current.map(bar=>bar.openAt));
+      if(axis.current.slice(first,last+1).some(at=>!observed.has(at))) return null;
+      return first<=last?rangeTurnover(previous.current,axisTime(first),axisTime(last)):null;
+    },setMeasurement);
+    const detachCrosshair=bindChartCrosshair(surface,api);
+    handles.current=chart;
+    return ()=>{
+      clearTimeout(historyTimer);
+      if(pendingZoom!==undefined) cancelAnimationFrame(pendingZoom);
+      surface.removeEventListener('wheel',onWheel,true);
+      surface.removeEventListener('pointerdown',onPointerDown,true);
+      surface.removeEventListener('pointermove',onPointerMove,true);
+      for(const type of ['pointerup','pointercancel','lostpointercapture'] as const) surface.removeEventListener(type,onPointerEnd,true);
+      surface.removeEventListener('pointerleave',onPointerLeave);
+      surface.removeEventListener('touchstart',onTouchStart,true);
+      surface.removeEventListener('click',onClick);
+      surface.removeEventListener('contextmenu',onContextMenu);
+      window.removeEventListener('blur',onBlur);
+      finishDrawing();
+      disposed=true;
+      delete surface.dataset.drawingCursor;
+      detachRuler();
+      detachCrosshair();
+      detachOiPane?.();
+      previous.current=[];axis.current=[];format.current=undefined;panelData.current=undefined;viewportRevision.current=-1;
+      manualViewport.current=false;handles.current=null;api.remove();
+    };
+  },[expanded,frame,fitInitialWindow]);
+  useEffect(()=>{
+    const h=handles.current;
+    if(!h) return;
+    h.api.applyOptions({layout:{background:{type:ColorType.Solid,color:palette.background},textColor:palette.text},
+      grid:{vertLines:{color:palette.grid},horzLines:{color:palette.grid}},
+      timeScale:{borderColor:palette.border},rightPriceScale:{borderColor:palette.border}});
+    h.candles.applyOptions({upColor:palette.up,downColor:palette.down,wickUpColor:palette.up,wickDownColor:palette.down});
+    h.oi?.applyOptions({color:palette.oi});
+    const range=h.api.timeScale().getVisibleLogicalRange();
+    h.volume.setData(previous.current.map(bar=>volume(bar,palette)));
+    if(range) h.api.timeScale().setVisibleLogicalRange(range);
+  },[palette,expanded,frame,fitInitialWindow]);
+  useEffect(()=>{
+    const h=handles.current;
+    if(!h) return;
+    const old=previous.current;
+    const oldAxis=axis.current;
+    const times=chartTimeSlots(bars,frame,windowBars);
+    if(eventAt!==undefined&&bars.length&&times.at(-1)!==frameBucket(eventAt,frame)) times.push(frameBucket(eventAt,frame));
+    const hasGaps=times.length!==bars.length;
+    const timelineChanged=times.length!==oldAxis.length||times.some((at,i)=>at!==oldAxis[i]);
+    const mostRecent=bars.at(-1);
+    const scale=h.api.timeScale();
+    const expandedRange=expanded?scale.getVisibleLogicalRange():null;
+    const stablePrefix=bars.length>=old.length && bars[old.length-1]?.openAt===old.at(-1)?.openAt &&
+      bars.slice(0,Math.max(0,old.length-1)).every((bar,i)=>bar===old[i]);
+    const priorFormat=format.current;
+    const incremental=stablePrefix&&priorFormat?.tickSize===tickSize;
+    let price=chartPriceFormat(incremental?bars.slice(Math.max(0,old.length-1)):bars,tickSize);
+    if(incremental&&priorFormat&&priorFormat.price.precision>price.precision) price=priorFormat.price;
+    if(!priorFormat||priorFormat.price.precision!==price.precision||priorFormat.price.minMove!==price.minMove) {
+      h.candles.applyOptions({priceFormat:price});
+    }
+    format.current={tickSize,price};
+    const initialWindow=fitInitialWindow?Math.min(windowBars,Math.max(20,bars.length)):windowBars;
+    const grewIntoWindow=fitInitialWindow&&!manualViewport.current&&!zoom.current?.span&&
+      initialWindow>Math.max(20,old.length);
+    const initial=bars.length>0&&(!old.length||viewportRevision.current!==windowRevision||grewIntoWindow);
+    if(bars!==old&&eventAt===undefined&&old.length&&mostRecent&&stablePrefix&&!hasGaps&&oldAxis.length===old.length) {
+      for(const bar of bars.slice(old.length-1)) {h.candles.update(pricing(bar));h.volume.update(volume(bar,palette));}
+    } else if(bars!==old||timelineChanged) {
+      const viewport=expanded?null:scale.getVisibleRange();
+      const range=expanded?null:scale.getVisibleLogicalRange();
+      const shift=!expanded&&old.length?times.indexOf(oldAxis[0]):0;
+      const byTime=new Map(bars.map(bar=>[bar.openAt,bar]));
+      h.candles.setData(times.map(at=>byTime.has(at)?pricing(byTime.get(at)!):{time:seconds(at)}));
+      h.volume.setData(times.map(at=>byTime.has(at)?volume(byTime.get(at)!,palette):{time:seconds(at)}));
+      // Filling earlier missing slots changes logical indices even when the
+      // latest candle has not changed. Keep a live viewport at the right edge.
+      const followedLiveEdge=eventAt===undefined&&old.length&&timelineChanged&&range&&range.to>=oldAxis.length-1;
+      if(!initial&&range&&followedLiveEdge) {
+        const delta=times.length-oldAxis.length;
+        scale.setVisibleLogicalRange({from:(range.from+delta) as Logical,to:(range.to+delta) as Logical});
+      } else if(!initial&&range&&!expanded&&shift>=0) {
+        // Keep the spacing of the logical slots as the compact chart backfills.
+        scale.setVisibleLogicalRange({from:(range.from+shift) as Logical,to:(range.to+shift) as Logical});
+      } else if(!initial&&viewport&&bars.length) scale.setVisibleRange(viewport);
+    }
+    if(expanded) {
+      const prior=panelData.current;
+      const timesChanged=!prior||prior.bars.length!==bars.length||bars.some((bar,i)=>bar.openAt!==prior.bars[i].openAt);
+      if(!prior||timesChanged||prior.oi!==oi) h.oi?.setData(chartPanels(bars,oi,[],frame).oi);
+      panelData.current={bars,oi};
+    }
+    previous.current=bars;
+    axis.current=times;
+    if(initial) viewportRevision.current=windowRevision;
+    if(initial&&(!expandedRange||!manualViewport.current)) {
+      const from=times.length-initialWindow;
+      const left=expanded&&!fitInitialWindow?(times.length<30?times.length-30:Math.max(0,from)):from;
+      scale.setVisibleLogicalRange({from:left,to:times.length+3});
+    } else if(expandedRange&&old.length&&mostRecent) {
+      // Keep fractional zoom and padding while replacing data in the shared time scale.
+      const oldIndex=Math.max(0,Math.min(oldAxis.length-1,Math.floor(expandedRange.from)));
+      const anchor=oldAxis[oldIndex];
+      const newIndex=times.indexOf(anchor);
+      const follow=!manualViewport.current&&eventAt===undefined&&expandedRange.to>=oldAxis.length-1&&timelineChanged;
+      const shift=follow?times.length-oldAxis.length:newIndex<0?0:newIndex-oldIndex;
+      const from=expandedRange.from+shift,to=expandedRange.to+shift;
+      const current=scale.getVisibleLogicalRange();
+      if(!current||Math.abs(from-current.from)>.001||Math.abs(to-current.to)>.001) scale.setVisibleLogicalRange({from,to});
+    }
+    h.marks.setMarkers(chartSignalMarkers(bars,signals,frame).map(marker=>({
+      ...marker,position:'aboveBar',shape:'circle',color:palette.signal,
+    })));
+  },[bars,signals,expanded,frame,eventAt,tickSize,windowBars,windowRevision,fitInitialWindow,oi,palette]);
+  useEffect(()=>{
+    const span=sharedZoom?.span;
+    const scale=handles.current?.api.timeScale();
+    const range=scale?.getVisibleLogicalRange();
+    if(span&&scale&&range&&Math.abs(span-(range.to-range.from))>.01) {
+      // Shared zoom is user input too: followers must backfill and retain this viewport.
+      manualViewport.current=true;
+      scale.setVisibleLogicalRange({from:(range.to-span) as Logical,to:range.to});
+    }
+  },[sharedZoom?.span,frame]);
+  useEffect(()=>{
+    const h=handles.current;
+    const line=eventGuide.current;
+    if(!h||!line||eventAt===undefined||!bars.length) return;
+    const scale=h.api.timeScale();
+    const time=seconds(frameBucket(eventAt,frame));
+    const update=()=>{
+      const x=scale.timeToCoordinate(time);
+      const pane=h.candles.getPane().getHTMLElement();
+      line.hidden=x===null||!pane||x<0||x>=scale.width();
+      if(!line.hidden&&pane&&x!==null) {
+        line.style.left=(x+h.api.priceScale('left',0).width())+'px';
+        line.style.height=pane.getBoundingClientRect().height+'px';
+      }
+    };
+    const observer=new ResizeObserver(update);
+    if(host.current) observer.observe(host.current);
+    scale.subscribeVisibleLogicalRangeChange(update);
+    update();
+    return ()=>{observer.disconnect();scale.unsubscribeVisibleLogicalRangeChange(update);};
+  },[bars,frame,eventAt,expanded]);
+  useEffect(()=>{
+    const h=handles.current;
+    if(!h) return;
+    h.drawingLayer.update(drawings);
+    const lines:IPriceLine[]=[];
+    for(const {value} of drawings) {
+      if(value.kind==='level') lines.push(h.candles.createPriceLine({price:+value.price,color:palette.drawings[value.color??'white'],
+        lineVisible:false,axisLabelVisible:true}));
+    }
+    return ()=>{
+      if(handles.current!==h) return;
+      for(const line of lines) h.candles.removePriceLine(line);
+    };
+  },[drawings,expanded,frame,eventAt,palette]);
+  useEffect(()=>{
+    const h=handles.current;
+    if(!h)return;
+    const lines=(priceAlerts??[]).map(alert=>h.candles.createPriceLine({price:Number(alert.price),color:alert.enabled?'#f59e0b':'#b8792499',
+      lineStyle:LineStyle.Dashed,lineWidth:1,axisLabelVisible:true,title:(alert.enabled?'Уровень':alert.triggeredAt?'Сработал':'Пауза')+' '+alert.price}));
+    return ()=>{if(handles.current===h)for(const line of lines)h.candles.removePriceLine(line);};
+  },[priceAlerts,expanded,frame,fitInitialWindow]);
+  useEffect(()=>{handles.current?.refreshDrawingPointer();},[draft,expanded,frame]);
+  return <div className={'chart'+(expanded?' expanded':'')} aria-label="Свечи и оборот, МСК" data-drawing-chart={tools?true:undefined}>
+    <div className="chart-surface" ref={host}/>
+    {historyUnavailable&&<span className="chart-history-warning" role="status" style={{position:'absolute',bottom:3,left:38,zIndex:2,pointerEvents:'none',fontSize:10,color:'var(--muted)'}}>История временно недоступна</span>}
+    {eventAt!==undefined&&<div ref={eventGuide} className="chart-event-guide" hidden aria-label="Момент сигнала"/>}
+    {measurement&&<RulerOverlay measurement={measurement}/>}
+    {tools}
+  </div>;
+}
+
+function RulerOverlay({measurement}:{measurement:PriceMeasurement}) {
+  const {from,to,direction,label,elapsed,turnover,labelLeft,labelTop}=measurement;
+  const x=to.x-from.x;
+  const y=to.y-from.y;
+  return <div className={'chart-ruler '+direction}>
+    <span className="chart-ruler-area" style={{left:Math.min(from.x,to.x),top:Math.min(from.y,to.y),width:Math.abs(x),height:Math.abs(y)}}/>
+    <span className="chart-ruler-line" style={{left:from.x,top:from.y,width:Math.hypot(x,y),transform:'rotate('+Math.atan2(y,x)+'rad)'}}/>
+    <span className="chart-ruler-point" style={{left:from.x,top:from.y}}/>
+    <span className="chart-ruler-point" style={{left:to.x,top:to.y}}/>
+    <output data-testid="price-ruler" aria-live="off" aria-label={`${label}, ${elapsed}, ${turnover==='—'?'Оборот недоступен':`Оборот ${turnover} USDT`}`}
+      style={{left:labelLeft,top:labelTop}}><b>{label}</b><span>{elapsed}</span><span>{turnover}</span></output>
+  </div>;
+}

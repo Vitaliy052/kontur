@@ -1,0 +1,11 @@
+
+Running 4 tests using 1 worker
+
+
+(node:7900) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[1/4] tests\e2e\chart-spacing.spec.ts:63:67 › B chart spacing 1280px dark
+[2/4] tests\e2e\chart-spacing.spec.ts:63:67 › B chart spacing 1280px light
+[3/4] tests\e2e\chart-spacing.spec.ts:63:67 › B chart spacing 380px dark
+[4/4] tests\e2e\chart-spacing.spec.ts:63:67 › B chart spacing 380px light
+  4 passed (31.3s)

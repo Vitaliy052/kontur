@@ -18,6 +18,7 @@ export class RuleState {
   readonly oi=new Timeline<OiPoint>();
   readonly active=new Set<RuleId>();
   observedAt:number;
+  private liquidationObservedAt:number;
   private marks=new Timeline<{time:number;price:string}>();
   private liquidations=new Timeline<LiqPoint>();
   private liqMinutes=new Map<number,LiqPoint>();
@@ -28,6 +29,7 @@ export class RuleState {
 
   constructor(at:number,history:OiPoint[]=[],active:RuleId[]=[]) {
     this.observedAt=at;
+    this.liquidationObservedAt=at;
     for(const point of history) this.oi.push(point);
     for(const rule of active) this.active.add(rule);
   }
@@ -56,7 +58,7 @@ export class RuleState {
       }
       return;
     }
-    if(input.eventAt<this.observedAt) return;
+    if(input.eventAt<Math.max(this.observedAt,this.liquidationObservedAt)) return;
     const prev=this.liquidations.last();
     if(prev && input.eventAt<prev.time) return;
     const now=input.point;
@@ -75,6 +77,10 @@ export class RuleState {
   restoreMinutes(points:LiqPoint[]) {
     for(const point of points) this.liqMinutes.set(point.time,point);
   }
+  resetLiquidations(at:number) {
+    this.liquidationObservedAt=Math.max(this.liquidationObservedAt,at);
+    this.liquidations=new Timeline<LiqPoint>();
+  }
   ready(rule:Exclude<RuleId,'volume'>,settings:Settings) {
     if(!settings[rule].enabled||!this.lastMarketAt) return false;
     const at=this.lastMarketAt;
@@ -90,7 +96,7 @@ export class RuleState {
           settings.oi.windowSec*1000,settings.oi.referenceAgeSec*1000));
     }
     if(rule==='liq') {
-      return this.observedAt<=at-settings.liq.windowSec*1000 &&
+      return Math.max(this.observedAt,this.liquidationObservedAt)<=at-settings.liq.windowSec*1000 &&
         (Number(settings.liq.minimum)>0||Number(settings.liq.oiPercent)>0) &&
         (Number(settings.liq.oiPercent)===0||freshOi(this.oi.floor(at),at,settings.oi.maxAgeSec*1000)) &&
         (Number(settings.liq.rangePercent)===0||(this.observedAt<=at-settings.liq.rangeSec*1000&&!!this.price.range(at-settings.liq.rangeSec*1000,at)));
@@ -128,14 +134,15 @@ export class RuleState {
   }
   liquidationDecision(at:number,settings:Settings) {
     const liqSince=at-settings.liq.windowSec*1000;
-    if(this.observedAt>liqSince) return undefined;
+    const observedAt=Math.max(this.observedAt,this.liquidationObservedAt);
+    if(observedAt>liqSince) return undefined;
     if(!this.liquidations.last()||this.liquidations.last()!.time<=liqSince) return null;
     const rangeSince=at-settings.liq.rangeSec*1000;
     const latest=this.oi.floor(at);
     const mark=this.marks.floor(at);
     const oi=latest&&mark&&mark.time>(latest.markAt??-1)?{...latest,mark:mark.price,markAt:mark.time}:latest;
     return liquidationResult(this.liquidations.between(liqSince,at),oi??null,
-      this.observedAt<=rangeSince?this.price.range(rangeSince,at):null,at,this.observedAt,settings.liq,settings.oi.maxAgeSec);
+      this.observedAt<=rangeSince?this.price.range(rangeSince,at):null,at,observedAt,settings.liq,settings.oi.maxAgeSec);
   }
   pump(at:number, settings:Settings,bars:Bar[]) {
     if(!settings.pump.enabled) return null;

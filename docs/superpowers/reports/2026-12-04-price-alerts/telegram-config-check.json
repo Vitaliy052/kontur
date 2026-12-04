@@ -1,0 +1,7 @@
+{
+  "configured": true,
+  "keyCount": 1,
+  "formatValid": true,
+  "telegramAccepted": false,
+  "networkError": "Telegram getMe unavailable"
+}

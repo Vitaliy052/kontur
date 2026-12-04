@@ -1,0 +1,55 @@
+Chart discontinuity diagnosis / 2026-12-04
+
+Observed public DB (read-only, latest500 bars each active catalogue instrument):
+1034 trading instruments:519 Binance,515 Bybit.435 have no saved history;
+210 have last3mbar older than6minutes;501 have time gaps in latest500;
+12 have fresh contiguous saved history. Stale and gapped categories overlap.
+This scans local coverage for ALL active catalogue instruments. It does NOT
+verify every instrument price against the exchange.
+
+Examples at initial11:18UTC sample:
+Bybit IDOL500 saved bars include1000 missing3m intervals.
+BTC both venues,ETH Binance,ACT Binance include98 missing3m intervals.
+ZEC Binance242 saved bars end806.44,about46.7hours old.
+Bybit ACT390 saved bars end0.006915,about67.4hours old.
+
+Root cause:
+ScreenerChart used snapshot.length<windowBars as its only3m archive trigger.
+A long but stale/disconnected snapshot therefore skipped REST history;
+a new quote was appended to old candles. Lightweight Charts compressed
+absent timestamps into neighbouring logical slots. Native1m/5m/15m views
+always requested REST history, explaining their different appearance.
+
+Fix:
+Check timestamp freshness and contiguous coverage, not just row count.
+After the first successful full response, use a queried-through watermark: repair full requested depth only after missing at least three frame buckets, otherwise poll a three-candle tail. Short new listings and real upstream gaps do not trigger repeated full-window downloads. Failed repairs retain the earlier watermark and retry full. Keep
+revision/completeness/closure priority for late stream snapshots. REST
+fallback is ordered by its explicit observation time because its revision
+zero belongs to a different source. Add timestamp-only whitespace to chart
+candles and volumes; map drawings/ruler/viewport to those same logical slots.
+Large missing ranges use bounded empty slots at both ends. No OHLC or volume
+is fabricated. Ruler turnover is unknown when selection crosses a gap.
+Show an unavailable warning while retaining existing observed bars/quotes.
+Missing archive source is also unavailable, not a successful empty response.
+
+Reproduce local coverage (read-only public market tables only):
+node --env-file=.env output/chart-grid-refinement/diagnose-all-instruments.mjs
+node --env-file=.env output/chart-grid-refinement/diagnose-public-market.mjs
+
+Actual Engine.chart/native matrix (network access required;32sequential,
+100candles each;only bars/instruments SELECT;no private markers/settings):
+node --env-file=.env output/chart-grid-refinement/validate-engine-native.mjs
+See engine-native-matrix.json and root upstream-check.log. Initial sandbox
+probe was restricted; root retry successfully reached both upstream APIs.
+
+Focused regression command (separate fresh test schema):
+node --env-file=.env.scaling-test tools/replay/check-suite.ts tests/unit/chart-history-refresh.test.ts tests/unit/chart-discontinuity.test.ts tests/unit/chart-history.test.ts tests/unit/chart-timeframe.test.ts tests/unit/recent-chart.test.ts tests/unit/price-ruler.test.ts --maxWorkers=2 --testTimeout=15000
+80tests passed, schema stage1_suite_b7da01fb51ac (includes31 fake-clock hook refresh regressions).
+Earlier5000ms-timeout in chart-timeframe bounded archive test was rerun
+successfully; final full focused set is green. Typecheck passed.
+Browser verification is owned by root; do not infer UI completion from unit tests.
+
+
+
+When current-tail refresh is disabled (REST quote/fallback mode), skip ordinary tail requests but still perform bounded full history repair after the watermark misses at least three frame buckets. Failed repairs retry; success makes polling quiet again until the next missed horizon.
+

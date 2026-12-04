@@ -1,0 +1,32 @@
+
+ RUN  v4.1.12 C:/Users/Программист/Desktop/scriner
+
+·····x
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/chart-snapshot-window.test.ts > repairs a loaded snapshot with an older gap even if its last visible candles are contiguous
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ tests/unit/chart-snapshot-window.test.ts:34:73
+     32| it('repairs a loaded snapshot with an older gap even if its last visib…
+     33|   const recent=Array.from({length:100},(_,i)=>bar(now-(99-i)*step));
+     34|   expect(needsChartHistory([bar(now-1000*step),...recent],'3m',96,now)…
+       |                                                                         ^
+     35| });
+     36|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed (6)
+   Start at  19:28:47
+   Duration  841ms (transform 179ms, setup 0ms, import 307ms, tests 25ms, environment 0ms)
+

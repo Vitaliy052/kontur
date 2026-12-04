@@ -1,0 +1,156 @@
+{
+  "observedAt": "2026-12-04T11:18:48.694Z",
+  "readOnly": true,
+  "rows": [
+    {
+      "id": "bybit:usdt-perp:RAREUSDT",
+      "source": "owner-public-bars",
+      "count": 500,
+      "first": 1796206860000,
+      "last": 1796308200000,
+      "ageMs": 74928776,
+      "gaps": [
+        {
+          "from": 1796234400000,
+          "to": 1796246100000,
+          "missing": 64,
+          "previous": "0.010995",
+          "next": "0.011246"
+        }
+      ],
+      "lastClose": "0.010387",
+      "flatZeroVolume": 0
+    },
+    {
+      "id": "bybit:usdt-perp:RAREUSDT",
+      "frame": "1m",
+      "source": "nativeREST",
+      "unavailable": true,
+      "error": "Error"
+    },
+    {
+      "id": "bybit:usdt-perp:IDOLUSDT",
+      "source": "owner-public-bars",
+      "count": 500,
+      "first": 1796113080000,
+      "last": 1796382900000,
+      "ageMs": 228848,
+      "gaps": [
+        {
+          "from": 1796159880000,
+          "to": 1796340060000,
+          "missing": 1000,
+          "previous": "0.02253",
+          "next": "0.02196"
+        }
+      ],
+      "lastClose": "0.02462",
+      "flatZeroVolume": 0
+    },
+    {
+      "id": "bybit:usdt-perp:ACTUSDT",
+      "source": "owner-public-bars",
+      "count": 390,
+      "first": 1796070420000,
+      "last": 1796140440000,
+      "ageMs": 242688855,
+      "gaps": [],
+      "lastClose": "0.006915",
+      "flatZeroVolume": 0
+    },
+    {
+      "id": "bybit:usdt-perp:BTCUSDT",
+      "source": "owner-public-bars",
+      "count": 500,
+      "first": 1796275440000,
+      "last": 1796382900000,
+      "ageMs": 228865,
+      "gaps": [
+        {
+          "from": 1796311260000,
+          "to": 1796329080000,
+          "missing": 98,
+          "previous": "53810.00",
+          "next": "52676.9"
+        }
+      ],
+      "lastClose": "51336.90",
+      "flatZeroVolume": 0
+    },
+    {
+      "id": "binance:usdt-perp:ZECUSDT",
+      "source": "owner-public-bars",
+      "count": 242,
+      "first": 1796171580000,
+      "last": 1796214960000,
+      "ageMs": 168168868,
+      "gaps": [],
+      "lastClose": "806.44",
+      "flatZeroVolume": 0
+    },
+    {
+      "id": "binance:usdt-perp:ZECUSDT",
+      "frame": "1m",
+      "source": "nativeREST",
+      "unavailable": true,
+      "error": "Error"
+    },
+    {
+      "id": "binance:usdt-perp:BTCUSDT",
+      "source": "owner-public-bars",
+      "count": 500,
+      "first": 1796275440000,
+      "last": 1796382900000,
+      "ageMs": 228881,
+      "gaps": [
+        {
+          "from": 1796311260000,
+          "to": 1796329080000,
+          "missing": 98,
+          "previous": "53806.10",
+          "next": "52675.70"
+        }
+      ],
+      "lastClose": "51329.30",
+      "flatZeroVolume": 0
+    },
+    {
+      "id": "binance:usdt-perp:ETHUSDT",
+      "source": "owner-public-bars",
+      "count": 500,
+      "first": 1796275440000,
+      "last": 1796382900000,
+      "ageMs": 228888,
+      "gaps": [
+        {
+          "from": 1796311260000,
+          "to": 1796329080000,
+          "missing": 98,
+          "previous": "1602.55",
+          "next": "1609.16"
+        }
+      ],
+      "lastClose": "1570.06",
+      "flatZeroVolume": 0
+    },
+    {
+      "id": "binance:usdt-perp:ACTUSDT",
+      "source": "owner-public-bars",
+      "count": 500,
+      "first": 1796275440000,
+      "last": 1796382900000,
+      "ageMs": 228897,
+      "gaps": [
+        {
+          "from": 1796311260000,
+          "to": 1796329080000,
+          "missing": 98,
+          "previous": "0.0067090",
+          "next": "0.0065370"
+        }
+      ],
+      "lastClose": "0.0075780",
+      "flatZeroVolume": 0
+    }
+  ]
+}

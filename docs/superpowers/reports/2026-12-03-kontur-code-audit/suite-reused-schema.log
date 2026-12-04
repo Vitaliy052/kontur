@@ -1,0 +1,94 @@
+
+ RUN  v4.1.12 C:/Users/Программист/Desktop/scriner
+
+ ❯ tests/unit/listings.test.ts (27 tests | 3 failed) 3867ms
+     × imports official Binance events without duplicates and keeps their source status independent of Bybit 293ms
+     × preserves an owner revision, rejects stale writes and persists source failure separately 138ms
+     × publishes Bybit index rows and keeps more complete article terms on later outages 15ms
+ ❯ tests/integration/storage.test.ts (2 tests | 1 failed) 483ms
+   × prunes signals older than 48 hours while preserving the feed cursor and active pump state 13ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/storage.test.ts > prunes signals older than 48 hours while preserving the feed cursor and active pump state
+AssertionError: expected null not to be null
+ ❯ tests/integration/storage.test.ts:31:21
+     29|   const now=Date.now(),cutoff=now-48*3600_000;
+     30|   const stale=await store.commit({...candidate,instrumentId:'binance:u…
+     31|   expect(stale).not.toBeNull();
+       |                     ^
+     32|   await pool!.query('INSERT INTO pump_episodes(id,instrument_id,opened…
+     33|     [stale!.id,stale!.instrumentId,stale!.marketAt,{id:stale!.id}]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  tests/unit/listings.test.ts > persistent calendar > imports official Binance events without duplicates and keeps their source status independent of Bybit
+AssertionError: expected 'partial' to be 'waiting' // Object.is equality
+
+Expected: "waiting"
+Received: "partial"
+
+ ❯ tests/unit/listings.test.ts:212:34
+    210|     const calendar=await store.calendar(now+2,0,{exchange:'binance'});
+    211|     expect(calendar.binance).toEqual({state:'unavailable',lastAttemptA…
+    212|     expect(calendar.bybit.state).toBe('waiting');
+       |                                  ^
+    213|     expect(calendar.upcoming.filter(item=>item.symbol===symbol)).toEqu…
+    214|       expect.objectContaining({exchange:'binance',source:'official',st…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  tests/unit/listings.test.ts > persistent calendar > preserves an owner revision, rejects stale writes and persists source failure separately
+AssertionError: expected { state: 'partial', …(2) } to match object { state: 'unavailable', …(1) }
+(1 matching property omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "lastSuccessAt": 1795564800100,
+-   "state": "unavailable",
++   "lastSuccessAt": 1795564802002,
++   "state": "partial",
+  }
+
+ ❯ tests/unit/listings.test.ts:273:53
+    271|     await store.sourceFailure('bybit',now+200);
+    272|     expect((await store.history(row.id))?.current).toMatchObject({sour…
+    273|     expect((await store.calendar(now+200,0)).bybit).toMatchObject({sta…
+       |                                                     ^
+    274|   });
+    275|   it('publishes Bybit index rows and keeps more complete article terms…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  tests/unit/listings.test.ts > persistent calendar > publishes Bybit index rows and keeps more complete article terms on later outages
+AssertionError: expected { state: 'partial', …(2) } to match object { state: 'partial', …(2) }
+
+- Expected
++ Received
+
+  {
+-   "lastAttemptAt": 1795564801000,
+-   "lastSuccessAt": 1795564801000,
++   "lastAttemptAt": 1795564802002,
++   "lastSuccessAt": 1795564802002,
+    "state": "partial",
+  }
+
+ ❯ tests/unit/listings.test.ts:283:28
+    281|     await store.applyOfficial('bybit',[fromIndex],pollTime);
+    282|     const calendar=await store.calendar(pollTime,0);
+    283|     expect(calendar.bybit).toMatchObject({state:'partial',lastSuccessA…
+       |                            ^
+    284|     const row=calendar.upcoming.find(item=>item.symbol===base+'USDT')!;
+    285|     expect(row).toMatchObject({startsAt:null,status:'announced',versio…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  2 failed | 28 passed (30)
+      Tests  4 failed | 132 passed (136)
+   Start at  22:30:52
+   Duration  22.36s (transform 12.21s, setup 0ms, import 33.91s, tests 42.98s, environment 9ms)
+

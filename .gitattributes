@@ -1,0 +1,2 @@
+# Evidence manifests hash exact archived bytes; preserve their line endings.
+docs/superpowers/reports/*/** -text -whitespace

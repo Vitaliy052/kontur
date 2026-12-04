@@ -13,7 +13,20 @@ const storedSettingsSchema=settingsSchema.strip();
 
 export class Store {
   readonly pool:Pool;
+  private marketReads=new Map<string,{expires:number;value:Promise<unknown>}>();
   constructor(pool:Pool) {this.pool=pool;}
+
+  private marketRead<T>(key:string,load:()=>Promise<T>):Promise<T> {
+    const hit=this.marketReads.get(key);
+    if(hit&&Date.now()<hit.expires) return hit.value as Promise<T>;
+    const entry={expires:Infinity,value:Promise.resolve().then(load)};
+    this.marketReads.set(key,entry);
+    if(this.marketReads.size>128)this.marketReads.delete(this.marketReads.keys().next().value!);
+    void entry.value.then(()=>{entry.expires=Date.now()+1000;},()=>{
+      if(this.marketReads.get(key)===entry)this.marketReads.delete(key);
+    });
+    return entry.value;
+  }
 
   async transaction<T>(run:(client:PoolClient)=>Promise<T>):Promise<T> {
     const client=await this.pool.connect();
@@ -120,13 +133,19 @@ export class Store {
     return {cursor:Number(row.seq),signals,signalAlternatives};
   }
   async bars(instrumentId:string,before:number,limit:number):Promise<Bar[]> {
-    const {rows}=await this.pool.query('SELECT value FROM bars WHERE instrument_id=$1 AND open_at<$2 ORDER BY open_at DESC LIMIT $3',[instrumentId,before,limit]);
-    return rows.reverse().map(row=>row.value);
+    const bars=await this.marketRead(`bars|${instrumentId}|${before}|${limit}`,async()=>{
+      const {rows}=await this.pool.query('SELECT value FROM bars WHERE instrument_id=$1 AND open_at<$2 ORDER BY open_at DESC LIMIT $3',[instrumentId,before,limit]);
+      return rows.reverse().map(row=>row.value as Bar);
+    });
+    return bars.map(bar=>({...bar}));
   }
   async chartInstrument(id:string):Promise<{tickSize:string;status:string;turnover24h:string|null;priceChange24h:number|null}|undefined> {
-    const {rows:[row]}=await this.pool.query(`SELECT value->>'tickSize' AS "tickSize",status,
+    const row=await this.marketRead(`instrument|${id}`,async()=>{
+      const {rows:[row]}=await this.pool.query(`SELECT value->>'tickSize' AS "tickSize",status,
       value->>'turnover24h' AS "turnover24h",value->'priceChange24h' AS "priceChange24h" FROM instruments WHERE id=$1`,[id]);
-    return row;
+      return row;
+    });
+    return row&&{...row};
   }
   async saveBars(instrumentId:string,bars:Bar[]) {
     if(!bars.length) return;
@@ -135,6 +154,7 @@ export class Store {
       ON CONFLICT(instrument_id,open_at) DO UPDATE SET value=excluded.value
       WHERE excluded.value->>'quality'='complete' OR bars.value->>'quality'='partial' OR
       (excluded.value->>'quality'='corrected' AND (excluded.value->>'revision')::integer>(bars.value->>'revision')::integer)`,[instrumentId,JSON.stringify(bars)]);
+    for(const key of this.marketReads.keys())if(key.startsWith(`bars|${instrumentId}|`))this.marketReads.delete(key);
   }
   async markers(instrumentId:string,since:number,until:number):Promise<Signal[]> {
     const {rows}=await this.pool.query('SELECT value FROM signals WHERE instrument_id=$1 AND market_at >= $2 AND market_at < $3 ORDER BY seq',
@@ -165,6 +185,7 @@ export class Store {
         FROM jsonb_array_elements($1::jsonb) AS elements(value)
         ON CONFLICT(id) DO UPDATE SET value=excluded.value,status='trading',last_seen=excluded.last_seen`,[data]);
     });
+    for(const key of this.marketReads.keys())if(key.startsWith('instrument|')||key.startsWith('watchlist|'))this.marketReads.delete(key);
   }
   async listInstruments(query:string) {
     const {rows}=await this.pool.query("SELECT value,status FROM instruments WHERE value->>'symbol' LIKE $1 ORDER BY status DESC,(value->>'symbol'=$2) DESC,value->>'symbol' LIMIT 50",
@@ -172,9 +193,12 @@ export class Store {
     return rows;
   }
   async watchlist(exchange:Exchange):Promise<Instrument[]> {
-    const {rows}=await this.pool.query(`SELECT value FROM instruments WHERE status='trading' AND split_part(id,':',1)=$1
+    const market=await this.marketRead(`watchlist|${exchange}`,async()=>{
+      const {rows}=await this.pool.query(`SELECT value FROM instruments WHERE status='trading' AND split_part(id,':',1)=$1
       ORDER BY (value->>'turnover24h')::numeric DESC NULLS LAST,id`,[exchange]);
-    return rows.map(row=>row.value);
+      return rows.map(row=>row.value as Instrument);
+    });
+    return market.map(instrument=>({...instrument}));
   }
   async activeRules(id:string):Promise<RuleId[]> {
     const {rows}=await this.pool.query("SELECT rule_id FROM detector_state WHERE instrument_id=$1 AND active AND rule_id NOT IN ('volume','pump')",[id]);

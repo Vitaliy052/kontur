@@ -1,0 +1,441 @@
+import {bucket} from '../../../../packages/contracts/src/market.ts';
+import type {Bar,Exchange,SourceState,Trade} from '../../../../packages/contracts/src/market.ts';
+import type {RuleId,Settings,SettingsVersion} from '../../../../packages/contracts/src/settings.ts';
+import type {Candidate,Chart,Evidence,LiqPoint,OiPoint,Signal} from '../../../../packages/contracts/src/wire.ts';
+import {CandleSeries} from './candles.ts';
+import {volumeBaseline,volumeEvidence} from '../rules/volume.ts';
+import type {Store} from '../storage/store.ts';
+import {RuleState} from './rule-state.ts';
+import type {MarketObservation} from '../exchanges/adapter.ts';
+import {createPump,trackPump} from '../rules/pump.ts';
+import type {PumpEpisode} from '../rules/pump.ts';
+import {MarketMetrics} from '../ops/metrics.ts';
+import type {Trace} from '../../../../tools/replay/session.ts';
+import {loadChartPage,loadNativeChartPage} from './chart-history.ts';
+import type {ArchiveSource,NativeChartSource} from './chart-history.ts';
+import {frameBucket,frameMs} from '../../../../packages/contracts/src/time.ts';
+import type {ChartFrame} from '../../../../packages/contracts/src/time.ts';
+
+import type {PriceAlertService} from '../price-alerts/service.ts';
+import {preferChartBar} from '../../../../packages/contracts/src/chart-bars.ts';
+
+type InstrumentState = {
+  candles:CandleSeries; episode:number|null; baseline:ReturnType<typeof volumeBaseline>; baselineAt:number;
+  rules:RuleState; scanning:boolean; pumpBlocked:boolean;
+};
+type Output = {
+  publishBar(id:string,bar:Bar):void;
+  invalidateChart?(id:string):void;
+  publishSignal(signal:Signal):void;
+  publishStatus(exchange:Exchange,status:SourceState):void;
+  publishPanels?(id:string,points:{oi?:OiPoint;liq?:LiqPoint}):void;
+  publishPump?(id:string):void;
+};
+export class Engine {
+  readonly sources:Partial<Record<Exchange,SourceState>>={};
+  readonly store:Store;
+  readonly metrics=new MarketMetrics();
+  priceAlerts?:PriceAlertService;
+  settings:SettingsVersion;
+  workspaceRevision=0;
+  private states=new Map<string,InstrumentState>();
+  private barOutput=new Map<string,{at:number;bar:Bar;timer:NodeJS.Timeout}>();
+  private output:Output;
+  private operations:Promise<unknown>=Promise.resolve();
+  private pumps=new Map<string,PumpEpisode>();
+  private pumpCool=new Map<string,number>();
+  private persistedPumpAt=new Map<string,number>();
+  private pendingOi=new Map<string,OiPoint>();
+  private pendingLiq=new Map<string,LiqPoint>();
+  private published=0;
+  trace?:Trace;
+  constructor(store:Store,settings:SettingsVersion,output:Output) {
+    this.store=store;
+    this.settings=settings;
+    this.output=output;
+  }
+  status(exchange:Exchange,status:SourceState) {
+    this.sources[exchange]=status;
+    this.output.publishStatus(exchange,status);
+  }
+  async recover() {
+    this.metrics.enable();
+    this.published=(await this.store.latest()).cursor;
+    for(const entry of await this.store.openPumps()) this.pumps.set(entry.instrumentId,{...entry,coverageGap:true});
+  }
+  seed(id:string,history:Bar[],observedAt:number,oi:OiPoint[]=[],active:RuleId[]=[]) {
+    const candles=new CandleSeries(history,observedAt);
+    this.states.set(id,{candles,episode:null,baseline:null,baselineAt:-1,rules:new RuleState(observedAt,oi,active),scanning:true,pumpBlocked:false});
+  }
+  async seedLive(id:string,history:Bar[],observedAt:number,oi:OiPoint[]=[]) {
+    const [active,panels]=await Promise.all([this.store.activeRules(id),this.store.loadPanels(id,observedAt-7*3600_000,observedAt)]);
+    const ordered=[...new Map([...oi,...panels.oi].map(p=>[p.time,p])).values()].sort((a,b)=>a.time-b.time);
+    this.seed(id,history,observedAt,ordered,active);
+    this.states.get(id)?.rules.restoreMinutes([...panels.liq,...[...this.pendingLiq].filter(([key])=>key.startsWith(id+'|')).map(([,point])=>point)]);
+  }
+  announceSeed(id:string,observedAt:number) {
+    const state=this.states.get(id);
+    if(state && state.rules.observedAt<observedAt) {
+      state.candles.interrupt(observedAt);
+      state.rules.observedAt=observedAt;
+    }
+    if(state&&this.trace) this.trace.write({kind:'seed',at:Date.now(),id,observedAt,
+      bars:state.candles.chart(500),oi:state.rules.panels(observedAt-7*3600_000,observedAt).oi,scanning:state.scanning});
+    this.output.invalidateChart?.(id);
+  }
+  mergeOiHistory(id:string,points:OiPoint[]) {
+    return this.serial(async ()=>{
+      this.states.get(id)?.rules.oi.merge(points);
+      this.trace?.write({kind:'oi-history',at:Date.now(),id,oi:points});
+    });
+  }
+  setScanning(id:string,scanning:boolean) {
+    const state=this.states.get(id);
+    if(state) state.scanning=scanning;
+  }
+  readiness(exchange:Exchange) {
+    const counts:Partial<Record<RuleId,number>>={};
+    const rules=(Object.keys(this.settings.value) as RuleId[]).filter(rule=>rule!=='volume'&&typeof this.settings.value[rule]==='object'&&
+      this.settings.value[rule]?.enabled) as Exclude<RuleId,'volume'>[];
+    if(this.settings.value.volume.enabled) counts.volume=0;
+    for(const rule of rules) counts[rule]=0;
+    for(const [id,state] of this.states) if(id.startsWith(exchange+':')&&state.scanning) {
+      if(counts.volume!==undefined&&state.candles.current&&state.candles.current.quality!=='partial'&&state.baseline) counts.volume++;
+      for(const rule of rules) if(state.rules.ready(rule,this.settings.value)) counts[rule]=(counts[rule]??0)+1;
+    }
+    return counts;
+  }
+  repairRange(id:string) {
+    const candles=this.states.get(id)?.candles;
+    if(!candles?.current) return null;
+    const partial=candles.before(candles.current.openAt,Math.max(20,this.settings.value.volume.bars)).filter(bar=>bar.quality==='partial');
+    return partial.length?{before:partial.at(-1)!.openAt+180000,first:partial[0].openAt}:null;
+  }
+  restoreBars(id:string,bars:Bar[],observedAt=Date.now()) {
+    return this.serial(async ()=>{
+      const state=this.states.get(id);
+      if(!state) return;
+      const restored=state.candles.mergeHistory(bars);
+      await this.store.saveBars(id,restored);
+      this.trace?.write({kind:'repair',at:observedAt,id,bars});
+      state.baselineAt=-1;
+      for(const bar of restored) this.output.publishBar(id,bar);
+    });
+  }
+  drop(id:string) {
+    this.priceAlerts?.reset([id]);
+    this.states.delete(id);
+    const pending=this.barOutput.get(id);
+    if(pending) clearTimeout(pending.timer);
+    this.barOutput.delete(id);
+  }
+  reset(exchange:Exchange,at:number,ids?:string[]) {
+    this.priceAlerts?.reset(ids??exchange);
+    this.trace?.write({kind:'gap',at,exchange,ids});
+    const affected=ids?new Set(ids):undefined;
+    for(const [id,state] of this.states) if(id.startsWith(exchange+':')&&(!affected||affected.has(id))) {
+      const partial=state.candles.interrupt(at);
+      if(partial) this.publish(id,partial);
+      state.baselineAt=-1;
+      const panels=state.rules.panels(at-7*3600_000,at);
+      state.rules=new RuleState(at,panels.oi,[...state.rules.active]);
+      state.rules.restoreMinutes(panels.liq);
+      const pump=this.pumps.get(id);
+      if(pump) this.pumps.set(id,{...pump,coverageGap:true});
+    }
+  }
+  resetLiquidations(exchange:Exchange,at:number,ids:string[]) {
+    return this.serial(async ()=>{
+      this.trace?.write({kind:'gap',at,exchange,ids,scope:'liq'});
+      for(const id of ids) if(id.startsWith(exchange+':')) this.states.get(id)?.rules.resetLiquidations(at);
+    });
+  }
+  clearOutput() {
+    this.metrics.close();
+    for(const {timer} of this.barOutput.values()) clearTimeout(timer);
+    this.barOutput.clear();
+  }
+  async bootstrap() {
+    const [recent,workspace]=await Promise.all([this.store.screenerSignals(),this.store.workspace()]);
+    return {...recent,workspace,settings:this.settings,sources:this.sources};
+  }
+  async chart(id:string,before?:number,limit=this.settings.value.chartDepth,archive?:{
+    days:number;load?:ArchiveSource;native?:NativeChartSource;frame?:ChartFrame;at?:number;panels?:boolean;
+  }):Promise<Chart> {
+    const frame=archive?.frame??'3m';
+    const now=Math.min(Date.now(),archive?.at??Infinity);
+    const cutoff=archive?.at!==undefined?frameBucket(now,frame):undefined;
+    before=cutoff===undefined?before:Math.min(before??Infinity,cutoff);
+    const until=before??Number.MAX_SAFE_INTEGER;
+    const [saved,instrument]=await Promise.all([frame==='3m'?this.store.bars(id,until,limit):[],this.store.chartInstrument(id)]);
+    const state=this.states.get(id);
+    const live=frame==='3m'?state?.candles.chart(limit,until)??[]:[];
+    const byTime=new Map(saved.map(bar=>[bar.openAt,bar]));
+    for(const bar of live) {
+      byTime.set(bar.openAt,preferChartBar(byTime.get(bar.openAt),bar));
+    }
+    const eligible=instrument?.status==='trading';
+    const page=archive?(frame==='3m'
+      ?await loadChartPage([...byTime.values()],{now,before,limit:Math.min(limit,500),days:archive.days,
+        page:eligible&&archive.load?(until,amount)=>archive.load!(id,until,amount):undefined})
+      :await loadNativeChartPage({now,before,limit,days:archive.days,frame,
+        page:eligible&&archive.native?(until,amount)=>archive.native!(id,until,amount,frame):undefined})):undefined;
+    const bars=page?.bars??[...byTime.values()].sort((a,b)=>a.openAt-b.openAt).slice(-limit);
+    const from=bars[0]?.openAt??until;
+    const wantPanels=archive?.panels!==false;
+    const livePanels=wantPanels?state?.rules.panels(from,until):undefined;
+    const panelsTask=wantPanels?this.store.loadChartPanels(id,from,until,frameMs(frame),
+      livePanels??{oi:[],liq:[]},frame!=='3m'):{oi:[],liq:[]};
+    const [signals,panels,gaps]=await Promise.all([this.store.markers(id,from,until),
+      panelsTask,wantPanels?this.store.gaps(id,from,until):[]]);
+    const merged=<T extends {time:number}>(a:T[],b:T[]=[])=>[...new Map([...a,...b].map(p=>[p.time,p])).values()].sort((a,b)=>a.time-b.time);
+    return {instrumentId:id,bars,signals,
+      oi:panels.oi,liq:frame==='3m'?merged(panels.liq,livePanels?.liq):panels.liq,gaps,
+      tickSize:instrument?.tickSize,history:page?.history,
+      status:state?(state.scanning?'Наблюдение':'Вне отбора'):'История'};
+  }
+  private serial<T>(action:()=>Promise<T>) {
+    const result=this.operations.then(action);
+    this.operations=result.catch(()=>{});
+    return result;
+  }
+  trade(trade:Trade) {return this.observe(trade);}
+  observe(input:MarketObservation) {
+    return this.serial(()=>{
+      if(this.trace) {
+        const {receivedMono:_receivedMono,...event}=input;
+        this.trace.write({kind:'input',at:Date.now(),event});
+      }
+      return this.process(input);
+    });
+  }
+  async saveSettings(expectedVersion:number,value:Settings) {
+    return this.serial(async ()=>{
+      if(expectedVersion!==this.settings.version) return null;
+      const rules=(['price_fast','price_slow','drop_fast','drop_slow','oi','liq'] as const)
+        .filter(rule=>JSON.stringify(this.settings.value[rule])!==JSON.stringify(value[rule]));
+      const baselines=[];
+      for(const [id,state] of this.states) for(const rule of rules) {
+        const evidence=state.rules.baseline(rule,value);
+        if(evidence!==undefined) baselines.push({id,rule,active:!!evidence});
+      }
+      const change=await this.store.updateSettings(expectedVersion,value,Date.now(),baselines);
+      if(change) {
+        this.changeSettings(change);
+        this.trace?.write({kind:'profile',at:Date.now(),settings:change});
+        for(const {id,rule,active} of baselines) {
+          const state=this.states.get(id);
+          if(active) state?.rules.active.add(rule);
+          else state?.rules.active.delete(rule);
+        }
+      }
+      return change;
+    });
+  }
+  private async process(input:MarketObservation) {
+    if(input.kind==='trade') await this.priceAlerts?.observe(input);
+    const state=this.states.get(input.instrumentId);
+    if(!state) return;
+    if(input.kind==='trade') {
+      if(!await this.volume(input,state)) return;
+    } else if(input.eventAt<state.rules.lastMarketAt-5000 && input.kind!=='oi') return;
+    const rules=state.rules;
+    const settings=this.settings.value;
+    if(input.kind==='liquidation'&&rules.active.has('liq')&&rules.liquidationDecision(input.eventAt,settings)===null) {
+      await this.transition(input,state,'liq',null);
+    }
+    rules.consume(input,settings);
+    if(rules.lastOi) {
+      if(this.pendingOi.size>=20_000) throw Error('Очередь записи OI переполнена');
+      this.pendingOi.set(input.instrumentId+'|'+rules.lastOi.time,rules.lastOi);
+      this.output.publishPanels?.(input.instrumentId,{oi:rules.lastOi});
+    }
+    if(rules.lastLiq) {
+      if(this.pendingLiq.size>=20_000) throw Error('Очередь записи ликвидаций переполнена');
+      this.pendingLiq.set(input.instrumentId+'|'+rules.lastLiq.time,rules.lastLiq);
+      this.output.publishPanels?.(input.instrumentId,{liq:rules.lastLiq});
+    }
+    if(state.scanning) {
+      for(const decision of rules.decisions(input,settings)) {
+        await this.transition(input,state,decision.rule,decision.evidence);
+      }
+    }
+    if(state.scanning||this.pumps.has(input.instrumentId)) await this.pump(input,state);
+  }
+  private async volume(trade:Trade&{receivedMono?:number},state:InstrumentState) {
+    const late=state.candles.isLate(trade);
+    const bars=state.candles.apply(trade);
+    if(!bars.length) return false;
+    for(const bar of bars) this.publish(trade.instrumentId,bar);
+    const closed=bars.filter(bar=>bar.final);
+    if(closed.length) {
+      await this.store.saveBars(trade.instrumentId,closed);
+      // Late trades can correct the preceding baseline without rolling this candle.
+      state.baselineAt=-1;
+    }
+    const current=state.candles.current;
+    if(!current || current.openAt!==bucket(trade.eventAt)) return false;
+    if(current.quality==='partial'||!state.scanning) return !late;
+    const config=this.settings.value.volume;
+    if(state.baselineAt!==current.openAt) {
+      state.baseline=volumeBaseline(current.openAt,state.candles.before(current.openAt,config.bars),config);
+      state.baselineAt=current.openAt;
+    }
+    const evidence=volumeEvidence(current,state.baseline,config);
+    if(late) {
+      if(evidence) state.episode=current.openAt;
+      return false;
+    }
+    if(!evidence||state.episode===current.openAt) return true;
+    const candidate:Candidate={instrumentId:trade.instrumentId,ruleId:'volume',episodeKey:String(current.openAt),
+      marketAt:trade.eventAt,receivedAt:trade.receivedAt,settingsVersion:this.settings.version,evidence};
+    await this.commit(candidate,state,config.cooldownSec,trade.receivedMono);
+    state.episode=current.openAt;
+    return true;
+  }
+  private async commit(candidate:Candidate,state:InstrumentState,cooldown:number,receivedMono?:number,pump?:{p0:string;price:string;config:Settings['pump']}) {
+    const bars=state.candles.chart(this.settings.value.chartDepth);
+    const signal=await this.store.commit(candidate,bars,cooldown,state.rules.panels(bars[0]?.openAt??candidate.marketAt,candidate.marketAt+1),pump);
+    if(signal) {
+      await this.publishCommitted();
+      if(receivedMono!==undefined) this.metrics.signal(candidate.instrumentId.split(':')[0] as Exchange,
+        candidate.receivedAt-candidate.marketAt,performance.now()-receivedMono);
+    }
+    return signal;
+  }
+  private async publishCommitted() {
+    const events=await this.store.feed(this.published,1000);
+    for(const event of events) {
+      this.published=event.seq;
+      this.output.publishSignal(event);
+    }
+  }
+  private async transition(input:MarketObservation,state:InstrumentState,rule:RuleId,evidence:Evidence|null|undefined) {
+    if(evidence===undefined) return;
+    const rules=state.rules;
+    const active=rules.active.has(rule);
+    if(!evidence) {
+      if(active) {
+        await this.store.setActive(input.instrumentId,rule,false);
+        rules.active.delete(rule);
+      }
+      return;
+    }
+    if(active) return;
+    const {eventAt:marketAt,receivedAt,instrumentId}=input;
+    const episodeKey=marketAt+':'+(input.kind==='trade'?input.tradeId:input.kind);
+    const candidate:Candidate={instrumentId,marketAt,receivedAt,episodeKey,ruleId:rule,settingsVersion:this.settings.version,evidence:
+      rule==='liq'?{...evidence,coverage:instrumentId.startsWith('binance:')?'largest-snapshot-per-second':'public-all-liquidations'}:evidence};
+    const signal=await this.commit(candidate,state,this.settings.value[rule].cooldownSec,input.receivedMono);
+    if(!signal) await this.store.setActive(instrumentId,rule,true);
+    rules.active.add(rule);
+  }
+  private async pump(input:MarketObservation,state:InstrumentState) {
+    const {instrumentId:id,eventAt,receivedAt,receivedMono}=input;
+    const opened=this.pumps.get(id);
+    if(opened) {
+      if(input.kind!=='trade') return;
+      const next=trackPump(opened,input.price,eventAt);
+      const important=next.peak!==opened.peak || next.low!==opened.low || next.closedAt!==null ||
+        Object.keys(next.marks).length!==Object.keys(opened.marks).length;
+      this.pumps.set(id,next);
+      if(important) await this.savePump(id,next);
+      return;
+    }
+    const settings=this.settings.value;
+    if(input.kind==='liquidation'||!settings.pump.enabled||eventAt<(this.pumpCool.get(id)??0)) return;
+    const price=state.rules.lastPrice?.price;
+    if(!price) return;
+    const needed=Math.ceil(settings.pump.windowSec/180)+20;
+    // Avoid constructing an hour of bars on every trade far below the price threshold.
+    const reference=state.rules.price.reference(eventAt-settings.pump.windowSec*1000,settings.price_slow.referenceAgeSec*1000);
+    if(!reference) return;
+    if((Number(price)/Number(reference.price)-1)*100+1e-8<Number(settings.pump.percent)) {
+      state.pumpBlocked=false;
+      return;
+    }
+    const evidence=state.rules.pump(eventAt,settings,state.candles.chart(needed));
+    if(state.pumpBlocked) {
+      if(evidence===null) state.pumpBlocked=false;
+      return;
+    }
+    if(!evidence) return;
+    const candidate:Candidate={instrumentId:id,marketAt:eventAt,receivedAt,episodeKey:String(eventAt),ruleId:'pump',
+      settingsVersion:this.settings.version,evidence};
+    const config={p0:evidence.reference,price:evidence.price,config:settings.pump};
+    const signal=await this.commit(candidate,state,0,receivedMono,config);
+    if(signal) this.pumps.set(id,createPump(signal.id,id,eventAt,config.p0,config.price,config.config));
+    else {
+      const cooldown=await this.store.pumpCooldown(id);
+      if(cooldown) this.pumpCool.set(id,cooldown);
+    }
+  }
+  private async savePump(id:string,episode:PumpEpisode) {
+    await this.store.savePump(episode);
+    this.output.publishPump?.(episode.id);
+    this.persistedPumpAt.set(id,episode.lastAt);
+    if(episode.closedAt!==null) {
+      this.pumpCool.set(id,episode.coolUntil??episode.closedAt);
+      this.pumps.delete(id);
+    }
+  }
+  maintenance(now:number,live:boolean) {
+    return this.serial(async ()=>{
+      if(live) this.trace?.write({kind:'tick',at:now});
+      await this.store.savePanels(this.pendingOi,this.pendingLiq);
+      this.pendingOi.clear();this.pendingLiq.clear();
+      if(live) {
+        for(const [id,pump] of this.pumps) {
+          if(now>=pump.at+pump.config.trackingSec*1000) {
+            await this.savePump(id,trackPump({...pump,coverageGap:pump.coverageGap||!this.states.has(id)},null,now));
+          } else if(pump.lastAt>(this.persistedPumpAt.get(id)??0)) {
+            await this.savePump(id,pump);
+          }
+        }
+        for(const [id,state] of this.states) {
+          const marketAt=state.rules.lastMarketAt;
+          if(marketAt&&state.rules.active.has('liq')&&state.rules.liquidationDecision(marketAt,this.settings.value)===null) {
+            await this.store.setActive(id,'liq',false);
+            state.rules.active.delete('liq');
+          }
+        }
+      }
+      await this.publishCommitted();
+    });
+  }
+  private changeSettings(settings:SettingsVersion) {
+    const previous=this.settings;
+    this.settings=settings;
+    for(const state of this.states.values()) {
+      state.baselineAt=-1;
+      if(JSON.stringify(previous.value.pump)!==JSON.stringify(settings.value.pump)) {
+        const needed=Math.ceil(settings.value.pump.windowSec/180)+20;
+        state.pumpBlocked=Boolean(state.rules.pump(state.rules.lastMarketAt,settings.value,state.candles.chart(needed)));
+      }
+      const current=state.candles.current;
+      const config=settings.value.volume;
+      if(JSON.stringify(previous.value.volume)!==JSON.stringify(config) && current &&
+        volumeEvidence(current,volumeBaseline(current.openAt,state.candles.before(current.openAt,config.bars),config),config)) {
+        state.episode=current.openAt;
+      }
+    }
+  }
+  private publish(id:string,bar:Bar) {
+    const pending=this.barOutput.get(id);
+    if(pending && pending.bar.openAt===bar.openAt && !bar.final) {
+      pending.bar=bar;
+      return;
+    }
+    if(pending) {
+      clearTimeout(pending.timer);
+      this.barOutput.delete(id);
+      if(pending.bar.openAt!==bar.openAt) this.output.publishBar(id,pending.bar);
+    }
+    if(bar.final) {this.output.publishBar(id,bar);return;}
+    const entry={at:Date.now(),bar,timer:setTimeout(()=>{
+      this.barOutput.delete(id);
+      this.output.publishBar(id,entry.bar);
+    },125)};
+    this.barOutput.set(id,entry);
+  }
+}

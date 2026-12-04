@@ -1,0 +1,7 @@
+Unchanged code: 16 accepted, connection 17 rejected with HTTP 503
+{"clients":1,"deliveryP95":3.2264,"cpu":11.440430185835764,"rssMB":146.8046875,"historyP95":404.8107000000018,"failures":[]}
+{"clients":16,"deliveryP95":3.3449,"cpu":18.879227356200897,"rssMB":153.66796875,"historyP95":852.583000000006,"failures":[]}
+{"clients":50,"deliveryP95":7.8578,"cpu":25.787594472515746,"rssMB":160.73046875,"historyP95":559.3799000000072,"failures":[]}
+{"clients":100,"deliveryP95":7.7678,"cpu":38.526211764188226,"rssMB":162.58203125,"historyP95":510.66049999999814,"failures":[]}
+{"clients":150,"deliveryP95":10.5738,"cpu":46.64398280177397,"rssMB":163.109375,"historyP95":470.1762999999919,"failures":[]}
+{"clients":300,"deliveryP95":24.8695,"cpu":84.76530993532705,"rssMB":136.67578125,"historyP95":370.0842999999877,"failures":["Delivery, history or browser validation failed"]}

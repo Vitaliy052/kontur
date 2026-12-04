@@ -1,0 +1,53 @@
+{
+  "synthetic": true,
+  "schemas": [
+    "stage1_volume_48af41d4aa89",
+    "stage1_volume_f1f70c702cc5"
+  ],
+  "runs": [
+    [
+      {
+        "ruleId": "volume",
+        "marketAt": 1796256002000,
+        "episodeKey": "1796256000000",
+        "evidence": {
+          "bars": 20,
+          "base": "20000",
+          "unit": "USDT",
+          "barAt": 1796256000000,
+          "method": "median",
+          "minimum": "100000",
+          "multiple": "20",
+          "turnover": "400000",
+          "intervalMs": 180000,
+          "multiplier": "20"
+        },
+        "settingsVersion": 2,
+        "previousAt": null,
+        "count24h": 1
+      }
+    ],
+    [
+      {
+        "ruleId": "volume",
+        "marketAt": 1796256002000,
+        "episodeKey": "1796256000000",
+        "evidence": {
+          "bars": 20,
+          "base": "20000",
+          "unit": "USDT",
+          "barAt": 1796256000000,
+          "method": "median",
+          "minimum": "100000",
+          "multiple": "20",
+          "turnover": "400000",
+          "intervalMs": 180000,
+          "multiplier": "20"
+        },
+        "settingsVersion": 2,
+        "previousAt": null,
+        "count24h": 1
+      }
+    ]
+  ]
+}

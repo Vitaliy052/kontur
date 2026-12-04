@@ -4,7 +4,7 @@ import type {ChartFrame} from '../../../../../packages/contracts/src/time.ts';
 import {frameMs} from '../../../../../packages/contracts/src/time.ts';
 import type {Chart} from '../../../../../packages/contracts/src/wire.ts';
 import {api} from '../../api.ts';
-import {mergeChartBars} from './chart-data.ts';
+import {mergeFallbackBars} from './chart-data.ts';
 import type {LiveQuote} from './chart-data.ts';
 import {useLiveBars} from './use-live-bars.ts';
 
@@ -109,16 +109,6 @@ export function useChartFallback(id:string,frame:ChartFrame,live=true,force=fals
 
 export function useFallbackBars(bars:Bar[],frame:ChartFrame,fallback:Map<number,FallbackBar>|undefined,
   quote?:LiveQuote,nativeAsOf=0) {
-  const current=useMemo(()=>{
-    if(!fallback?.size) return bars;
-    const existing=new Map(bars.map(bar=>[bar.openAt,bar]));
-    const native:Bar[]=[];
-    for(const {bar,asOf:readAt} of fallback.values()) {
-      const previous=existing.get(bar.openAt);
-      if(previous&&(readAt<=nativeAsOf||(previous.lastTradeAt??0)>readAt||(previous.final&&!bar.final))) continue;
-      native.push(bar);
-    }
-    return native.length?mergeChartBars(bars,native):bars;
-  },[bars,fallback,nativeAsOf]);
+  const current=useMemo(()=>mergeFallbackBars(bars,fallback,nativeAsOf),[bars,fallback,nativeAsOf]);
   return useLiveBars(current,quote,frame);
 }

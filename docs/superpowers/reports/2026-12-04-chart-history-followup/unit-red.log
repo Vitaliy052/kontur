@@ -1,0 +1,73 @@
+
+ RUN  v4.1.12 C:/Users/Программист/Desktop/scriner
+
+xxxxx
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/chart-snapshot-window.test.ts > does not reintroduce the two-day-old snapshot before a successfully loaded recent window
+TypeError: mergeChartSnapshot is not a function
+ ❯ tests/unit/chart-snapshot-window.test.ts:12:10
+     10|   const stale=Array.from({length:242},(_,i)=>bar(now-(1200-i)*step,{cl…
+     11|   const live=bar(now,{final:false,lastTradeAt:now+1});
+     12|   expect(mergeChartSnapshot(page(recent),[...stale,live],'3m')).toEqua…
+       |          ^
+     13| });
+     14| it('keeps archive bars and merges legitimate newer live revisions insi…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  tests/unit/chart-snapshot-window.test.ts > keeps archive bars and merges legitimate newer live revisions inside the covered window
+TypeError: mergeChartSnapshot is not a function
+ ❯ tests/unit/chart-snapshot-window.test.ts:16:10
+     14| it('keeps archive bars and merges legitimate newer live revisions insi…
+     15|   const a=bar(now-step),b=bar(now,{final:false,revision:1}),update={..…
+     16|   expect(mergeChartSnapshot(page([a,b]),[update],'3m')).toEqual([a,upd…
+       |          ^
+     17| });
+     18| it('retains cached observations with a warning-capable unavailable pag…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  tests/unit/chart-snapshot-window.test.ts > retains cached observations with a warning-capable unavailable page instead of discarding them
+TypeError: mergeChartSnapshot is not a function
+ ❯ tests/unit/chart-snapshot-window.test.ts:20:10
+     18| it('retains cached observations with a warning-capable unavailable pag…
+     19|   const cached=bar(now-1000*step);
+     20|   expect(mergeChartSnapshot(page([],true),[cached],'3m')).toEqual([cac…
+       |          ^
+     21|   expect(mergeChartSnapshot(undefined,[cached],'3m')).toEqual([cached]…
+     22| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  tests/unit/chart-snapshot-window.test.ts > does not extend an authoritative empty/new-listing history with unrelated older candles
+TypeError: mergeChartSnapshot is not a function
+ ❯ tests/unit/chart-snapshot-window.test.ts:25:10
+     23| it('does not extend an authoritative empty/new-listing history with un…
+     24|   const cached=bar(now-1000*step),live=bar(now,{final:false});
+     25|   expect(mergeChartSnapshot(page([]),[cached,live],'3m')).toEqual([liv…
+       |          ^
+     26|   expect(mergeChartSnapshot(page([bar(now-step)]),[cached,live],'3m'))…
+     27| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  tests/unit/chart-snapshot-window.test.ts > retains a genuine internal upstream gap and does not invent a candle to close it
+TypeError: mergeChartSnapshot is not a function
+ ❯ tests/unit/chart-snapshot-window.test.ts:30:10
+     28| it('retains a genuine internal upstream gap and does not invent a cand…
+     29|   const bars=[bar(now-3*step),bar(now-step)];
+     30|   expect(mergeChartSnapshot(page(bars),[],'3m')).toEqual(bars);
+       |          ^
+     31| });
+     32|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  5 failed (5)
+   Start at  15:17:15
+   Duration  550ms (transform 120ms, setup 0ms, import 210ms, tests 11ms, environment 0ms)
+

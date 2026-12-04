@@ -1,0 +1,464 @@
+{
+  "measuredAt": "2026-12-03T14:29:32.801Z",
+  "revision": "d3517e88ff02d8c13f451217885d2490a7ff63ad",
+  "synthetic": true,
+  "externalExchangeRequests": 0,
+  "clients": 1,
+  "accountModel": "existing single owner",
+  "schema": "stage1_browser_642a0724287e",
+  "browser": "158.0.4370.45",
+  "viewport": {
+    "width": 1440,
+    "height": 1000
+  },
+  "node": "v24.22.3",
+  "hardware": {
+    "platform": "win32",
+    "release": "10.0.19045",
+    "cpu": "Intel(R) Xeon(R) CPU E3-1230 V2 @ 3.30GHz",
+    "logicalCpus": 8,
+    "totalMemoryBytes": 17135194112
+  },
+  "postgres": "18.6",
+  "attempts": 60,
+  "successes": 60,
+  "failures": [],
+  "browserErrors": [],
+  "httpErrors": [],
+  "elapsedMs": 11293.0782,
+  "cpuUsage": {
+    "user": 3078000,
+    "system": 281000
+  },
+  "rssStartBytes": 168095744,
+  "rssEndBytes": 199725056,
+  "eventLoopP95Ms": 20.463615,
+  "inputToCommitMs": {
+    "samples": 60,
+    "p50": 10.390000000001237,
+    "p95": 26.435899999998583,
+    "p99": 31.939799999999195,
+    "max": 31.939799999999195
+  },
+  "commitToVisibleUpperMs": {
+    "samples": 60,
+    "p50": 162.75900000000001,
+    "p95": 283.53049999999894,
+    "p99": 515.7133000000003,
+    "max": 515.7133000000003
+  },
+  "inputToVisibleUpperMs": {
+    "samples": 60,
+    "p50": 170.73509999999987,
+    "p95": 298.3796999999995,
+    "p99": 546.1896000000006,
+    "max": 546.1896000000006
+  },
+  "engineMetrics": {
+    "uptimeSec": 18,
+    "rssBytes": 199737344,
+    "eventLoopP95Ms": 34.439167,
+    "binance": {
+      "signals": 60,
+      "exchangeToServerMs": {
+        "samples": 60,
+        "p50": 0,
+        "p95": 0,
+        "p99": 0
+      },
+      "serverProcessingMs": {
+        "samples": 60,
+        "p50": 11.893,
+        "p95": 28.105,
+        "p99": 33.804
+      },
+      "queue": {
+        "depth": 0,
+        "peak": 0,
+        "ageMs": 0
+      }
+    },
+    "bybit": {
+      "signals": 0,
+      "exchangeToServerMs": {
+        "samples": 0,
+        "p50": null,
+        "p95": null,
+        "p99": null
+      },
+      "serverProcessingMs": {
+        "samples": 0,
+        "p50": null,
+        "p95": null,
+        "p99": null
+      },
+      "queue": {
+        "depth": 0,
+        "peak": 0,
+        "ageMs": 0
+      }
+    }
+  },
+  "samples": [
+    {
+      "index": 0,
+      "inputToCommitMs": 30.476300000000265,
+      "commitToVisibleUpperMs": 515.7133000000003,
+      "inputToVisibleUpperMs": 546.1896000000006
+    },
+    {
+      "index": 1,
+      "inputToCommitMs": 31.939799999999195,
+      "commitToVisibleUpperMs": 85.70020000000022,
+      "inputToVisibleUpperMs": 117.63999999999942
+    },
+    {
+      "index": 2,
+      "inputToCommitMs": 9.333300000000236,
+      "commitToVisibleUpperMs": 212.58429999999953,
+      "inputToVisibleUpperMs": 221.91759999999977
+    },
+    {
+      "index": 3,
+      "inputToCommitMs": 24.125700000000506,
+      "commitToVisibleUpperMs": 100.47429999999986,
+      "inputToVisibleUpperMs": 124.60000000000036
+    },
+    {
+      "index": 4,
+      "inputToCommitMs": 24.053100000000086,
+      "commitToVisibleUpperMs": 484.7003999999988,
+      "inputToVisibleUpperMs": 508.7534999999989
+    },
+    {
+      "index": 5,
+      "inputToCommitMs": 24.41150000000016,
+      "commitToVisibleUpperMs": 92.05580000000009,
+      "inputToVisibleUpperMs": 116.46730000000025
+    },
+    {
+      "index": 6,
+      "inputToCommitMs": 14.849200000000565,
+      "commitToVisibleUpperMs": 283.53049999999894,
+      "inputToVisibleUpperMs": 298.3796999999995
+    },
+    {
+      "index": 7,
+      "inputToCommitMs": 26.36330000000089,
+      "commitToVisibleUpperMs": 111.8721000000005,
+      "inputToVisibleUpperMs": 138.2354000000014
+    },
+    {
+      "index": 8,
+      "inputToCommitMs": 24.92330000000038,
+      "commitToVisibleUpperMs": 176.76519999999982,
+      "inputToVisibleUpperMs": 201.6885000000002
+    },
+    {
+      "index": 9,
+      "inputToCommitMs": 14.488199999999779,
+      "commitToVisibleUpperMs": 106.82760000000053,
+      "inputToVisibleUpperMs": 121.31580000000031
+    },
+    {
+      "index": 10,
+      "inputToCommitMs": 22.957699999999022,
+      "commitToVisibleUpperMs": 178.59120000000075,
+      "inputToVisibleUpperMs": 201.54889999999978
+    },
+    {
+      "index": 11,
+      "inputToCommitMs": 6.386599999999817,
+      "commitToVisibleUpperMs": 162.0604000000003,
+      "inputToVisibleUpperMs": 168.44700000000012
+    },
+    {
+      "index": 12,
+      "inputToCommitMs": 7.497699999999895,
+      "commitToVisibleUpperMs": 172.45190000000002,
+      "inputToVisibleUpperMs": 179.94959999999992
+    },
+    {
+      "index": 13,
+      "inputToCommitMs": 10.310100000000602,
+      "commitToVisibleUpperMs": 156.27649999999994,
+      "inputToVisibleUpperMs": 166.58660000000054
+    },
+    {
+      "index": 14,
+      "inputToCommitMs": 29.098900000000867,
+      "commitToVisibleUpperMs": 139.5171999999984,
+      "inputToVisibleUpperMs": 168.61609999999928
+    },
+    {
+      "index": 15,
+      "inputToCommitMs": 11.285400000000664,
+      "commitToVisibleUpperMs": 165.8078000000005,
+      "inputToVisibleUpperMs": 177.09320000000116
+    },
+    {
+      "index": 16,
+      "inputToCommitMs": 5.349599999999555,
+      "commitToVisibleUpperMs": 161.8230999999996,
+      "inputToVisibleUpperMs": 167.17269999999917
+    },
+    {
+      "index": 17,
+      "inputToCommitMs": 7.605299999999261,
+      "commitToVisibleUpperMs": 157.3091000000004,
+      "inputToVisibleUpperMs": 164.91439999999966
+    },
+    {
+      "index": 18,
+      "inputToCommitMs": 26.435899999998583,
+      "commitToVisibleUpperMs": 241.02010000000155,
+      "inputToVisibleUpperMs": 267.45600000000013
+    },
+    {
+      "index": 19,
+      "inputToCommitMs": 10.907900000000154,
+      "commitToVisibleUpperMs": 232.91969999999856,
+      "inputToVisibleUpperMs": 243.8275999999987
+    },
+    {
+      "index": 20,
+      "inputToCommitMs": 7.3817999999992026,
+      "commitToVisibleUpperMs": 151.92050000000017,
+      "inputToVisibleUpperMs": 159.30229999999938
+    },
+    {
+      "index": 21,
+      "inputToCommitMs": 6.241299999999683,
+      "commitToVisibleUpperMs": 142.59799999999996,
+      "inputToVisibleUpperMs": 148.83929999999964
+    },
+    {
+      "index": 22,
+      "inputToCommitMs": 7.054399999999077,
+      "commitToVisibleUpperMs": 119.50870000000032,
+      "inputToVisibleUpperMs": 126.5630999999994
+    },
+    {
+      "index": 23,
+      "inputToCommitMs": 9.170500000000175,
+      "commitToVisibleUpperMs": 114.77379999999903,
+      "inputToVisibleUpperMs": 123.9442999999992
+    },
+    {
+      "index": 24,
+      "inputToCommitMs": 11.114600000000792,
+      "commitToVisibleUpperMs": 135.0614999999998,
+      "inputToVisibleUpperMs": 146.1761000000006
+    },
+    {
+      "index": 25,
+      "inputToCommitMs": 5.606600000000981,
+      "commitToVisibleUpperMs": 127.11579999999958,
+      "inputToVisibleUpperMs": 132.72240000000056
+    },
+    {
+      "index": 26,
+      "inputToCommitMs": 5.4724999999998545,
+      "commitToVisibleUpperMs": 145.86499999999978,
+      "inputToVisibleUpperMs": 151.33749999999964
+    },
+    {
+      "index": 27,
+      "inputToCommitMs": 4.777399999999034,
+      "commitToVisibleUpperMs": 131.14489999999932,
+      "inputToVisibleUpperMs": 135.92229999999836
+    },
+    {
+      "index": 28,
+      "inputToCommitMs": 7.379700000001321,
+      "commitToVisibleUpperMs": 120.70679999999993,
+      "inputToVisibleUpperMs": 128.08650000000125
+    },
+    {
+      "index": 29,
+      "inputToCommitMs": 6.595699999999852,
+      "commitToVisibleUpperMs": 91.04680000000008,
+      "inputToVisibleUpperMs": 97.64249999999993
+    },
+    {
+      "index": 30,
+      "inputToCommitMs": 10.750500000000102,
+      "commitToVisibleUpperMs": 142.6384999999991,
+      "inputToVisibleUpperMs": 153.3889999999992
+    },
+    {
+      "index": 31,
+      "inputToCommitMs": 6.742400000000998,
+      "commitToVisibleUpperMs": 134.30619999999908,
+      "inputToVisibleUpperMs": 141.04860000000008
+    },
+    {
+      "index": 32,
+      "inputToCommitMs": 9.112700000001496,
+      "commitToVisibleUpperMs": 112.95329999999922,
+      "inputToVisibleUpperMs": 122.06600000000071
+    },
+    {
+      "index": 33,
+      "inputToCommitMs": 11.81500000000051,
+      "commitToVisibleUpperMs": 165.35870000000068,
+      "inputToVisibleUpperMs": 177.1737000000012
+    },
+    {
+      "index": 34,
+      "inputToCommitMs": 8.255499999999302,
+      "commitToVisibleUpperMs": 136.4908000000014,
+      "inputToVisibleUpperMs": 144.7463000000007
+    },
+    {
+      "index": 35,
+      "inputToCommitMs": 6.726800000000367,
+      "commitToVisibleUpperMs": 155.9995999999992,
+      "inputToVisibleUpperMs": 162.72639999999956
+    },
+    {
+      "index": 36,
+      "inputToCommitMs": 5.484599999999773,
+      "commitToVisibleUpperMs": 91.35339999999997,
+      "inputToVisibleUpperMs": 96.83799999999974
+    },
+    {
+      "index": 37,
+      "inputToCommitMs": 4.50340000000142,
+      "commitToVisibleUpperMs": 122.36029999999846,
+      "inputToVisibleUpperMs": 126.86369999999988
+    },
+    {
+      "index": 38,
+      "inputToCommitMs": 10.496299999998882,
+      "commitToVisibleUpperMs": 266.0499,
+      "inputToVisibleUpperMs": 276.54619999999886
+    },
+    {
+      "index": 39,
+      "inputToCommitMs": 11.68579999999929,
+      "commitToVisibleUpperMs": 182.5027000000009,
+      "inputToVisibleUpperMs": 194.1885000000002
+    },
+    {
+      "index": 40,
+      "inputToCommitMs": 9.608299999999872,
+      "commitToVisibleUpperMs": 210.3773000000001,
+      "inputToVisibleUpperMs": 219.98559999999998
+    },
+    {
+      "index": 41,
+      "inputToCommitMs": 15.546199999998862,
+      "commitToVisibleUpperMs": 180.8122000000003,
+      "inputToVisibleUpperMs": 196.35839999999916
+    },
+    {
+      "index": 42,
+      "inputToCommitMs": 9.759400000000824,
+      "commitToVisibleUpperMs": 176.22669999999925,
+      "inputToVisibleUpperMs": 185.98610000000008
+    },
+    {
+      "index": 43,
+      "inputToCommitMs": 5.430099999999584,
+      "commitToVisibleUpperMs": 181.36470000000008,
+      "inputToVisibleUpperMs": 186.79479999999967
+    },
+    {
+      "index": 44,
+      "inputToCommitMs": 5.738300000000891,
+      "commitToVisibleUpperMs": 187.20310000000063,
+      "inputToVisibleUpperMs": 192.94140000000152
+    },
+    {
+      "index": 45,
+      "inputToCommitMs": 7.97609999999986,
+      "commitToVisibleUpperMs": 162.75900000000001,
+      "inputToVisibleUpperMs": 170.73509999999987
+    },
+    {
+      "index": 46,
+      "inputToCommitMs": 7.007899999998699,
+      "commitToVisibleUpperMs": 196.93730000000141,
+      "inputToVisibleUpperMs": 203.9452000000001
+    },
+    {
+      "index": 47,
+      "inputToCommitMs": 7.395200000000841,
+      "commitToVisibleUpperMs": 184.16289999999935,
+      "inputToVisibleUpperMs": 191.5581000000002
+    },
+    {
+      "index": 48,
+      "inputToCommitMs": 10.390000000001237,
+      "commitToVisibleUpperMs": 284.1314000000002,
+      "inputToVisibleUpperMs": 294.52140000000145
+    },
+    {
+      "index": 49,
+      "inputToCommitMs": 24.54320000000007,
+      "commitToVisibleUpperMs": 276.39470000000074,
+      "inputToVisibleUpperMs": 300.9379000000008
+    },
+    {
+      "index": 50,
+      "inputToCommitMs": 10.888999999999214,
+      "commitToVisibleUpperMs": 187.41089999999895,
+      "inputToVisibleUpperMs": 198.29989999999816
+    },
+    {
+      "index": 51,
+      "inputToCommitMs": 13.529999999998836,
+      "commitToVisibleUpperMs": 184.34270000000106,
+      "inputToVisibleUpperMs": 197.8726999999999
+    },
+    {
+      "index": 52,
+      "inputToCommitMs": 14.11869999999908,
+      "commitToVisibleUpperMs": 190.59300000000076,
+      "inputToVisibleUpperMs": 204.71169999999984
+    },
+    {
+      "index": 53,
+      "inputToCommitMs": 9.465299999999843,
+      "commitToVisibleUpperMs": 176.5170999999973,
+      "inputToVisibleUpperMs": 185.98239999999714
+    },
+    {
+      "index": 54,
+      "inputToCommitMs": 11.466099999997823,
+      "commitToVisibleUpperMs": 154.32489999999962,
+      "inputToVisibleUpperMs": 165.79099999999744
+    },
+    {
+      "index": 55,
+      "inputToCommitMs": 11.282099999996717,
+      "commitToVisibleUpperMs": 203.80690000000322,
+      "inputToVisibleUpperMs": 215.08899999999994
+    },
+    {
+      "index": 56,
+      "inputToCommitMs": 11.60490000000209,
+      "commitToVisibleUpperMs": 166.8842999999979,
+      "inputToVisibleUpperMs": 178.48919999999998
+    },
+    {
+      "index": 57,
+      "inputToCommitMs": 11.923399999999674,
+      "commitToVisibleUpperMs": 195.52799999999843,
+      "inputToVisibleUpperMs": 207.4513999999981
+    },
+    {
+      "index": 58,
+      "inputToCommitMs": 13.002199999998993,
+      "commitToVisibleUpperMs": 143.9274000000005,
+      "inputToVisibleUpperMs": 156.92959999999948
+    },
+    {
+      "index": 59,
+      "inputToCommitMs": 10.957300000001851,
+      "commitToVisibleUpperMs": 171.7693999999974,
+      "inputToVisibleUpperMs": 182.72669999999925
+    }
+  ]
+}

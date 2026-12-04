@@ -1,0 +1,33 @@
+
+Running 26 tests using 1 worker
+
+
+(node:12200) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[1/26] tests\e2e\bootstrap-retry.spec.ts:8:1 › recovers bootstrap after a transient failure and starts the feed at the recovered cursor
+[2/26] tests\e2e\bootstrap-retry.spec.ts:31:1 › expired bootstrap session returns to login without retrying
+[3/26] tests\e2e\bootstrap-retry.spec.ts:44:1 › cancels bootstrap retries when the user signs out during recovery
+[4/26] tests\e2e\chart-fallback.spec.ts:23:1 › only interrupted instruments use REST candles until a newer WebSocket trade arrives
+[5/26] tests\e2e\chart-fallback.spec.ts:99:1 › all watchlist timeframes share one live price for an instrument outside the screener feed
+[6/26] tests\e2e\chart-open-modes.spec.ts:7:1 › opens one or four charts with the same metrics from each trading tab
+[7/26] tests\e2e\drawing-edits.spec.ts:9:1 › drag edits the ray stroke, trend endpoints and body, and rectangle in place
+[8/26] tests\e2e\listings.spec.ts:13:1 › shows Moscow trading days and selects upcoming announcements within the active filters
+[9/26] tests\e2e\market-grid.spec.ts:45:1 › ranks charts without signals and opens a market at the selected timeframe
+[10/26] tests\e2e\market-grid.spec.ts:90:1 › pages through up to 27 ranked charts in a 3 by 3 grid and subscribes to the visible instruments
+[11/26] tests\e2e\market-grid.spec.ts:129:1 › synchronizes zoom only when enabled and uses the shortcut set in settings
+[12/26] tests\e2e\market-grid.spec.ts:178:1 › the screener button synchronizes zoom between visible chart cards
+[13/26] tests\e2e\screener-controls.spec.ts:31:1 › signal cards show 250 candles on an older profile and use the saved depth on new cards
+[14/26] tests\e2e\screener-controls.spec.ts:179:1 › native timeframe candles render live, screener rules stay local, and cards show market metrics
+[15/26] tests\e2e\shared-zoom-history.spec.ts:6:3 › Скринер: shared zoom backfills every chart without touching the followers (3m)
+[16/26] tests\e2e\shared-zoom-history.spec.ts:6:3 › Скринер: shared zoom backfills every chart without touching the followers (5m)
+[17/26] tests\e2e\shared-zoom-history.spec.ts:6:3 › Сетка: shared zoom backfills every chart without touching the followers (3m)
+[18/26] tests\e2e\shared-zoom-history.spec.ts:6:3 › Сетка: shared zoom backfills every chart without touching the followers (5m)
+[19/26] tests\e2e\signal-alerts.spec.ts:11:1 › previews alert choices and restarts the fading highlight on fresh signals
+[20/26] tests\e2e\signal-alerts.spec.ts:101:1 › notifies with sound on every other tab and opens the screener from the whole toast
+[21/26] tests\e2e\signal-alerts.spec.ts:163:1 › background alerts respect rules and exchange without replaying old or duplicate signals
+[22/26] tests\e2e\theme.spec.ts:63:1 › switches the whole dashboard to light, persists it and restores the original dark theme
+[23/26] tests\e2e\theme.spec.ts:118:1 › restores the saved light theme on the login screen
+[24/26] tests\e2e\theme.spec.ts:128:1 › uses dark by default for an invalid saved theme
+[25/26] tests\e2e\vertical.spec.ts:33:1 › ruler includes both selected candles in the turnover and leaves chart padding empty
+[26/26] tests\e2e\watchlist-depth.spec.ts:37:1 › watchlist plots and the single chart use their own saved candle depth
+  26 passed (1.5m)

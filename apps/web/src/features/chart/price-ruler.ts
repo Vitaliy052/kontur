@@ -15,6 +15,7 @@ export function elapsedLabel(start:number,end:number) {
 }
 
 export function rangeTurnover(bars:readonly Pick<Bar,'openAt'|'turnover'>[],start:number,end:number) {
+  if(!Number.isFinite(start)||!Number.isFinite(end))return null;
   const from=Math.min(start,end),to=Math.max(start,end);
   let total:number|null=null;
   for(const bar of bars) {

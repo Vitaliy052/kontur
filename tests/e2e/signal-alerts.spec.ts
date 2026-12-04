@@ -53,7 +53,7 @@ test('previews alert choices and restarts the fading highlight on fresh signals'
   await expect(preview).toHaveCSS('animation-name','none');
   await page.emulateMedia({reducedMotion:'no-preference'});
   const sound=page.getByLabel('Звуковой сигнал');
-  await expect(sound.locator('option')).toHaveCount(7);
+  await expect(sound.locator('option')).toHaveCount(11);
   await sound.selectOption('rising');
   await page.getByRole('button',{name:'Прослушать',exact:true}).click();
   await expect.poll(played).toBe(3);
@@ -98,16 +98,16 @@ test('previews alert choices and restarts the fading highlight on fresh signals'
   await expect(page.getByLabel('Звуковой сигнал')).toHaveValue('rising');
 });
 
-test('notifies with sound on every other tab and opens the screener from the whole toast',async({page})=>{
+for(const preference of [{sound:'off',volume:1},{sound:'bell',volume:0}])test(`respects silence ${preference.sound}/${preference.volume} on every other tab and opens the whole toast`,async({page})=>{
   const errors:string[]=[];
   page.on('pageerror',error=>errors.push(error.message));
-  await page.addInitScript(()=>{
-    localStorage.setItem('kontur.signalAlerts',JSON.stringify({sound:'off',color:'mint'}));
+  await page.addInitScript(preference=>{
+    localStorage.setItem('kontur.signalAlerts',JSON.stringify({...preference,color:'mint'}));
     let played=0;
     const start=OscillatorNode.prototype.start;
     OscillatorNode.prototype.start=function(when=0){played++;start.call(this,when);};
     Object.defineProperty(window,'testNotesPlayed',{get:()=>played});
-  });
+  },preference);
   let socket:WebSocketRoute|undefined;
   await page.routeWebSocket('**/ws',ws=>{
     socket=ws;
@@ -143,7 +143,7 @@ test('notifies with sound on every other tab and opens the screener from the who
       await expect(toasts).toHaveCSS('transform','matrix(1, 0, 0, 1, 0, 0)');
       await page.screenshot({path:'test-results/signal-toast.png'});
     }
-    await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'testNotesPlayed') as number)).toBeGreaterThan(before);
+    expect(await page.evaluate(()=>Reflect.get(window,'testNotesPlayed') as number)).toBe(before);
     await toasts.click({position:{x:6,y:6}});
     await expect(nav.getByRole('button',{name:'Скринер',exact:true})).toHaveAttribute('aria-current','page');
     await expect(toasts).toHaveCount(0);

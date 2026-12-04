@@ -1,0 +1,24 @@
+
+ RUN  v4.1.12 C:/Users/Программист/Desktop/scriner
+
+ ❯ tests/integration/price-alert-routes.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/price-alert-routes.test.ts [ tests/integration/price-alert-routes.test.ts ]
+Error: Cannot find module '../../apps/server/src/price-alerts/routes.ts' imported from C:/Users/Программист/Desktop/scriner/tests/integration/price-alert-routes.test.ts
+ ❯ tests/integration/price-alert-routes.test.ts:2:1
+      1| import {expect,it} from 'vitest';
+      2| import {registerPriceAlertRoutes} from '../../apps/server/src/price-al…
+       | ^
+      3| import {createApp} from '../../apps/server/src/api/app.ts';
+      4| import {hashPassword} from '../../apps/server/src/auth/hash.ts';
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  10:20:48
+   Duration  624ms (transform 102ms, setup 0ms, import 0ms, tests 0ms, environment 0ms)
+

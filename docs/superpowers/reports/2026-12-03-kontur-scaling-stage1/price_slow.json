@@ -1,0 +1,45 @@
+{
+  "synthetic": true,
+  "schemas": [
+    "stage1_price_slow_923e1f8072f0",
+    "stage1_price_slow_3b34aafe4090"
+  ],
+  "runs": [
+    [
+      {
+        "ruleId": "price_slow",
+        "marketAt": 1796257200000,
+        "episodeKey": "1796257200000:1200000",
+        "evidence": {
+          "price": "110",
+          "percent": "10",
+          "windowMs": 1200000,
+          "reference": "100",
+          "threshold": "10",
+          "referenceAt": 1796256000000
+        },
+        "settingsVersion": 2,
+        "previousAt": null,
+        "count24h": 1
+      }
+    ],
+    [
+      {
+        "ruleId": "price_slow",
+        "marketAt": 1796257200000,
+        "episodeKey": "1796257200000:1200000",
+        "evidence": {
+          "price": "110",
+          "percent": "10",
+          "windowMs": 1200000,
+          "reference": "100",
+          "threshold": "10",
+          "referenceAt": 1796256000000
+        },
+        "settingsVersion": 2,
+        "previousAt": null,
+        "count24h": 1
+      }
+    ]
+  ]
+}

@@ -1,0 +1,58 @@
+
+Running 2 tests using 1 worker
+
+
+(node:15408) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[1/2] tests\e2e\chart-gaps.spec.ts:4:52 › 3m binance leaves missing time empty when archive is unavailable
+  1) tests\e2e\chart-gaps.spec.ts:4:52 › 3m binance leaves missing time empty when archive is unavailable 
+
+    Error: expect(received).toBeGreaterThan(expected)
+
+    Expected: > 10
+    Received:   1
+
+    Call Log:
+    - Timeout 5000ms exceeded while waiting on the predicate
+
+      38 |     return centres;
+      39 |   });
+    > 40 |   await expect.poll(async()=>{const points=await centres();return points.length===3?(points[2]-points[1])/(points[1]-points[0]):0;}).toBeGreaterThan(10);
+         |                                                                                                                                      ^
+      41 |   await expect(card.getByText('История временно недоступна',{exact:true})).toBeVisible();
+      42 |   await card.screenshot({path:`output/chart-grid-refinement/gap-${exchange}.png`});
+      43 | });
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-gaps.spec.ts:40:134
+
+    Error Context: test-results\chart-gaps-3m-binance-leav-68bb8-when-archive-is-unavailable\error-context.md
+
+
+
+(node:13308) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[2/2] tests\e2e\chart-gaps.spec.ts:4:52 › 3m bybit leaves missing time empty when archive is unavailable
+  2) tests\e2e\chart-gaps.spec.ts:4:52 › 3m bybit leaves missing time empty when archive is unavailable 
+
+    Error: expect(received).toBeGreaterThan(expected)
+
+    Expected: > 10
+    Received:   1
+
+    Call Log:
+    - Timeout 5000ms exceeded while waiting on the predicate
+
+      38 |     return centres;
+      39 |   });
+    > 40 |   await expect.poll(async()=>{const points=await centres();return points.length===3?(points[2]-points[1])/(points[1]-points[0]):0;}).toBeGreaterThan(10);
+         |                                                                                                                                      ^
+      41 |   await expect(card.getByText('История временно недоступна',{exact:true})).toBeVisible();
+      42 |   await card.screenshot({path:`output/chart-grid-refinement/gap-${exchange}.png`});
+      43 | });
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-gaps.spec.ts:40:134
+
+    Error Context: test-results\chart-gaps-3m-bybit-leaves-a0346-when-archive-is-unavailable\error-context.md
+
+
+  2 failed
+    tests\e2e\chart-gaps.spec.ts:4:52 › 3m binance leaves missing time empty when archive is unavailable 
+    tests\e2e\chart-gaps.spec.ts:4:52 › 3m bybit leaves missing time empty when archive is unavailable 

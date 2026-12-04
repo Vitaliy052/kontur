@@ -1,0 +1,41 @@
+
+Running 33 tests using 1 worker
+
+
+(node:14024) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[1/33] tests\e2e\bootstrap-retry.spec.ts:8:1 › recovers bootstrap after a transient failure and starts the feed at the recovered cursor
+[2/33] tests\e2e\bootstrap-retry.spec.ts:31:1 › expired bootstrap session returns to login without retrying
+[3/33] tests\e2e\bootstrap-retry.spec.ts:45:1 › cancels bootstrap retries when the user signs out during recovery
+[4/33] tests\e2e\chart-fallback.spec.ts:23:1 › only interrupted instruments use REST candles until a newer WebSocket trade arrives
+[5/33] tests\e2e\chart-fallback.spec.ts:99:1 › all watchlist timeframes share one live price for an instrument outside the screener feed
+[6/33] tests\e2e\chart-open-modes.spec.ts:7:1 › opens one or four charts with the same metrics from each trading tab
+[7/33] tests\e2e\copy-tickers.spec.ts:4:1 › copies full tickers in expanded charts and watchlist rows without selecting the row
+[8/33] tests\e2e\drawing-edits.spec.ts:9:1 › drag edits the ray stroke, trend endpoints and body, and rectangle in place
+[9/33] tests\e2e\listings.spec.ts:13:1 › shows Moscow trading days and selects upcoming announcements within the active filters
+[10/33] tests\e2e\market-grid.spec.ts:45:1 › ranks charts without signals and opens a market at the selected timeframe
+[11/33] tests\e2e\market-grid.spec.ts:90:1 › pages through up to 27 ranked charts in a 3 by 3 grid and subscribes to the visible instruments
+[12/33] tests\e2e\market-grid.spec.ts:129:1 › synchronizes zoom only when enabled and uses the shortcut set in settings
+[13/33] tests\e2e\market-grid.spec.ts:178:1 › the screener button synchronizes zoom between visible chart cards
+[14/33] tests\e2e\price-alerts-replay.spec.ts:4:1 › real PostgreSQL crossing delivers one price toast and remains silent after reload
+[15/33] tests\e2e\price-alerts.spec.ts:6:1 › buffers a live event beyond a delayed recovery snapshot without replaying older events
+[16/33] tests\e2e\price-alerts.spec.ts:61:1 › disconnected Telegram can be disabled on an existing price level before saving a new price
+[17/33] tests\e2e\price-alerts.spec.ts:107:1 › price tool confirms precise level separately from drawings and supports edit, rearm and delete
+[18/33] tests\e2e\price-alerts.spec.ts:203:1 › live price events notify on settings, respect independent mute and restore silently after reconnect
+[19/33] tests\e2e\screener-controls.spec.ts:31:1 › signal cards show 250 candles on an older profile and use the saved depth on new cards
+[20/33] tests\e2e\screener-controls.spec.ts:179:1 › native timeframe candles render live, screener rules stay local, and cards show market metrics
+[21/33] tests\e2e\shared-zoom-history.spec.ts:6:3 › Скринер: shared zoom backfills every chart without touching the followers (3m)
+[22/33] tests\e2e\shared-zoom-history.spec.ts:6:3 › Скринер: shared zoom backfills every chart without touching the followers (5m)
+[23/33] tests\e2e\shared-zoom-history.spec.ts:6:3 › Сетка: shared zoom backfills every chart without touching the followers (3m)
+[24/33] tests\e2e\shared-zoom-history.spec.ts:6:3 › Сетка: shared zoom backfills every chart without touching the followers (5m)
+[25/33] tests\e2e\signal-alerts.spec.ts:11:1 › previews alert choices and restarts the fading highlight on fresh signals
+[26/33] tests\e2e\signal-alerts.spec.ts:101:74 › respects silence off/1 on every other tab and opens the whole toast
+[27/33] tests\e2e\signal-alerts.spec.ts:101:74 › respects silence bell/0 on every other tab and opens the whole toast
+[28/33] tests\e2e\signal-alerts.spec.ts:163:1 › background alerts respect rules and exchange without replaying old or duplicate signals
+[29/33] tests\e2e\theme.spec.ts:63:1 › switches the whole dashboard to light, persists it and restores the original dark theme
+[30/33] tests\e2e\theme.spec.ts:118:1 › restores the saved light theme on the login screen
+[31/33] tests\e2e\theme.spec.ts:128:1 › uses dark by default for an invalid saved theme
+[32/33] tests\e2e\vertical.spec.ts:33:1 › ruler includes both selected candles in the turnover and leaves chart padding empty
+[33/33] tests\e2e\watchlist-depth.spec.ts:37:1 › watchlist plots and the single chart use their own saved candle depth
+  1 skipped
+  32 passed (2.7m)

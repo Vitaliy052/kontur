@@ -1,0 +1,580 @@
+{
+  "createdAt": "2026-12-04T16:37:42.007Z",
+  "baseRevision": "d3517e8",
+  "previousRelease": "../2026-12-04-chart-grid-refinement.md",
+  "note": "Only followup source snapshots and public fixtures/evidence; no .env, private row contents or owner dump included. Earlier uncommitted tasks preserved.",
+  "source": [
+    {
+      "file": "apps/web/src/features/chart/chart-data.ts",
+      "sha256": "367ab59a0ea570f898f9b7fc7ae02a84eccfed96703bcab350b237c6e4b003c1",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\source\\apps\\web\\src\\features\\chart\\chart-data.ts.snapshot"
+    },
+    {
+      "file": "apps/web/src/features/chart/ScreenerChart.tsx",
+      "sha256": "5f2e4f8e1a6f92d38006f07f5077f3136b6ecd85c003f941279d80b4f792591b",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\source\\apps\\web\\src\\features\\chart\\ScreenerChart.tsx.snapshot"
+    },
+    {
+      "file": "apps/web/src/features/chart/InstrumentPanel.tsx",
+      "sha256": "225772a3ccb7d1b740d712594ec0b280ce6304e85461a03cab4b1a0507356e65",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\source\\apps\\web\\src\\features\\chart\\InstrumentPanel.tsx.snapshot"
+    },
+    {
+      "file": "apps/web/src/features/chart/MarketChart.tsx",
+      "sha256": "3e179ced442ee13d5312285968edc7644eabae5daf1364d46d33dc561778c8b5",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\source\\apps\\web\\src\\features\\chart\\MarketChart.tsx.snapshot"
+    },
+    {
+      "file": "apps/web/src/features/chart/use-chart-history.ts",
+      "sha256": "549fdf31057b86c78fa7b4c868d25659342ac2ad9268a3033924128c6194cde9",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\source\\apps\\web\\src\\features\\chart\\use-chart-history.ts.snapshot"
+    },
+    {
+      "file": "apps/web/src/style.css",
+      "sha256": "6990e3f24a9c4b7f4c56ca73a7037815b3a2218daf3218e7f858a5111f343346",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\source\\apps\\web\\src\\style.css.snapshot"
+    },
+    {
+      "file": "apps/web/src/features/market-grid/market-grid.css",
+      "sha256": "a41bedb53c5340262bbde95de05762c983e31f3a8f6ac8e399c6b06d7574d4f5",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\source\\apps\\web\\src\\features\\market-grid\\market-grid.css.snapshot"
+    },
+    {
+      "file": "apps/web/src/features/watchlist/watchlist.css",
+      "sha256": "a2ac0d73ebbf4510c54025936aeb11f60a790b3d3e703873df005928f503a900",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\source\\apps\\web\\src\\features\\watchlist\\watchlist.css.snapshot"
+    },
+    {
+      "file": "tests/unit/chart-snapshot-window.test.ts",
+      "sha256": "8f379417b9d210067f9f8e8deded2707f758483e20d7598f80769199443e24b2",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\source\\tests\\unit\\chart-snapshot-window.test.ts.snapshot"
+    },
+    {
+      "file": "tests/unit/chart-history-refresh.test.ts",
+      "sha256": "60af82a2be2e02493b72c36d131b0f31897d5d46b100c8d9ff7f6b9ccee1ad67",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\source\\tests\\unit\\chart-history-refresh.test.ts.snapshot"
+    },
+    {
+      "file": "tests/e2e/chart-stale-window.spec.ts",
+      "sha256": "45c034387f7110c64b47ed49f020054b26003f210462c415d9dfeea2c02bb40d",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\source\\tests\\e2e\\chart-stale-window.spec.ts.snapshot"
+    },
+    {
+      "file": "tests/e2e/chart-spacing.spec.ts",
+      "sha256": "ac69d5680372fc1b2ee99693bcaa8825986291eb9e9c4785f1c55396d0743896",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\source\\tests\\e2e\\chart-spacing.spec.ts.snapshot"
+    },
+    {
+      "file": "tests/e2e/price-alerts.spec.ts",
+      "sha256": "460a40802550dae7b716d05c0fe4cf7bee885972fb85da69d6c6cae0147d0774",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\source\\tests\\e2e\\price-alerts.spec.ts.snapshot"
+    },
+    {
+      "file": "tests/fixtures/chart-history/ZECUSDT.json",
+      "sha256": "7b4cbab232915b3f024753495eaf658ffe7b8f58df9b98912f42c046d6711846",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\source\\tests\\fixtures\\chart-history\\ZECUSDT.json.snapshot"
+    },
+    {
+      "file": "tests/fixtures/chart-history/HYPEUSDT.json",
+      "sha256": "27d181dde5528d29b795a1407430a6f8b0fbb7951dcab9c4858051e363a57cc8",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\source\\tests\\fixtures\\chart-history\\HYPEUSDT.json.snapshot"
+    },
+    {
+      "file": "docs/superpowers/plans/2026-12-04-chart-history-followup.md",
+      "sha256": "ce2ae193592cf87fd41136dce24f74e9c863eeb4d7ff2898be1b467992bdb22b",
+      "snapshot": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\source\\docs\\superpowers\\plans\\2026-12-04-chart-history-followup.md.snapshot"
+    }
+  ],
+  "evidence": [
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\backup.log",
+      "sha256": "822f8d5135ca7ff01af33b968581b63320918fc7d77e949c8a6fac403c0d4cce",
+      "bytes": 311
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\before.patch",
+      "sha256": "ee37c71ae0f7631c2a7dfce95e477610009ddc6bb21b9564b10fd5cf2b896e67",
+      "bytes": 7239
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\browser-green.log",
+      "sha256": "1a3ae38cd346ec529d57c37a3f862992333cc2243ef3bd1bc05ede67fbeabc8c",
+      "bytes": 510
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\browser-merge-only.log",
+      "sha256": "b0b15cab8dbe3379bfecb5f844652d7bd5dd598b9f3bb90e62cf52bfdfbe1762",
+      "bytes": 32404
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\browser-red.log",
+      "sha256": "2b674e9040ac4d97bb1f0ae9b232142215dbe9149f7b07d1adff1840eb6d802c",
+      "bytes": 30517
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\build.log",
+      "sha256": "e9a8d431ec90bec7bc76549785d4a53b1e24c5046612b03eca606382a1d95b2f",
+      "bytes": 963
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\green-1280-dark-expanded.png",
+      "sha256": "d7be8ee847bfe1213c1c87b41ead1332be765ded56ed951b5208b9267a0a02a6",
+      "bytes": 62217
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\green-1280-dark-market.png",
+      "sha256": "af7901605b821a86c8dff889b0e9793dd2cc62781698c67539ffb8f3ccb44cf9",
+      "bytes": 75811
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\green-1280-dark-screener-four.png",
+      "sha256": "f7d7781e1b34260bec90e233ac21253f0c9092b9a1503beb02413cb1b7b3d43c",
+      "bytes": 57291
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\green-1280-dark-screener.png",
+      "sha256": "79a5655366f33e0eef4c83134376f4d9a93f83adcece47fb12396cdc09fd9c34",
+      "bytes": 76115
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\green-1280-dark-single.png",
+      "sha256": "4b3a4fdbcb735e885020d1ad102dde08bfaf71adf1cb49d5722e633f4a606927",
+      "bytes": 77725
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\green-1280-dark-watch-four.png",
+      "sha256": "ae4c499cb7ec2e48abdd151a021d80ce2e136e0ef01c2951cfa894742c343fe1",
+      "bytes": 77595
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\green-1280-dark-watch-one.png",
+      "sha256": "422f67c0ad70b26eb55e2958b99286d63f2fa515e916b3406e4a4a107f253aee",
+      "bytes": 62208
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\green-1280-light-expanded.png",
+      "sha256": "de398f1632963531d4df2535cef167754a0682eeba5013afaa53784a3adb65b5",
+      "bytes": 61006
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\green-1280-light-market.png",
+      "sha256": "8a4c3e0767d7b4b7d5775265fca9408ef7bb537a43973d685df2a23b13a53271",
+      "bytes": 74890
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\green-1280-light-screener-four.png",
+      "sha256": "52234ca50518335d87bf123f9065b8d04f96588df29d9cc0238e63e96f3fa94d",
+      "bytes": 56542
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\green-1280-light-screener.png",
+      "sha256": "f8c89410515adf9b872fc773bc2e22dead0e6d1bdde97973e49665b0b5bc63b5",
+      "bytes": 75143
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\green-1280-light-single.png",
+      "sha256": "dabc81869958fd5dad92ae9d789242695a80f933e4ccf7ee3311e42e4720b7df",
+      "bytes": 84617
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\green-1280-light-watch-four.png",
+      "sha256": "614c8f87cf131ab8be6e131ffec151df5fa03d8a4d8fc8b1e326797a4fc83128",
+      "bytes": 76767
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\green-1280-light-watch-one.png",
+      "sha256": "749d95eab9800638210c625a1a388d161c68f5fc41255b5bc1f05c50087505b6",
+      "bytes": 61733
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\green-380-dark-expanded.png",
+      "sha256": "c006ce360e22356710d70fabb525813582b91bfae8522cd0fdd05baed11ae164",
+      "bytes": 110216
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\green-380-dark-market.png",
+      "sha256": "659999ad30d52c06d1c42b1fa03dae1f6e6ae64a8de86c4703993fdba385fc12",
+      "bytes": 120458
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\green-380-dark-screener-four.png",
+      "sha256": "897e1ac5a1f6ea73b35beb8e47185e36d9acdb3af90a120b170a6296f826a65f",
+      "bytes": 61748
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\green-380-dark-screener.png",
+      "sha256": "4dc87f79ee1e4f4d11458c3c764174ef386ad26f9ea56f8e3933372f62d7b519",
+      "bytes": 121296
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\green-380-dark-single.png",
+      "sha256": "3c7c449bd6a2db94a5ad36b6003b1cc3afaa383f607e6a5a192a9b07e30ac9b6",
+      "bytes": 116784
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\green-380-dark-watch-four.png",
+      "sha256": "4038795f8230e1f13929bbba9153678aa211f7b6338d2ba607f7c1bb5b16c715",
+      "bytes": 77376
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\green-380-dark-watch-one.png",
+      "sha256": "ce8ce0844341f5019fb8bbf4e546943cb931a155798a4b1bba5f36fb4e2a3c03",
+      "bytes": 42417
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\green-380-light-expanded.png",
+      "sha256": "45853f04e86dcefdf6e4149d8fc3a5ec03505eab86bc46bee570993f4cc6ea6e",
+      "bytes": 107655
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\green-380-light-market.png",
+      "sha256": "c75be4ba3a74858b9ab529dc99662d4585474d81b4f8bca5ba05b72e5078a351",
+      "bytes": 117248
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\green-380-light-screener-four.png",
+      "sha256": "747a6db97b1a9b72d3a6fc64bf7e15831eb733fe6d48398363a2ce89551496e0",
+      "bytes": 61531
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\green-380-light-screener.png",
+      "sha256": "41e2f0cfbd79aafc8745f3cba0ea0d8e62cdd44c0e5b1c6c9385db3c5dc55e8f",
+      "bytes": 117373
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\green-380-light-single.png",
+      "sha256": "0e70e306c9d75fde3c4911db178ed6d62cd81efc0dd830b86e082469a5776a84",
+      "bytes": 118448
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\green-380-light-watch-four.png",
+      "sha256": "d145b7f1757372fc86c89cee5c9540182e03f3cae29a08d5d058d55de133a38c",
+      "bytes": 76085
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\green-380-light-watch-one.png",
+      "sha256": "eecbaef19d940c2b67b10420924319b2f479117be0907f4f49bf82fa4b742bdf",
+      "bytes": 42011
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\green.log",
+      "sha256": "eb0c41b7d0f8215be8c2e3321e6f083e1682a811583ef4796f37aef202182ec4",
+      "bytes": 531
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\red-1280-light-expanded.png",
+      "sha256": "1ad449984ed407d341ab19b7650bb9f1d160711e8e38e4ed27e2a5e9e8e9c6b5",
+      "bytes": 69775
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\red-1280-light-market.png",
+      "sha256": "29517208e3b56dbb36e327ed05809c574af8fd3ac5d87c9bb8c8b9ff652224ab",
+      "bytes": 76199
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\red-1280-light-screener.png",
+      "sha256": "a0f8232fe6846bbbd52748cf8a463ae133fbe0ec8336d4d5de029fb4ca661ac0",
+      "bytes": 72201
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\red-1280-light-single.png",
+      "sha256": "d4309777a1a467afc919653fd636df71340c5c386f57758b7fecfc606c282154",
+      "bytes": 99445
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\red-1280-light-watch-four.png",
+      "sha256": "d9d12b90b96514a2f340e67236a4eca6f0493fb40635ba80291ec56cfdcdfb22",
+      "bytes": 85046
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\red-1280-light-watch-one.png",
+      "sha256": "6fe1780646676b95145a6c332148194d76d864294102e53d5839d0efc2da0394",
+      "bytes": 72296
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\red-confirmed-1280-dark-expanded.png",
+      "sha256": "d64c14a714eed9670964da41ae7551f32ea94ccca327fdf59b3c4163623f7d0b",
+      "bytes": 71292
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\red-confirmed-1280-dark-market.png",
+      "sha256": "6c586631833302dc3f6f6fea71c8fad06df3eb11e94aace71ed3100f3270d314",
+      "bytes": 77788
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\red-confirmed-1280-dark-screener.png",
+      "sha256": "df5868466422b3a2763b12db727e8e6585797e825249f1a95c9a81fb5eff603a",
+      "bytes": 73581
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\red-confirmed-1280-dark-single.png",
+      "sha256": "2618531d0ec959e486deb53b708c2637ffbb08a9cc987068073374f3b892e230",
+      "bytes": 92701
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\red-confirmed-1280-dark-watch-four.png",
+      "sha256": "36892dd30072f235326f014085a1d410b7feb76d4efd2f7d0042f031f2acdcc1",
+      "bytes": 85962
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\red-confirmed-1280-dark-watch-one.png",
+      "sha256": "8ac455be43fd201dfca9e286a812ecddcaf09894b0d6cf04748cb35f04182b09",
+      "bytes": 73108
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\red-confirmed-1280-light-expanded.png",
+      "sha256": "1ad449984ed407d341ab19b7650bb9f1d160711e8e38e4ed27e2a5e9e8e9c6b5",
+      "bytes": 69775
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\red-confirmed-1280-light-market.png",
+      "sha256": "29517208e3b56dbb36e327ed05809c574af8fd3ac5d87c9bb8c8b9ff652224ab",
+      "bytes": 76199
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\red-confirmed-1280-light-screener.png",
+      "sha256": "23c7f8246fcafe949ce39b1d2d1b0d17129b146e60b5410cf9ab2bfd388e0759",
+      "bytes": 72182
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\red-confirmed-1280-light-single.png",
+      "sha256": "d4309777a1a467afc919653fd636df71340c5c386f57758b7fecfc606c282154",
+      "bytes": 99445
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\red-confirmed-1280-light-watch-four.png",
+      "sha256": "112dde0790949dc2ad8d65b509f553d14416354af7185feb05657c5743edb932",
+      "bytes": 85058
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\red-confirmed-1280-light-watch-one.png",
+      "sha256": "6fe1780646676b95145a6c332148194d76d864294102e53d5839d0efc2da0394",
+      "bytes": 72296
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\red-confirmed-380-dark-expanded.png",
+      "sha256": "1da8b0270a219822dbfe1b6e8ea2ae0c484812842209c0b4aa3332371759107c",
+      "bytes": 124517
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\red-confirmed-380-dark-market.png",
+      "sha256": "8e48199353173473318f3ac337682e6e44b35ff27a58ef63efcf65f76f972321",
+      "bytes": 131423
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\red-confirmed-380-dark-screener.png",
+      "sha256": "6840de2831dba0e66ed838a3c93e2ee51c80f388d612f1456c48416986a33ade",
+      "bytes": 138554
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\red-confirmed-380-dark-single.png",
+      "sha256": "a29d2cba11fbed006be7d76dec3c6c82da4e1203662019c48c7c3c42b824a3f5",
+      "bytes": 129515
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\red-confirmed-380-dark-watch-four.png",
+      "sha256": "5fade703ecc55039a9c5313eaaae45a5c3e5280b208e715b04b11ed532d4712f",
+      "bytes": 85758
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\red-confirmed-380-dark-watch-one.png",
+      "sha256": "76dfeb96f155ffb770357d8ae0118a20629f8ffef60e37f175ce1c814426dbcc",
+      "bytes": 45670
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\red-confirmed-380-light-expanded.png",
+      "sha256": "570071080f8e38d2304e28be5cebb746846a93f95e597fcb6c4ef7b6241b3a1b",
+      "bytes": 119634
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\red-confirmed-380-light-market.png",
+      "sha256": "1318e525242fbfb2b24b6d57174976f72d9ea0015e49e448a726b6f02d827154",
+      "bytes": 126509
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\red-confirmed-380-light-screener.png",
+      "sha256": "be908a67009057f1dddd3aaa49587076890872950129607a24e8ea7ad2006142",
+      "bytes": 134459
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\red-confirmed-380-light-single.png",
+      "sha256": "d759ed18fa427eaf66a1990d91c4156c063cd7870c63dc87b679ac246a51a555",
+      "bytes": 129727
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\red-confirmed-380-light-watch-four.png",
+      "sha256": "7c6ad78fe4491308ff23d4517b484f7165fd22aeb9b34dd41a7de05fcf757026",
+      "bytes": 84073
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\red-confirmed-380-light-watch-one.png",
+      "sha256": "bb7304326d23b67810e7878a7ff567a538e32d887a631f7799422d1acdc29383",
+      "bytes": 45210
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\red-confirmed.log",
+      "sha256": "64e97fdc4bc5f8b2403340e6aa978e28d893826ba3b1c6a89cbff413dda9be37",
+      "bytes": 200416
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\design-B\\red.log",
+      "sha256": "4cf3faaf1c788d6542a03be31f6ce598ad36c7af8e61a45e9049c02b6b9a75a8",
+      "bytes": 63137
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\diagnose.mjs",
+      "sha256": "26922803b2c589997b679f02b02ea9c6f7b4a83228c6f314e83945eb8f29208d",
+      "bytes": 2780
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\diagnosis.json",
+      "sha256": "a8820a685bcaf0c2c9bbca4a102af9d3d26dd4de0b03c4c790d33f260e09ef33",
+      "bytes": 605
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\diagnosis.log",
+      "sha256": "c190251732bc20c12c8a7659e293fb5c348149966e61657cb4d3fd8736fe4b18",
+      "bytes": 369
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\diff-check.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\diff-warnings.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\e2e-final.log",
+      "sha256": "7fc8c822120d8c872b79e07d6e5d59ec4096cb9a7dd0c1eea5541dff725a5c98",
+      "bytes": 8426
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\e2e-initial.log",
+      "sha256": "deb74ad66fc0afbf08d47f39a9b0882b49d09142c42c05d750bddece6d2f41f2",
+      "bytes": 10080
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\focused-green.log",
+      "sha256": "e65f0bfea845b931f0499d75fa6f74648d9d54063c0b87673f92e7aa97e29c1b",
+      "bytes": 392
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\full-suite.log",
+      "sha256": "5786988bef89f9fac6fcb6de95d90bbc780e3a6c8e9f0104f0629cb35513175d",
+      "bytes": 307
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\HYPEUSDT-recovered.png",
+      "sha256": "92b084c5cd3e958bce6dacb63ea8c050deb3e84b67996d13a48e068304975213",
+      "bytes": 12754
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\HYPEUSDT-reference.png",
+      "sha256": "92b084c5cd3e958bce6dacb63ea8c050deb3e84b67996d13a48e068304975213",
+      "bytes": 12754
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\HYPEUSDT-stale.png",
+      "sha256": "92b084c5cd3e958bce6dacb63ea8c050deb3e84b67996d13a48e068304975213",
+      "bytes": 12754
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\HYPEUSDT.json",
+      "sha256": "1aac3ff52b4817e48c9bf7ba0d006070ce035fd63ff4965f7a7b393a38cb7a72",
+      "bytes": 753821
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\local-install.json",
+      "sha256": "fb419eaedcb0e6db6bb5cca68125f9adba8afb4283779fd69eae743fce6bbbaf",
+      "bytes": 505
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\local-smoke.json",
+      "sha256": "cc7c2f02dbe40fe95a05573d001ce424be017aac8c6c0d490254ff34b6d02ecd",
+      "bytes": 567
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\outside-window-red.log",
+      "sha256": "974f59e8e1738d2b7fc52252b48f577a90dc1ad9076672c0a6cb2e3a2d26060b",
+      "bytes": 1077
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\owner-backup.json",
+      "sha256": "b0ff6354ef811b4ec0695551c8f1ed0bfacce128632346175a9bf3246c9327da",
+      "bytes": 335
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\owner-preservation.json",
+      "sha256": "8f182af7afb04fb066248253c12eeaf848b40cc84e3cf96d78b44d88d36d8bb7",
+      "bytes": 1708
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\price-alert-fixture-followup.log",
+      "sha256": "b8b86c1797ee297adcd3a53ebaf4268e0e7ee53f4dbd2f4c651facff903b5685",
+      "bytes": 369
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\recovery-green.log",
+      "sha256": "952bc8c3987bfb7ed48c2d0302ec8bee1aa910578c9bacbe096e5de6a944296e",
+      "bytes": 321
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\recovery-red.log",
+      "sha256": "265e359b57cf332bffd2f3527698cbef3fe519a1fc5bb8dfe533f3f8db9fc9f5",
+      "bytes": 19956
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\replay-browser.log",
+      "sha256": "160c17c92dc019db825ebac4e4e1190db8e18c131b83d3ebca51b59e07f155fc",
+      "bytes": 843
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\typecheck-final.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\typecheck.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\unit-green.log",
+      "sha256": "6faf5a60bf61f5fa5134ffd47b8cdc2db2a3ed76d5c9d9edc0a0cac133d361ef",
+      "bytes": 251
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\unit-red.log",
+      "sha256": "04ce4fbcb888723a59cf57d1c04cae52b6859716971426b69423908a78ec8a26",
+      "bytes": 3621
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\verify-local.mjs",
+      "sha256": "795d8b0920e4fac595bf73144c2d478ba491f4d2820a90d14dd232bed07f43e2",
+      "bytes": 1285
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\ZECUSDT-recovered.png",
+      "sha256": "8b85c6b6421c07318ef46e035d936e53f99fb58a597714f5944cb28fb672225a",
+      "bytes": 12174
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\ZECUSDT-reference.png",
+      "sha256": "8b85c6b6421c07318ef46e035d936e53f99fb58a597714f5944cb28fb672225a",
+      "bytes": 12174
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\ZECUSDT-stale.png",
+      "sha256": "8b85c6b6421c07318ef46e035d936e53f99fb58a597714f5944cb28fb672225a",
+      "bytes": 12174
+    },
+    {
+      "file": "docs\\superpowers\\reports\\2026-12-04-chart-history-followup\\ZECUSDT.json",
+      "sha256": "39cc7dd581ee450b3bc68098ba439ebb96faf6f3a4789e4140e26fe198aff13e",
+      "bytes": 727793
+    }
+  ]
+}

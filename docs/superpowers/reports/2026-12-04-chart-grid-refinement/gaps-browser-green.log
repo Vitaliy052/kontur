@@ -1,0 +1,9 @@
+
+Running 2 tests using 1 worker
+
+
+(node:144) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[1/2] tests\e2e\chart-gaps.spec.ts:4:52 › 3m binance leaves missing time empty when archive is unavailable
+[2/2] tests\e2e\chart-gaps.spec.ts:4:52 › 3m bybit leaves missing time empty when archive is unavailable
+  2 passed (7.1s)

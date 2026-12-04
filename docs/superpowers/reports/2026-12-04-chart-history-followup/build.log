@@ -1,0 +1,18 @@
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 83 modules transformed.
+
+(!) outDir C:\Users\Программист\Desktop\scriner\.pg\chart-history-repair-web is not inside project root and will not be emptied.
+Use --emptyOutDir to override.
+
+rendering chunks...
+computing gzip size...
+../../.pg/chart-history-repair-web/index.html                   0.52 kB │ gzip:   0.32 kB
+../../.pg/chart-history-repair-web/assets/index-DjRkMDIl.css   44.92 kB │ gzip:   9.83 kB
+../../.pg/chart-history-repair-web/assets/index-iGeZWJdP.js   544.52 kB │ gzip: 175.24 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 5.50s

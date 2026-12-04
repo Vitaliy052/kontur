@@ -4,7 +4,7 @@ import type {RuleId} from '../../../../../packages/contracts/src/settings.ts';
 import {api} from '../../api.ts';
 import {ruleLabels} from '../settings/Settings.tsx';
 import {DrawingChart} from './DrawingTools.tsx';
-import {fetchChartArchive,mergeChartBars,mergeChartOi,signalBars,watchlistArchiveDays} from './chart-data.ts';
+import {fetchChartArchive,mergeChartBars,mergeChartOi,mergeChartSnapshot,signalBars,watchlistArchiveDays} from './chart-data.ts';
 import {Timeframes,frameLabels} from './Timeframes.tsx';
 import {frameMs} from '../../../../../packages/contracts/src/time.ts';
 import type {ChartFrame} from '../../../../../packages/contracts/src/time.ts';
@@ -13,6 +13,7 @@ import {useChartFallback,useFallbackBars,useInstrumentQuote} from './use-chart-f
 import {useOiArchive} from './use-oi-archive.ts';
 import {fetchRecentChart,readRecentChart,recentChartDepth,recentChartFrames,usePreloadCharts} from './recent-chart.ts';
 import {CardMetrics} from '../screener/CardMetrics.tsx';
+import {CopyTicker} from '../../components/CopyTicker.tsx';
 
 const gapTime=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const shortNumber=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
@@ -104,8 +105,8 @@ export function InstrumentPanel({id,chart,signal,revision,onClose,initialFrame='
 
   const current=historical?context:frame==='3m'?chart:native?.chart;
   const liveBars=frame==='3m'?chart?.bars:native?.chart?.bars;
-  const mergedBars=useMemo(()=>at===undefined?mergeChartBars(pages?.bars,liveBars):signalBars(pages?.bars??[],context?.bars??[],at,frame),
-    [at,pages?.bars,liveBars,context?.bars,frame]);
+  const mergedBars=useMemo(()=>at===undefined?mergeChartSnapshot(pages,liveBars??[],frame):signalBars(pages?.bars??[],context?.bars??[],at,frame),
+    [at,pages,liveBars,context?.bars,frame]);
   const asOf=Math.max(pages?.history?.asOf??0,native?.chart?.history?.asOf??0);
   const bars=useFallbackBars(mergedBars,frame,fallback.bars,quoteFeed.quote,asOf);
   const backfill=useOiArchive(id,frame,bars[0]?.openAt,at);
@@ -121,7 +122,7 @@ export function InstrumentPanel({id,chart,signal,revision,onClose,initialFrame='
   const ticker=id.split(':')[2];
   const description=signal?.evidence;
   return <aside className="inspector" aria-label="График инструмента">
-    <div className="inspector-head"><div><h2>{ticker}</h2><span>{id.startsWith('binance:')?'Binance':'Bybit'} · {frameLabels[frame]} · МСК</span></div>
+    <div className="inspector-head"><div><h2 aria-label={ticker}><CopyTicker symbol={ticker}/></h2><span>{id.startsWith('binance:')?'Binance':'Bybit'} · {frameLabels[frame]} · МСК</span></div>
       <button onClick={onClose}>Закрыть</button></div>
     <div className="instrument-metrics-row"><CardMetrics id={id} placement="header"/></div>
     {signal&&<div className="inspector-signal"><strong>{ruleLabels[signal.ruleId]}</strong><span>Сигнал {gapTime.format(signal.marketAt)} МСК · Версия {signal.settingsVersion} · За 24 ч {signal.count24h}</span>

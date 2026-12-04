@@ -1,0 +1,57 @@
+{
+  "synthetic": true,
+  "schemas": [
+    "stage1_oi_f2cb4b1dbb3b",
+    "stage1_oi_21acc196c405"
+  ],
+  "runs": [
+    [
+      {
+        "ruleId": "oi",
+        "marketAt": 1796256900000,
+        "episodeKey": "1796256900000:oi",
+        "evidence": {
+          "mark": "20",
+          "value": "130000",
+          "markAt": 1796256900000,
+          "minimum": "100000",
+          "normPct": null,
+          "percent": "4",
+          "windowMs": 900000,
+          "deltaUsdt": "100000",
+          "reference": "125000",
+          "multiplier": "0",
+          "referenceAt": 1796256000000,
+          "measurementAt": 1796256900000
+        },
+        "settingsVersion": 2,
+        "previousAt": null,
+        "count24h": 1
+      }
+    ],
+    [
+      {
+        "ruleId": "oi",
+        "marketAt": 1796256900000,
+        "episodeKey": "1796256900000:oi",
+        "evidence": {
+          "mark": "20",
+          "value": "130000",
+          "markAt": 1796256900000,
+          "minimum": "100000",
+          "normPct": null,
+          "percent": "4",
+          "windowMs": 900000,
+          "deltaUsdt": "100000",
+          "reference": "125000",
+          "multiplier": "0",
+          "referenceAt": 1796256000000,
+          "measurementAt": 1796256900000
+        },
+        "settingsVersion": 2,
+        "previousAt": null,
+        "count24h": 1
+      }
+    ]
+  ]
+}

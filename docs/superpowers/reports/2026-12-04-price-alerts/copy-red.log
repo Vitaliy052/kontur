@@ -1,0 +1,30 @@
+
+Running 1 test using 1 worker
+
+
+(node:18500) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[1/1] tests\e2e\copy-tickers.spec.ts:4:1 › copies full tickers in expanded charts and watchlist rows without selecting the row
+  1) tests\e2e\copy-tickers.spec.ts:4:1 › copies full tickers in expanded charts and watchlist rows without selecting the row 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.click: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('complementary', { name: 'График инструмента' }).getByRole('button', { name: 'Копировать COPYUSDT', exact: true })
+
+
+      32 |   await tile.getByRole('button',{name:/^Развернуть график/}).click();
+      33 |   const single=page.getByRole('complementary',{name:'График инструмента'});
+    > 34 |   await single.getByRole('button',{name:'Копировать COPYUSDT',exact:true}).click();
+         |                                                                            ^
+      35 |   await expect.poll(()=>page.evaluate(()=>(window as unknown as {copied:string}).copied)).toBe('COPYUSDT');
+      36 |   await single.getByRole('button',{name:'Закрыть',exact:true}).click();
+      37 |   await page.evaluate(()=>(window as unknown as {copied:string}).copied='');
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\copy-tickers.spec.ts:34:76
+
+    Error Context: test-results\copy-tickers-copies-full-t-9cbb6-s-without-selecting-the-row\error-context.md
+
+
+  1 failed
+    tests\e2e\copy-tickers.spec.ts:4:1 › copies full tickers in expanded charts and watchlist rows without selecting the row 

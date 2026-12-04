@@ -20,6 +20,7 @@ import {createInstrumentMetrics} from './market/instrument-metrics.ts';
 import type {Adapter} from './exchanges/adapter.ts';
 import {frameBucket,frameMs} from '../../../packages/contracts/src/time.ts';
 import type {Bar} from '../../../packages/contracts/src/market.ts';
+import {installPriceAlertServices} from './price-alerts/install.ts';
 
 const host=process.env.HOST??'127.0.0.1';
 const port=Number(process.env.PORT??4178);
@@ -90,6 +91,7 @@ const app=createApp({origin,ownerHash,secureCookie,sessions:store,ready:async()=
   feed:(...args)=>store.feed(...args),feedCursor:()=>store.feedCursor(),
 }});
 engine=new Engine(store,await store.currentSettings(),app);
+const {telegram}=await installPriceAlertServices(app,engine,pool,process.env.TELEGRAM_BOT_TOKEN);
 if(mode==='live') await store.pruneSignals(Date.now());
 await engine.recover();
 const trace=mode==='live'&&process.env.KONTUR_RECORD_PATH
@@ -108,6 +110,8 @@ await app.register(staticFiles,{root:webRoot,cacheControl:true,maxAge:0});
 await app.listen({host,port});
 console.log('Контур · '+origin+' · '+mode);
 if(mode==='live') listings.start();
+const telegramWork=mode==='live'?telegram.start(stop.signal):Promise.resolve();
+void telegramWork.catch(()=>console.error('Telegram: фоновая задача остановилась'));
 const background=mode==='replay' ? (async()=>{
   await sleep(Number(process.env.REPLAY_DELAY_MS??7000),undefined,{signal:stop.signal});
   await runReplay(engine,{startAt:process.env.REPLAY_START_AT?Number(process.env.REPLAY_START_AT):bucket(Date.now()),
@@ -142,6 +146,7 @@ async function shutdown() {
   stop.abort();
   clearInterval(ticker);
   await background.catch(()=>{});
+  await telegramWork.catch(()=>{});
   await maintenance;
   await engine.maintenance(Date.now(),false).catch(()=>{});
   engine.clearOutput();

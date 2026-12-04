@@ -1,0 +1,18 @@
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 74 modules transformed.
+
+(!) outDir C:\Users\Программист\Desktop\scriner\.pg\audit-web is not inside project root and will not be emptied.
+Use --emptyOutDir to override.
+
+rendering chunks...
+computing gzip size...
+../../.pg/audit-web/index.html                   0.52 kB │ gzip:   0.31 kB
+../../.pg/audit-web/assets/index-B00KtziQ.css   40.64 kB │ gzip:   8.90 kB
+../../.pg/audit-web/assets/index-CB3eKdbk.js   526.63 kB │ gzip: 168.98 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 3.63s

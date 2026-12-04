@@ -1,0 +1,456 @@
+{
+  "width": 1280,
+  "originalChartHeight": 186.65625,
+  "bounds": [
+    {
+      "card": {
+        "x": 25,
+        "y": 129,
+        "width": 402,
+        "height": 265,
+        "right": 427,
+        "bottom": 394
+      },
+      "header": {
+        "x": 26,
+        "y": 130,
+        "width": 400,
+        "height": 33,
+        "right": 426,
+        "bottom": 163
+      },
+      "identity": {
+        "x": 32,
+        "y": 136,
+        "width": 130.421875,
+        "height": 20,
+        "right": 162.421875,
+        "bottom": 156
+      },
+      "metrics": {
+        "x": 179.8125,
+        "y": 137.5,
+        "width": 176.796875,
+        "height": 17,
+        "right": 356.609375,
+        "bottom": 154.5
+      },
+      "actions": {
+        "x": 374,
+        "y": 134,
+        "width": 46,
+        "height": 24,
+        "right": 420,
+        "bottom": 158
+      },
+      "chart": {
+        "x": 26,
+        "y": 163,
+        "width": 400,
+        "height": 230,
+        "right": 426,
+        "bottom": 393
+      }
+    },
+    {
+      "card": {
+        "x": 439,
+        "y": 129,
+        "width": 402,
+        "height": 265,
+        "right": 841,
+        "bottom": 394
+      },
+      "header": {
+        "x": 440,
+        "y": 130,
+        "width": 400,
+        "height": 33,
+        "right": 840,
+        "bottom": 163
+      },
+      "identity": {
+        "x": 446,
+        "y": 136,
+        "width": 111.921875,
+        "height": 20,
+        "right": 557.921875,
+        "bottom": 156
+      },
+      "metrics": {
+        "x": 584.5625,
+        "y": 137.5,
+        "width": 176.796875,
+        "height": 17,
+        "right": 761.359375,
+        "bottom": 154.5
+      },
+      "actions": {
+        "x": 788,
+        "y": 134,
+        "width": 46,
+        "height": 24,
+        "right": 834,
+        "bottom": 158
+      },
+      "chart": {
+        "x": 440,
+        "y": 163,
+        "width": 400,
+        "height": 230,
+        "right": 840,
+        "bottom": 393
+      }
+    },
+    {
+      "card": {
+        "x": 853,
+        "y": 129,
+        "width": 402,
+        "height": 265,
+        "right": 1255,
+        "bottom": 394
+      },
+      "header": {
+        "x": 854,
+        "y": 130,
+        "width": 400,
+        "height": 33,
+        "right": 1254,
+        "bottom": 163
+      },
+      "identity": {
+        "x": 860,
+        "y": 136,
+        "width": 111.921875,
+        "height": 20,
+        "right": 971.921875,
+        "bottom": 156
+      },
+      "metrics": {
+        "x": 998.5625,
+        "y": 137.5,
+        "width": 176.796875,
+        "height": 17,
+        "right": 1175.359375,
+        "bottom": 154.5
+      },
+      "actions": {
+        "x": 1202,
+        "y": 134,
+        "width": 46,
+        "height": 24,
+        "right": 1248,
+        "bottom": 158
+      },
+      "chart": {
+        "x": 854,
+        "y": 163,
+        "width": 400,
+        "height": 230,
+        "right": 1254,
+        "bottom": 393
+      }
+    },
+    {
+      "card": {
+        "x": 25,
+        "y": 406,
+        "width": 402,
+        "height": 265,
+        "right": 427,
+        "bottom": 671
+      },
+      "header": {
+        "x": 26,
+        "y": 407,
+        "width": 400,
+        "height": 33,
+        "right": 426,
+        "bottom": 440
+      },
+      "identity": {
+        "x": 32,
+        "y": 413,
+        "width": 111.921875,
+        "height": 20,
+        "right": 143.921875,
+        "bottom": 433
+      },
+      "metrics": {
+        "x": 170.5625,
+        "y": 414.5,
+        "width": 176.796875,
+        "height": 17,
+        "right": 347.359375,
+        "bottom": 431.5
+      },
+      "actions": {
+        "x": 374,
+        "y": 411,
+        "width": 46,
+        "height": 24,
+        "right": 420,
+        "bottom": 435
+      },
+      "chart": {
+        "x": 26,
+        "y": 440,
+        "width": 400,
+        "height": 230,
+        "right": 426,
+        "bottom": 670
+      }
+    },
+    {
+      "card": {
+        "x": 439,
+        "y": 406,
+        "width": 402,
+        "height": 265,
+        "right": 841,
+        "bottom": 671
+      },
+      "header": {
+        "x": 440,
+        "y": 407,
+        "width": 400,
+        "height": 33,
+        "right": 840,
+        "bottom": 440
+      },
+      "identity": {
+        "x": 446,
+        "y": 413,
+        "width": 111.921875,
+        "height": 20,
+        "right": 557.921875,
+        "bottom": 433
+      },
+      "metrics": {
+        "x": 584.5625,
+        "y": 414.5,
+        "width": 176.796875,
+        "height": 17,
+        "right": 761.359375,
+        "bottom": 431.5
+      },
+      "actions": {
+        "x": 788,
+        "y": 411,
+        "width": 46,
+        "height": 24,
+        "right": 834,
+        "bottom": 435
+      },
+      "chart": {
+        "x": 440,
+        "y": 440,
+        "width": 400,
+        "height": 230,
+        "right": 840,
+        "bottom": 670
+      }
+    },
+    {
+      "card": {
+        "x": 853,
+        "y": 406,
+        "width": 402,
+        "height": 265,
+        "right": 1255,
+        "bottom": 671
+      },
+      "header": {
+        "x": 854,
+        "y": 407,
+        "width": 400,
+        "height": 33,
+        "right": 1254,
+        "bottom": 440
+      },
+      "identity": {
+        "x": 860,
+        "y": 413,
+        "width": 111.921875,
+        "height": 20,
+        "right": 971.921875,
+        "bottom": 433
+      },
+      "metrics": {
+        "x": 998.5625,
+        "y": 414.5,
+        "width": 176.796875,
+        "height": 17,
+        "right": 1175.359375,
+        "bottom": 431.5
+      },
+      "actions": {
+        "x": 1202,
+        "y": 411,
+        "width": 46,
+        "height": 24,
+        "right": 1248,
+        "bottom": 435
+      },
+      "chart": {
+        "x": 854,
+        "y": 440,
+        "width": 400,
+        "height": 230,
+        "right": 1254,
+        "bottom": 670
+      }
+    },
+    {
+      "card": {
+        "x": 25,
+        "y": 683,
+        "width": 402,
+        "height": 265,
+        "right": 427,
+        "bottom": 948
+      },
+      "header": {
+        "x": 26,
+        "y": 684,
+        "width": 400,
+        "height": 33,
+        "right": 426,
+        "bottom": 717
+      },
+      "identity": {
+        "x": 32,
+        "y": 690,
+        "width": 111.921875,
+        "height": 20,
+        "right": 143.921875,
+        "bottom": 710
+      },
+      "metrics": {
+        "x": 170.5625,
+        "y": 691.5,
+        "width": 176.796875,
+        "height": 17,
+        "right": 347.359375,
+        "bottom": 708.5
+      },
+      "actions": {
+        "x": 374,
+        "y": 688,
+        "width": 46,
+        "height": 24,
+        "right": 420,
+        "bottom": 712
+      },
+      "chart": {
+        "x": 26,
+        "y": 717,
+        "width": 400,
+        "height": 230,
+        "right": 426,
+        "bottom": 947
+      }
+    },
+    {
+      "card": {
+        "x": 439,
+        "y": 683,
+        "width": 402,
+        "height": 265,
+        "right": 841,
+        "bottom": 948
+      },
+      "header": {
+        "x": 440,
+        "y": 684,
+        "width": 400,
+        "height": 33,
+        "right": 840,
+        "bottom": 717
+      },
+      "identity": {
+        "x": 446,
+        "y": 690,
+        "width": 111.921875,
+        "height": 20,
+        "right": 557.921875,
+        "bottom": 710
+      },
+      "metrics": {
+        "x": 584.5625,
+        "y": 691.5,
+        "width": 176.796875,
+        "height": 17,
+        "right": 761.359375,
+        "bottom": 708.5
+      },
+      "actions": {
+        "x": 788,
+        "y": 688,
+        "width": 46,
+        "height": 24,
+        "right": 834,
+        "bottom": 712
+      },
+      "chart": {
+        "x": 440,
+        "y": 717,
+        "width": 400,
+        "height": 230,
+        "right": 840,
+        "bottom": 947
+      }
+    },
+    {
+      "card": {
+        "x": 853,
+        "y": 683,
+        "width": 402,
+        "height": 265,
+        "right": 1255,
+        "bottom": 948
+      },
+      "header": {
+        "x": 854,
+        "y": 684,
+        "width": 400,
+        "height": 33,
+        "right": 1254,
+        "bottom": 717
+      },
+      "identity": {
+        "x": 860,
+        "y": 690,
+        "width": 111.921875,
+        "height": 20,
+        "right": 971.921875,
+        "bottom": 710
+      },
+      "metrics": {
+        "x": 998.5625,
+        "y": 691.5,
+        "width": 176.796875,
+        "height": 17,
+        "right": 1175.359375,
+        "bottom": 708.5
+      },
+      "actions": {
+        "x": 1202,
+        "y": 688,
+        "width": 46,
+        "height": 24,
+        "right": 1248,
+        "bottom": 712
+      },
+      "chart": {
+        "x": 854,
+        "y": 717,
+        "width": 400,
+        "height": 230,
+        "right": 1254,
+        "bottom": 947
+      }
+    }
+  ]
+}

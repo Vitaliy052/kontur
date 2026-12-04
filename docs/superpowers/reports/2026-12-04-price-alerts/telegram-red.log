@@ -1,0 +1,124 @@
+{"schema":"stage1_suite_b654a7fcf6c6","isolated":true}
+
+ RUN  v4.1.12 C:/Users/Программист/Desktop/scriner
+
+ ❯ tests/integration/telegram.test.ts (8 tests | 7 failed) 1209ms
+   × stores only hashed expiring pair code and consumes it once in a private chat 46ms
+   × rejects expired links and replaces a previous unused link 70ms
+   × sends a durable event with stable id and exact level then restores the binding on restart 72ms
+   × honours Telegram retry_after without allowing long polling to block delivery 89ms
+   × marks a blocked bot permanently failed and exposes a scrubbed actionable error 72ms
+   × disconnect cancels queued deliveries and invalidates outstanding codes before any rebind 64ms
+   × changing token cancels old destination and queued messages 179ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/telegram.test.ts > stores only hashed expiring pair code and consumes it once in a private chat
+error: relation "telegram_integration" does not exist
+ ❯ node_modules/.pnpm/pg-pool@3.14.0_pg@8.23.1/node_modules/pg-pool/index.js:45:11
+ ❯ setup tests/integration/telegram.test.ts:31:3
+     29| async function setup() {
+     30|   await pool.query('DELETE FROM price_alert_events');
+     31|   await pool.query('DELETE FROM telegram_integration');
+       |   ^
+     32|   const api=bot();let now=Date.now();
+     33|   const service=new TelegramService(pool,token,{fetch:api.request,now:…
+ ❯ tests/integration/telegram.test.ts:57:23
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  tests/integration/telegram.test.ts > rejects expired links and replaces a previous unused link
+error: relation "telegram_integration" does not exist
+ ❯ node_modules/.pnpm/pg-pool@3.14.0_pg@8.23.1/node_modules/pg-pool/index.js:45:11
+ ❯ setup tests/integration/telegram.test.ts:31:3
+     29| async function setup() {
+     30|   await pool.query('DELETE FROM price_alert_events');
+     31|   await pool.query('DELETE FROM telegram_integration');
+       |   ^
+     32|   const api=bot();let now=Date.now();
+     33|   const service=new TelegramService(pool,token,{fetch:api.request,now:…
+ ❯ tests/integration/telegram.test.ts:71:31
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  tests/integration/telegram.test.ts > sends a durable event with stable id and exact level then restores the binding on restart
+error: relation "telegram_integration" does not exist
+ ❯ node_modules/.pnpm/pg-pool@3.14.0_pg@8.23.1/node_modules/pg-pool/index.js:45:11
+ ❯ setup tests/integration/telegram.test.ts:31:3
+     29| async function setup() {
+     30|   await pool.query('DELETE FROM price_alert_events');
+     31|   await pool.query('DELETE FROM telegram_integration');
+       |   ^
+     32|   const api=bot();let now=Date.now();
+     33|   const service=new TelegramService(pool,token,{fetch:api.request,now:…
+ ❯ paired tests/integration/telegram.test.ts:39:13
+ ❯ tests/integration/telegram.test.ts:77:23
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  tests/integration/telegram.test.ts > honours Telegram retry_after without allowing long polling to block delivery
+error: relation "telegram_integration" does not exist
+ ❯ node_modules/.pnpm/pg-pool@3.14.0_pg@8.23.1/node_modules/pg-pool/index.js:45:11
+ ❯ setup tests/integration/telegram.test.ts:31:3
+     29| async function setup() {
+     30|   await pool.query('DELETE FROM price_alert_events');
+     31|   await pool.query('DELETE FROM telegram_integration');
+       |   ^
+     32|   const api=bot();let now=Date.now();
+     33|   const service=new TelegramService(pool,token,{fetch:api.request,now:…
+ ❯ paired tests/integration/telegram.test.ts:39:13
+ ❯ tests/integration/telegram.test.ts:85:31
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  tests/integration/telegram.test.ts > marks a blocked bot permanently failed and exposes a scrubbed actionable error
+error: relation "telegram_integration" does not exist
+ ❯ node_modules/.pnpm/pg-pool@3.14.0_pg@8.23.1/node_modules/pg-pool/index.js:45:11
+ ❯ setup tests/integration/telegram.test.ts:31:3
+     29| async function setup() {
+     30|   await pool.query('DELETE FROM price_alert_events');
+     31|   await pool.query('DELETE FROM telegram_integration');
+       |   ^
+     32|   const api=bot();let now=Date.now();
+     33|   const service=new TelegramService(pool,token,{fetch:api.request,now:…
+ ❯ paired tests/integration/telegram.test.ts:39:13
+ ❯ tests/integration/telegram.test.ts:92:23
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  tests/integration/telegram.test.ts > disconnect cancels queued deliveries and invalidates outstanding codes before any rebind
+error: relation "telegram_integration" does not exist
+ ❯ node_modules/.pnpm/pg-pool@3.14.0_pg@8.23.1/node_modules/pg-pool/index.js:45:11
+ ❯ setup tests/integration/telegram.test.ts:31:3
+     29| async function setup() {
+     30|   await pool.query('DELETE FROM price_alert_events');
+     31|   await pool.query('DELETE FROM telegram_integration');
+       |   ^
+     32|   const api=bot();let now=Date.now();
+     33|   const service=new TelegramService(pool,token,{fetch:api.request,now:…
+ ❯ paired tests/integration/telegram.test.ts:39:13
+ ❯ tests/integration/telegram.test.ts:97:23
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+ FAIL  tests/integration/telegram.test.ts > changing token cancels old destination and queued messages
+error: relation "telegram_integration" does not exist
+ ❯ node_modules/.pnpm/pg-pool@3.14.0_pg@8.23.1/node_modules/pg-pool/index.js:45:11
+ ❯ setup tests/integration/telegram.test.ts:31:3
+     29| async function setup() {
+     30|   await pool.query('DELETE FROM price_alert_events');
+     31|   await pool.query('DELETE FROM telegram_integration');
+       |   ^
+     32|   const api=bot();let now=Date.now();
+     33|   const service=new TelegramService(pool,token,{fetch:api.request,now:…
+ ❯ paired tests/integration/telegram.test.ts:39:13
+ ❯ tests/integration/telegram.test.ts:102:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  7 failed | 1 passed (8)
+   Start at  10:19:57
+   Duration  2.78s (transform 331ms, setup 0ms, import 1.01s, tests 1.21s, environment 18ms)
+

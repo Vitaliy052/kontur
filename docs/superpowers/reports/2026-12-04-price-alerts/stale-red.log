@@ -1,0 +1,33 @@
+
+ RUN  v4.1.12 C:/Users/Программист/Desktop/scriner
+
+ ❯ tests/integration/price-alerts.test.ts (6 tests | 1 failed) 5789ms
+   × ignores stale input and clears coverage until the next fresh baseline 1470ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/price-alerts.test.ts > ignores stale input and clears coverage until the next fresh baseline
+AssertionError: expected [ { …(9) } ] to have a length of +0 but got 1
+
+- Expected
++ Received
+
+- 0
++ 1
+
+ ❯ tests/integration/price-alerts.test.ts:93:104
+     91|  try{
+     92|  await service.create({instrumentId,price:'100'});await service.observ…
+     93|  await service.observe({...trade('101',2),receivedAt:30000});expect((a…
+       |                                                                                                        ^
+     94|  await service.observe(trade('101',30001));expect((await service.snaps…
+     95|  await service.observe(trade('99',30002));expect((await service.snapsh…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed (6)
+   Start at  10:26:30
+   Duration  9.26s (transform 1.10s, setup 0ms, import 2.28s, tests 5.79s, environment 0ms)
+

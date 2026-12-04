@@ -1,0 +1,169 @@
+{
+  "count": 1,
+  "realBrowserClients": 0,
+  "diagnosticCap": 1024,
+  "productionCap": 16,
+  "marketModel": "one shared profile, synthetic trade/OI; no user-specific calculations",
+  "schema": "stage1_load_cc2031c8b7dd",
+  "originalApiSha256": "62de5202ceaaa6b1d29222ec1109e16a118f281d5d64da2c42bdf939d3e22c4a",
+  "marketInstruments": 144,
+  "chartsPerSocket": 9,
+  "subscriptionGroups": 9,
+  "setupMs": 492.65279999999984,
+  "bootstrapMs": {
+    "samples": 1,
+    "p50": 149.1911999999993,
+    "p95": 149.1911999999993,
+    "p99": 149.1911999999993,
+    "max": 149.1911999999993
+  },
+  "subscribeMs": {
+    "samples": 1,
+    "p50": 342.9231,
+    "p95": 342.9231,
+    "p99": 342.9231,
+    "max": 342.9231
+  },
+  "market": {
+    "offered": 12000,
+    "completed": 12000,
+    "elapsedMs": 12145.371900000002,
+    "observedRate": 988.0291052296445,
+    "processingMs": {
+      "samples": 12000,
+      "p50": 3.4717000000000553,
+      "p95": 10.907000000000153,
+      "p99": 38.90889999999945,
+      "max": 55.08930000000055
+    },
+    "scheduleLagMs": {
+      "samples": 12000,
+      "p50": 0,
+      "p95": 4.118900000001304,
+      "p99": 15.016500000001543,
+      "max": 58.942300000000614
+    }
+  },
+  "steadyStats": {
+    "elapsedMs": 12158.633700000002,
+    "cpuMicros": {
+      "user": 1297000,
+      "system": 94000
+    },
+    "cpuOneCorePercent": 11.440430185835764,
+    "rssBytes": 152465408,
+    "rssPeakBytes": 153935872,
+    "eventLoopP95Ms": 25.182207,
+    "eventLoopP99Ms": 37.519359,
+    "poolWaitPeak": 0,
+    "poolConnections": 1,
+    "schemaBytes": 4308992
+  },
+  "steadyPayloadBytes": 139747,
+  "approximateSteadyPayloadMbps": 0.09194914721380246,
+  "signals": {
+    "committed": 30,
+    "expectedDeliveries": 30,
+    "receivedDeliveries": 30,
+    "missing": [],
+    "duplicates": 0,
+    "unexpectedCloses": 0,
+    "commitToSocketMs": {
+      "samples": 30,
+      "p50": 1.2309,
+      "p95": 3.2264,
+      "p99": 5.2656,
+      "max": 5.2656
+    },
+    "rawCommitToSocketMs": [
+      2.5433,
+      1.3962,
+      1.3922,
+      2.3861,
+      1.4514,
+      1.1059,
+      1.662,
+      1.6775,
+      1.3374,
+      1.159,
+      1.692,
+      1.1618,
+      1.1516,
+      1.1976,
+      3.2264,
+      0.9798,
+      1.6256,
+      1.2309,
+      0.9959,
+      1.3879,
+      1.182,
+      1.442,
+      5.2656,
+      0.8753,
+      1.1548,
+      1.2226,
+      0.8783,
+      0.9823,
+      0.9493,
+      1.9004
+    ]
+  },
+  "browserCommitToVisibleUpperMs": {
+    "samples": 0,
+    "p50": null,
+    "p95": null,
+    "p99": null,
+    "max": null
+  },
+  "browserRawUpperMs": [],
+  "httpErrors": [],
+  "pageErrors": [],
+  "history": {
+    "requests": 9,
+    "successes": 9,
+    "failures": [],
+    "elapsedMs": 405.5185999999994,
+    "payloadBytes": 108919,
+    "requestMs": {
+      "samples": 9,
+      "p50": 371.8568000000014,
+      "p95": 404.8107000000018,
+      "p99": 404.8107000000018,
+      "max": 404.8107000000018
+    },
+    "nineChartsUpperMs": {
+      "samples": 1,
+      "p50": 405.4608999999982,
+      "p95": 405.4608999999982,
+      "p99": 405.4608999999982,
+      "max": 405.4608999999982
+    },
+    "stats": {
+      "elapsedMs": 406.4080000000031,
+      "cpuMicros": {
+        "user": 171000,
+        "system": 0
+      },
+      "cpuOneCorePercent": 42.075943386940885,
+      "rssBytes": 154107904,
+      "rssPeakBytes": 153878528,
+      "eventLoopP95Ms": 19.087359,
+      "eventLoopP99Ms": 20.758527,
+      "poolWaitPeak": 0,
+      "poolConnections": 10,
+      "schemaBytes": 4308992
+    },
+    "concurrency": 64
+  },
+  "reconnect": {
+    "elapsedMs": 143.58299999999872,
+    "subscribeMs": {
+      "samples": 1,
+      "p50": 38.56759999999849,
+      "p95": 38.56759999999849,
+      "p99": 38.56759999999849,
+      "max": 38.56759999999849
+    }
+  },
+  "failures": []
+}

@@ -1,0 +1,287 @@
+{
+  "observedAt": "2026-12-04T11:26:57.563Z",
+  "readOnly": true,
+  "limit": 100,
+  "rows": [
+    {
+      "id": "bybit:usdt-perp:RAREUSDT",
+      "frame": "1m",
+      "count": 100,
+      "first": 1796377620000,
+      "last": 1796383560000,
+      "lastClose": "0.011288",
+      "unavailable": false,
+      "local3mLast": 1796308200000,
+      "local3mClose": "0.010387"
+    },
+    {
+      "id": "bybit:usdt-perp:RAREUSDT",
+      "frame": "3m",
+      "count": 99,
+      "first": 1796365620000,
+      "last": 1796383260000,
+      "lastClose": "0.011253",
+      "unavailable": false,
+      "local3mLast": 1796308200000,
+      "local3mClose": "0.010387"
+    },
+    {
+      "id": "bybit:usdt-perp:RAREUSDT",
+      "frame": "5m",
+      "count": 100,
+      "first": 1796353800000,
+      "last": 1796383500000,
+      "lastClose": "0.011288",
+      "unavailable": false,
+      "local3mLast": 1796308200000,
+      "local3mClose": "0.010387"
+    },
+    {
+      "id": "bybit:usdt-perp:RAREUSDT",
+      "frame": "15m",
+      "count": 100,
+      "first": 1796293800000,
+      "last": 1796382900000,
+      "lastClose": "0.011288",
+      "unavailable": false,
+      "local3mLast": 1796308200000,
+      "local3mClose": "0.010387"
+    },
+    {
+      "id": "bybit:usdt-perp:IDOLUSDT",
+      "frame": "1m",
+      "count": 100,
+      "first": 1796377620000,
+      "last": 1796383560000,
+      "lastClose": "0.02414",
+      "unavailable": false,
+      "local3mLast": 1796383260000,
+      "local3mClose": "0.02444"
+    },
+    {
+      "id": "bybit:usdt-perp:IDOLUSDT",
+      "frame": "3m",
+      "count": 99,
+      "first": 1796365620000,
+      "last": 1796383260000,
+      "lastClose": "0.02444",
+      "unavailable": false,
+      "local3mLast": 1796383260000,
+      "local3mClose": "0.02444"
+    },
+    {
+      "id": "bybit:usdt-perp:IDOLUSDT",
+      "frame": "5m",
+      "count": 100,
+      "first": 1796353800000,
+      "last": 1796383500000,
+      "lastClose": "0.02414",
+      "unavailable": false,
+      "local3mLast": 1796383260000,
+      "local3mClose": "0.02444"
+    },
+    {
+      "id": "bybit:usdt-perp:IDOLUSDT",
+      "frame": "15m",
+      "count": 100,
+      "first": 1796293800000,
+      "last": 1796382900000,
+      "lastClose": "0.02414",
+      "unavailable": false,
+      "local3mLast": 1796383260000,
+      "local3mClose": "0.02444"
+    },
+    {
+      "id": "bybit:usdt-perp:ACTUSDT",
+      "frame": "1m",
+      "count": 99,
+      "first": 1796377680000,
+      "last": 1796383560000,
+      "lastClose": "0.007536",
+      "unavailable": false,
+      "local3mLast": 1796140440000,
+      "local3mClose": "0.006915"
+    },
+    {
+      "id": "bybit:usdt-perp:ACTUSDT",
+      "frame": "3m",
+      "count": 99,
+      "first": 1796365800000,
+      "last": 1796383440000,
+      "lastClose": "0.007536",
+      "unavailable": false,
+      "local3mLast": 1796140440000,
+      "local3mClose": "0.006915"
+    },
+    {
+      "id": "bybit:usdt-perp:ACTUSDT",
+      "frame": "5m",
+      "count": 100,
+      "first": 1796353800000,
+      "last": 1796383500000,
+      "lastClose": "0.007536",
+      "unavailable": false,
+      "local3mLast": 1796140440000,
+      "local3mClose": "0.006915"
+    },
+    {
+      "id": "bybit:usdt-perp:ACTUSDT",
+      "frame": "15m",
+      "count": 100,
+      "first": 1796293800000,
+      "last": 1796382900000,
+      "lastClose": "0.007536",
+      "unavailable": false,
+      "local3mLast": 1796140440000,
+      "local3mClose": "0.006915"
+    },
+    {
+      "id": "bybit:usdt-perp:BTCUSDT",
+      "frame": "1m",
+      "count": 100,
+      "first": 1796377680000,
+      "last": 1796383620000,
+      "lastClose": "50979.6",
+      "unavailable": false,
+      "local3mLast": 1796383260000,
+      "local3mClose": "51404.70"
+    },
+    {
+      "id": "bybit:usdt-perp:BTCUSDT",
+      "frame": "3m",
+      "count": 99,
+      "first": 1796365800000,
+      "last": 1796383440000,
+      "lastClose": "50972.3",
+      "unavailable": false,
+      "local3mLast": 1796383260000,
+      "local3mClose": "51404.70"
+    },
+    {
+      "id": "bybit:usdt-perp:BTCUSDT",
+      "frame": "5m",
+      "count": 100,
+      "first": 1796353800000,
+      "last": 1796383500000,
+      "lastClose": "51009.9",
+      "unavailable": false,
+      "local3mLast": 1796383260000,
+      "local3mClose": "51404.70"
+    },
+    {
+      "id": "bybit:usdt-perp:BTCUSDT",
+      "frame": "15m",
+      "count": 100,
+      "first": 1796293800000,
+      "last": 1796382900000,
+      "lastClose": "51009.9",
+      "unavailable": false,
+      "local3mLast": 1796383260000,
+      "local3mClose": "51404.70"
+    },
+    {
+      "id": "binance:usdt-perp:ZECUSDT",
+      "frame": "1m",
+      "count": 0,
+      "unavailable": true,
+      "local3mLast": 1796214960000,
+      "local3mClose": "806.44"
+    },
+    {
+      "id": "binance:usdt-perp:BTCUSDT",
+      "frame": "1m",
+      "count": 0,
+      "unavailable": true,
+      "local3mLast": 1796383260000,
+      "local3mClose": "51401.80"
+    },
+    {
+      "id": "binance:usdt-perp:ETHUSDT",
+      "frame": "1m",
+      "count": 100,
+      "first": 1796377680000,
+      "last": 1796383620000,
+      "lastClose": "1564.00",
+      "unavailable": false,
+      "local3mLast": 1796383440000,
+      "local3mClose": "1562.69"
+    },
+    {
+      "id": "binance:usdt-perp:ETHUSDT",
+      "frame": "3m",
+      "count": 99,
+      "first": 1796365800000,
+      "last": 1796383440000,
+      "lastClose": "1562.69",
+      "unavailable": false,
+      "local3mLast": 1796383440000,
+      "local3mClose": "1562.69"
+    },
+    {
+      "id": "binance:usdt-perp:ETHUSDT",
+      "frame": "5m",
+      "count": 100,
+      "first": 1796353800000,
+      "last": 1796383500000,
+      "lastClose": "1564.00",
+      "unavailable": false,
+      "local3mLast": 1796383440000,
+      "local3mClose": "1562.69"
+    },
+    {
+      "id": "binance:usdt-perp:ETHUSDT",
+      "frame": "15m",
+      "count": 100,
+      "first": 1796293800000,
+      "last": 1796382900000,
+      "lastClose": "1563.88",
+      "unavailable": false,
+      "local3mLast": 1796383440000,
+      "local3mClose": "1562.69"
+    },
+    {
+      "id": "binance:usdt-perp:ACTUSDT",
+      "frame": "1m",
+      "count": 100,
+      "first": 1796377680000,
+      "last": 1796383620000,
+      "lastClose": "0.0075060",
+      "unavailable": false,
+      "local3mLast": 1796383440000,
+      "local3mClose": "0.0075000"
+    },
+    {
+      "id": "binance:usdt-perp:ACTUSDT",
+      "frame": "3m",
+      "count": 99,
+      "first": 1796365800000,
+      "last": 1796383440000,
+      "lastClose": "0.0075000",
+      "unavailable": false,
+      "local3mLast": 1796383440000,
+      "local3mClose": "0.0075000"
+    },
+    {
+      "id": "binance:usdt-perp:ACTUSDT",
+      "frame": "5m",
+      "count": 100,
+      "first": 1796353800000,
+      "last": 1796383500000,
+      "lastClose": "0.0075010",
+      "unavailable": false,
+      "local3mLast": 1796383440000,
+      "local3mClose": "0.0075000"
+    },
+    {
+      "id": "binance:usdt-perp:ACTUSDT",
+      "frame": "15m",
+      "count": 100,
+      "first": 1796293800000,
+      "last": 1796382900000,
+      "lastClose": "0.0075010",
+      "unavailable": false,
+      "local3mLast": 1796383440000,
+      "local3mClose": "0.0075000"
+    }
+  ]
+}

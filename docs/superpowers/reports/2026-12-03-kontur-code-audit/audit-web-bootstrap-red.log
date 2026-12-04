@@ -1,0 +1,66 @@
+
+Running 2 tests using 1 worker
+
+
+(node:4904) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[1/2] tests\e2e\bootstrap-retry.spec.ts:8:1 › recovers bootstrap after a transient failure and starts the feed at the recovered cursor
+  1) tests\e2e\bootstrap-retry.spec.ts:8:1 › recovers bootstrap after a transient failure and starts the feed at the recovered cursor 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByTestId('signal-card')
+    Expected substring: "RETRYUSDT"
+    Timeout: 6000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toContainText" getByTestId('signal-card') with timeout 6000ms
+      - waiting for getByTestId('signal-card')
+
+
+      23 |   await page.goto('/');
+      24 |   await expect(page.getByRole('alert')).toHaveText('Временно недоступен');
+    > 25 |   await expect(page.getByTestId('signal-card')).toContainText('RETRYUSDT',{timeout:6000});
+         |                                                 ^
+      26 |   await expect.poll(()=>subscriptions).toEqual([7]);
+      27 |   expect(attempts).toBe(2);
+      28 |   await expect(page.getByRole('alert')).toHaveCount(0);
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\bootstrap-retry.spec.ts:25:49
+
+    Error Context: output\audit-web-bootstrap-red\bootstrap-retry-recovers-b-5836f-eed-at-the-recovered-cursor\error-context.md
+
+
+
+(node:16748) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[2/2] tests\e2e\bootstrap-retry.spec.ts:31:1 › expired bootstrap session returns to login without retrying
+  2) tests\e2e\bootstrap-retry.spec.ts:31:1 › expired bootstrap session returns to login without retrying 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByLabel('Пароль владельца')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByLabel('Пароль владельца') with timeout 5000ms
+      - waiting for getByLabel('Пароль владельца')
+
+
+      37 |   });
+      38 |   await page.goto('/');
+    > 39 |   await expect(page.getByLabel('Пароль владельца')).toBeVisible();
+         |                                                     ^
+      40 |   await page.waitForTimeout(1700);
+      41 |   expect(attempts).toBe(1);
+      42 | });
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\bootstrap-retry.spec.ts:39:53
+
+    Error Context: output\audit-web-bootstrap-red\bootstrap-retry-expired-bo-26da5-s-to-login-without-retrying\error-context.md
+
+
+  2 failed
+    tests\e2e\bootstrap-retry.spec.ts:8:1 › recovers bootstrap after a transient failure and starts the feed at the recovered cursor 
+    tests\e2e\bootstrap-retry.spec.ts:31:1 › expired bootstrap session returns to login without retrying 

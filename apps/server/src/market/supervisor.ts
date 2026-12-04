@@ -31,7 +31,7 @@ export async function supervise(adapter:Adapter,engine:Engine,outer:AbortSignal,
   const groupSize=adapter.grouping?.size??Infinity;
   let scan=new Set<string>();
   let active=0;
-  let revision=-1,workspaceRevision=-1,refreshAt=0,retryAt=0;
+  let revision=-1,workspaceRevision=-1,priceAlertRevision=-1,refreshAt=0,retryAt=0;
   let catalogueIssue:string|undefined;
   let idle:SourceState['state']='connecting';
 
@@ -39,7 +39,9 @@ export async function supervise(adapter:Adapter,engine:Engine,outer:AbortSignal,
     if(outer.aborted) return;
     const at=Date.now();
     const all=[...groups];
-    const unavailableIds=all.flatMap(group=>[...group.desired.keys()].filter(id=>group.awaitingTrade||!group.warmed.has(id)));
+    const desiredIds=new Set(all.flatMap(group=>[...group.desired.keys()]));
+    const missingAlertIds=(engine.priceAlerts?.instrumentIds()??[]).filter(id=>id.startsWith(exchange+':')&&!desiredIds.has(id));
+    const unavailableIds=[...new Set([...missingAlertIds,...all.flatMap(group=>[...group.desired.keys()].filter(id=>group.awaitingTrade||!group.warmed.has(id)))])];
     const live=all.some(group=>group.warmed.size>0&&!group.awaitingTrade);
     const recovering=all.filter(group=>group.state==='recovering'||group.awaitingTrade);
     const state=live?'live':recovering.length?'recovering':all.some(group=>group.state==='warming')?'warming':
@@ -50,7 +52,7 @@ export async function supervise(adapter:Adapter,engine:Engine,outer:AbortSignal,
         diagnostic?'Ограничение диагностики':undefined));
     const readyByRule=state==='live'?engine.readiness(exchange):undefined;
     engine.status(exchange,{state,at,active,selected:scan.size,ready:readyByRule?.volume??0,reason,readyByRule,
-      lagMs:lastTrade?Math.max(0,at-lastTrade):undefined,unavailableIds:all.length?unavailableIds:undefined});
+      lagMs:lastTrade?Math.max(0,at-lastTrade):undefined,unavailableIds:all.length||unavailableIds.length?unavailableIds:undefined});
   }
 
   function retire(group:Group) {
@@ -97,11 +99,12 @@ export async function supervise(adapter:Adapter,engine:Engine,outer:AbortSignal,
       if(!engine.settings.value.exchanges.includes(exchange)) {
         reconcile([],new Set());
         idle='off';catalogueIssue=undefined;refreshAt=0;retryAt=0;
-      } else if(Date.now()>=retryAt&&(Date.now()>=refreshAt||engine.settings.version!==revision||engine.workspaceRevision!==workspaceRevision)) {
+      } else if(Date.now()>=retryAt&&(Date.now()>=refreshAt||engine.settings.version!==revision||engine.workspaceRevision!==workspaceRevision||(engine.priceAlerts?.revision??0)!==priceAlertRevision)) {
         idle='connecting';
         if(!groups.size) report();
         const requestedRevision=engine.settings.version;
         const requestedWorkspace=engine.workspaceRevision;
+        const requestedAlerts=engine.priceAlerts?.revision??0;
         try {
           const universe=await adapter.loadUniverse(outer);
           const workspace=await engine.store.workspace();
@@ -113,12 +116,15 @@ export async function supervise(adapter:Adapter,engine:Engine,outer:AbortSignal,
             .sort((a,b)=>Number(b.turnover24h)-Number(a.turnover24h));
           const scanned=diagnostic?.cap===undefined?filtered:filtered.slice(0,diagnostic.cap);
           const chartOnly=diagnostic||!settings.exchanges.includes(exchange)?[]:universe.filter(item=>workspace.value.pins.includes(item.id));
-          const desired=[...new Map([...scanned,...chartOnly].map(item=>[item.id,item])).values()];
+          const alertIds=new Set(engine.priceAlerts?.instrumentIds()??[]);
+          const alertOnly=diagnostic?[]:universe.filter(item=>alertIds.has(item.id));
+          const desired=[...new Map([...scanned,...chartOnly,...alertOnly].map(item=>[item.id,item])).values()];
           reconcile(desired,new Set(scanned.map(item=>item.id)));
           idle=settings.exchanges.includes(exchange)?'warming':'off';
           catalogueIssue=undefined;
           revision=requestedRevision;
           workspaceRevision=requestedWorkspace;
+          priceAlertRevision=requestedAlerts;
           refreshAt=Date.now()+refreshMs;
         } catch(error) {
           if(outer.aborted) break;
@@ -331,7 +337,16 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
         if(!replacement&&!warmRetry&&now>=replaceAfter&&(changed||now>=rotateAt)) {
           const next=new Map(group.desired);
           const additions=[...next.values()].filter(item=>!selectedMap.has(item.id));
+          const replacementAt=Date.now();
+          let switchedAt=0;
+          let affected:string[]=[];
+          let coverageReset:Promise<void>|undefined;
           replacement=stream.replace([...next.values()].map(item=>item.symbol),()=>{
+            switchedAt=Date.now();
+            affected=[...next.keys()].filter(id=>warmed.has(id));
+            // Independent connections cannot prove deduplication or full delivery of
+            // liquidation messages around the switch. Warm only that rolling window.
+            coverageReset=engine.resetLiquidations(exchange,switchedAt,affected);
             for(const id of selectedMap.keys()) if(!next.has(id)) {
               buffered-=loading.get(id)?.length??0;
               loading.delete(id);skipped.delete(id);deferred.delete(id);
@@ -339,8 +354,15 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
             selectedMap=next;
           }).then(async switched=>{
             if(!switched) {replaceAfter=Date.now()+restRetryMs;return;}
-            rotateAt=Date.now()+rotationMs-Math.random()*rotationJitter;
-            await warmBatch(additions,false);
+            await coverageReset;
+            try {
+              await engine.store.groupGap(exchange,replacementAt,switchedAt,'Смена потока: неполное покрытие ликвидаций',affected);
+            } finally {
+              // The connection has already switched; a failed gap write must not
+              // strand additions outside both the warm and retry queues.
+              rotateAt=Date.now()+rotationMs-Math.random()*rotationJitter;
+              await warmBatch(additions,false);
+            }
           }).catch(()=>{}).finally(()=>{replacement=undefined;});
         }
         reportGroup();

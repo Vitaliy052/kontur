@@ -5,7 +5,7 @@ services:
     image: postgres:18-bookworm
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_DB: kontur
+      POSTGRES_DB: ${KONTUR_DB_NAME:-kontur}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       KONTUR_DB_PASSWORD: ${KONTUR_DB_PASSWORD:?Set KONTUR_DB_PASSWORD in .env}
       KONTUR_DB_NAME: ${KONTUR_DB_NAME:-kontur}
@@ -34,6 +34,7 @@ services:
       HOST: 0.0.0.0
       PORT: "4178"
       KONTUR_MODE: ${KONTUR_MODE:-live}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       BINANCE_REST: ${BINANCE_REST:-https://fapi.binance.com}
       BINANCE_WS: ${BINANCE_WS:-wss://fstream.binance.com/market/stream}
       BYBIT_REST: ${BYBIT_REST:-https://api.bybit.com}

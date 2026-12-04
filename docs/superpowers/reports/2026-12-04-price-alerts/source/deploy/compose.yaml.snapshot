@@ -1,0 +1,96 @@
+name: kontur
+
+services:
+  postgres:
+    image: postgres:18-bookworm
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: ${KONTUR_DB_NAME:-kontur}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      KONTUR_DB_PASSWORD: ${KONTUR_DB_PASSWORD:?Set KONTUR_DB_PASSWORD in .env}
+      KONTUR_DB_NAME: ${KONTUR_DB_NAME:-kontur}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./init-postgres.sql:/docker-entrypoint-initdb.d/01-kontur.sql:ro
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres, -d, postgres]
+      interval: 10s
+      timeout: 4s
+      retries: 10
+      start_period: 20s
+    networks: [database]
+    restart: unless-stopped
+    stop_grace_period: 45s
+
+  app:
+    image: kontur:${KONTUR_IMAGE_TAG:-local}
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    environment:
+      DATABASE_URL: &database-url "postgresql://kontur:${KONTUR_DB_PASSWORD:?Set KONTUR_DB_PASSWORD in .env}@postgres:5432/${KONTUR_DB_NAME:-kontur}"
+      OWNER_PASSWORD_HASH: ${OWNER_PASSWORD_HASH:-}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-https://localhost}
+      HOST: 0.0.0.0
+      PORT: "4178"
+      KONTUR_MODE: ${KONTUR_MODE:-live}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      BINANCE_REST: ${BINANCE_REST:-https://fapi.binance.com}
+      BINANCE_WS: ${BINANCE_WS:-wss://fstream.binance.com/market/stream}
+      BYBIT_REST: ${BYBIT_REST:-https://api.bybit.com}
+      BYBIT_WS: ${BYBIT_WS:-wss://stream.bybit.com/v5/public/linear}
+      BAR_RETENTION_DAYS: ${BAR_RETENTION_DAYS:-30}
+      PANEL_RETENTION_DAYS: ${PANEL_RETENTION_DAYS:-14}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:4178/health', {signal: AbortSignal.timeout(3000)}).then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks: [edge, database]
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 45s
+
+  migrate:
+    profiles: [maintenance]
+    image: kontur:${KONTUR_IMAGE_TAG:-local}
+    pull_policy: never
+    command: [node, apps/server/src/storage/migrate.ts]
+    environment:
+      DATABASE_URL: *database-url
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [database]
+    restart: "no"
+
+  proxy:
+    image: caddy:2-alpine
+    environment:
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-https://localhost}
+    ports:
+      - "${CADDY_BIND_IP:-127.0.0.1}:80:80"
+      - "${CADDY_BIND_IP:-127.0.0.1}:443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+    networks: [edge]
+    restart: unless-stopped
+
+networks:
+  edge:
+  database:
+    internal: true
+
+volumes:
+  postgres-data:
+  caddy-data:
+  caddy-config:

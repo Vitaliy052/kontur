@@ -1,7 +1,8 @@
 import {useEffect,useRef,useState} from 'react';
 import type {ReactNode} from 'react';
-import {CandlestickSeries,HistogramSeries,LineSeries,ColorType,CrosshairMode,TickMarkType,createChart,createSeriesMarkers} from 'lightweight-charts';
+import {LineStyle,CandlestickSeries,HistogramSeries,LineSeries,ColorType,CrosshairMode,TickMarkType,createChart,createSeriesMarkers} from 'lightweight-charts';
 import type {IChartApi,IPriceLine,ISeriesApi,ISeriesMarkersPluginApi,Logical,Time,UTCTimestamp} from 'lightweight-charts';
+import type {PriceAlert} from '../../../../../packages/contracts/src/price-alerts.ts';
 import type {Bar} from '../../../../../packages/contracts/src/market.ts';
 import {frameBucket,frameMs} from '../../../../../packages/contracts/src/time.ts';
 import type {ChartFrame} from '../../../../../packages/contracts/src/time.ts';
@@ -9,7 +10,7 @@ import type {ChartOiPoint,Signal} from '../../../../../packages/contracts/src/wi
 import type {Annotation,Coordinate,Drawing,DrawingDraft} from './annotations.ts';
 import {chartPalettes,useTheme} from '../../theme.tsx';
 import {createDrawingLayer,translateDrawing} from './drawing-layer.ts';
-import {chartPanels,chartPriceFormat,chartSignalMarkers} from './chart-data.ts';
+import {chartPanels,chartPriceFormat,chartSignalMarkers,chartTimeSlots} from './chart-data.ts';
 import {bindChartCrosshair} from './crosshair.ts';
 import {bindPriceRuler,rangeTurnover} from './price-ruler.ts';
 import type {PriceMeasurement} from './price-ruler.ts';
@@ -33,13 +34,14 @@ const emptyOi:ChartOiPoint[]=[];
 type DrawingDrag={id:number;x:number;y:number;target:NonNullable<ReturnType<ChartHandles['drawingLayer']['hitTarget']>>;value:Annotation|null};
 export type SharedChartZoom={span?:number;onChange:(span:number)=>void};
 export type MarketChartProps={bars:Bar[];signals:Signal[];expanded?:boolean;oi?:ChartOiPoint[];drawings?:Drawing[];draft?:DrawingDraft;
-  sharedZoom?:SharedChartZoom;
+  priceAlerts?:PriceAlert[];sharedZoom?:SharedChartZoom;
+  historyUnavailable?:boolean;
   tickSize?:string;frame?:ChartFrame;eventAt?:number;windowBars?:number;windowRevision?:number;fitInitialWindow?:boolean;
   onEarlier?:()=>void;onZoomOut?:()=>void;onPoint?:(p:Coordinate)=>void;onRemove?:(drawing:Drawing)=>void;
   onEdit?:(drawing:Drawing,value:Annotation)=>Promise<void>;tools?:ReactNode};
 
 export function MarketChart({bars,signals,expanded=false,oi=emptyOi,sharedZoom,drawings=emptyDrawings,draft,
-  tickSize,frame='3m',eventAt,windowBars=60,windowRevision=0,fitInitialWindow=false,onPoint,onRemove,onEdit,onEarlier,onZoomOut,tools}:MarketChartProps) {
+  priceAlerts,historyUnavailable,tickSize,frame='3m',eventAt,windowBars=60,windowRevision=0,fitInitialWindow=false,onPoint,onRemove,onEdit,onEarlier,onZoomOut,tools}:MarketChartProps) {
   const [measurement,setMeasurement]=useState<PriceMeasurement|null>(null);
   const {theme}=useTheme();
   const palette=chartPalettes[theme];
@@ -49,6 +51,7 @@ export function MarketChart({bars,signals,expanded=false,oi=emptyOi,sharedZoom,d
   const eventGuide=useRef<HTMLDivElement>(null);
   const handles=useRef<ChartHandles|null>(null);
   const previous=useRef<Bar[]>([]);
+  const axis=useRef<number[]>([]);
   const action=useRef(onPoint);
   const pendingDraft=useRef(draft);
   const remove=useRef(onRemove);
@@ -91,8 +94,8 @@ export function MarketChart({bars,signals,expanded=false,oi=emptyOi,sharedZoom,d
     const marks=createSeriesMarkers(candles,[]);
     const scale=api.timeScale();
     const step=frameMs(frame);
-    const axisSize=()=>previous.current.length+(cutoff.current!==undefined&&previous.current.at(-1)?.openAt!==frameBucket(cutoff.current,frame)?1:0);
-    const axisTime=(index:number)=>previous.current[index]?.openAt??frameBucket(cutoff.current!,frame);
+    const axisSize=()=>axis.current.length;
+    const axisTime=(index:number)=>axis.current[index];
     function timeAt(x:number) {
       const origin=scale.logicalToCoordinate(0 as Logical),second=scale.logicalToCoordinate(1 as Logical);
       if(!previous.current.length||origin===null||second===null||origin===second) return null;
@@ -302,6 +305,8 @@ export function MarketChart({bars,signals,expanded=false,oi=emptyOi,sharedZoom,d
       const start=scale.coordinateToLogical(fromX),end=scale.coordinateToLogical(toX);
       if(start===null||end===null) return null;
       const first=Math.max(0,Math.min(start,end)),last=Math.min(axisSize()-1,Math.max(start,end));
+      const observed=new Set(previous.current.map(bar=>bar.openAt));
+      if(axis.current.slice(first,last+1).some(at=>!observed.has(at))) return null;
       return first<=last?rangeTurnover(previous.current,axisTime(first),axisTime(last)):null;
     },setMeasurement);
     const detachCrosshair=bindChartCrosshair(surface,api);
@@ -324,7 +329,7 @@ export function MarketChart({bars,signals,expanded=false,oi=emptyOi,sharedZoom,d
       detachRuler();
       detachCrosshair();
       detachOiPane?.();
-      previous.current=[];format.current=undefined;panelData.current=undefined;viewportRevision.current=-1;
+      previous.current=[];axis.current=[];format.current=undefined;panelData.current=undefined;viewportRevision.current=-1;
       manualViewport.current=false;handles.current=null;api.remove();
     };
   },[expanded,frame,fitInitialWindow]);
@@ -344,6 +349,11 @@ export function MarketChart({bars,signals,expanded=false,oi=emptyOi,sharedZoom,d
     const h=handles.current;
     if(!h) return;
     const old=previous.current;
+    const oldAxis=axis.current;
+    const times=chartTimeSlots(bars,frame,windowBars);
+    if(eventAt!==undefined&&bars.length&&times.at(-1)!==frameBucket(eventAt,frame)) times.push(frameBucket(eventAt,frame));
+    const hasGaps=times.length!==bars.length;
+    const timelineChanged=times.length!==oldAxis.length||times.some((at,i)=>at!==oldAxis[i]);
     const mostRecent=bars.at(-1);
     const scale=h.api.timeScale();
     const expandedRange=expanded?scale.getVisibleLogicalRange():null;
@@ -361,20 +371,20 @@ export function MarketChart({bars,signals,expanded=false,oi=emptyOi,sharedZoom,d
     const grewIntoWindow=fitInitialWindow&&!manualViewport.current&&!zoom.current?.span&&
       initialWindow>Math.max(20,old.length);
     const initial=bars.length>0&&(!old.length||viewportRevision.current!==windowRevision||grewIntoWindow);
-    if(bars!==old&&eventAt===undefined&&old.length&&mostRecent&&stablePrefix) {
+    if(bars!==old&&eventAt===undefined&&old.length&&mostRecent&&stablePrefix&&!hasGaps&&oldAxis.length===old.length) {
       for(const bar of bars.slice(old.length-1)) {h.candles.update(pricing(bar));h.volume.update(volume(bar,palette));}
-    } else if(bars!==old) {
+    } else if(bars!==old||timelineChanged) {
       const viewport=expanded?null:scale.getVisibleRange();
       const range=expanded?null:scale.getVisibleLogicalRange();
-      const shift=!expanded&&old.length?bars.findIndex(bar=>bar.openAt===old[0].openAt):0;
-      const data=bars.map(pricing);
-      h.candles.setData(eventAt!==undefined&&mostRecent&&mostRecent.openAt!==frameBucket(eventAt,frame)
-        ? [...data,{time:seconds(frameBucket(eventAt,frame))}]:data);
-      h.volume.setData(bars.map(bar=>volume(bar,palette)));
-      const followedNewBar=frame!=='3m'&&eventAt===undefined&&mostRecent&&old.length&&
-        mostRecent.openAt>old[old.length-1].openAt&&range&&range.to>=old.length-1;
-      if(!initial&&range&&followedNewBar) {
-        const delta=bars.length-old.length;
+      const shift=!expanded&&old.length?times.indexOf(oldAxis[0]):0;
+      const byTime=new Map(bars.map(bar=>[bar.openAt,bar]));
+      h.candles.setData(times.map(at=>byTime.has(at)?pricing(byTime.get(at)!):{time:seconds(at)}));
+      h.volume.setData(times.map(at=>byTime.has(at)?volume(byTime.get(at)!,palette):{time:seconds(at)}));
+      // Filling earlier missing slots changes logical indices even when the
+      // latest candle has not changed. Keep a live viewport at the right edge.
+      const followedLiveEdge=eventAt===undefined&&old.length&&timelineChanged&&range&&range.to>=oldAxis.length-1;
+      if(!initial&&range&&followedLiveEdge) {
+        const delta=times.length-oldAxis.length;
         scale.setVisibleLogicalRange({from:(range.from+delta) as Logical,to:(range.to+delta) as Logical});
       } else if(!initial&&range&&!expanded&&shift>=0) {
         // Keep the spacing of the logical slots as the compact chart backfills.
@@ -388,19 +398,19 @@ export function MarketChart({bars,signals,expanded=false,oi=emptyOi,sharedZoom,d
       panelData.current={bars,oi};
     }
     previous.current=bars;
+    axis.current=times;
     if(initial) viewportRevision.current=windowRevision;
     if(initial&&(!expandedRange||!manualViewport.current)) {
-      const from=bars.length-initialWindow;
-      const left=expanded&&!fitInitialWindow?(bars.length<30?bars.length-30:Math.max(0,from)):from;
-      scale.setVisibleLogicalRange({from:left,to:bars.length+3});
+      const from=times.length-initialWindow;
+      const left=expanded&&!fitInitialWindow?(times.length<30?times.length-30:Math.max(0,from)):from;
+      scale.setVisibleLogicalRange({from:left,to:times.length+3});
     } else if(expandedRange&&old.length&&mostRecent) {
       // Keep fractional zoom and padding while replacing data in the shared time scale.
-      const oldIndex=Math.max(0,Math.min(old.length-1,Math.floor(expandedRange.from)));
-      const anchor=old[oldIndex].openAt;
-      const newIndex=bars.findIndex(bar=>bar.openAt===anchor);
-      const last=old[old.length-1].openAt;
-      const follow=!manualViewport.current&&eventAt===undefined&&expandedRange.to>=old.length-1&&mostRecent.openAt>last;
-      const shift=follow?bars.length-old.length:newIndex<0?0:newIndex-oldIndex;
+      const oldIndex=Math.max(0,Math.min(oldAxis.length-1,Math.floor(expandedRange.from)));
+      const anchor=oldAxis[oldIndex];
+      const newIndex=times.indexOf(anchor);
+      const follow=!manualViewport.current&&eventAt===undefined&&expandedRange.to>=oldAxis.length-1&&timelineChanged;
+      const shift=follow?times.length-oldAxis.length:newIndex<0?0:newIndex-oldIndex;
       const from=expandedRange.from+shift,to=expandedRange.to+shift;
       const current=scale.getVisibleLogicalRange();
       if(!current||Math.abs(from-current.from)>.001||Math.abs(to-current.to)>.001) scale.setVisibleLogicalRange({from,to});
@@ -454,9 +464,17 @@ export function MarketChart({bars,signals,expanded=false,oi=emptyOi,sharedZoom,d
       for(const line of lines) h.candles.removePriceLine(line);
     };
   },[drawings,expanded,frame,eventAt,palette]);
+  useEffect(()=>{
+    const h=handles.current;
+    if(!h)return;
+    const lines=(priceAlerts??[]).map(alert=>h.candles.createPriceLine({price:Number(alert.price),color:alert.enabled?'#f59e0b':'#b8792499',
+      lineStyle:LineStyle.Dashed,lineWidth:1,axisLabelVisible:true,title:(alert.enabled?'Уровень':alert.triggeredAt?'Сработал':'Пауза')+' '+alert.price}));
+    return ()=>{if(handles.current===h)for(const line of lines)h.candles.removePriceLine(line);};
+  },[priceAlerts,expanded,frame,fitInitialWindow]);
   useEffect(()=>{handles.current?.refreshDrawingPointer();},[draft,expanded,frame]);
   return <div className={'chart'+(expanded?' expanded':'')} aria-label="Свечи и оборот, МСК" data-drawing-chart={tools?true:undefined}>
     <div className="chart-surface" ref={host}/>
+    {historyUnavailable&&<span className="chart-history-warning" role="status" style={{position:'absolute',bottom:3,left:38,zIndex:2,pointerEvents:'none',fontSize:10,color:'var(--muted)'}}>История временно недоступна</span>}
     {eventAt!==undefined&&<div ref={eventGuide} className="chart-event-guide" hidden aria-label="Момент сигнала"/>}
     {measurement&&<RulerOverlay measurement={measurement}/>}
     {tools}

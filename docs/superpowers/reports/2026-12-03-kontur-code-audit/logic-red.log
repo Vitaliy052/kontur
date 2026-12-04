@@ -1,0 +1,71 @@
+
+ RUN  v4.1.12 C:/Users/Программист/Desktop/scriner
+
+ ❯ tests/unit/audit-regressions.test.ts (2 tests | 2 failed) 23ms
+   × tracks successive pump trades sharing a millisecond without accepting older trades 11ms
+   × recalculates the volume baseline after a late correction to a preceding closed candle 10ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/audit-regressions.test.ts > tracks successive pump trades sharing a millisecond without accepting older trades
+AssertionError: expected '130' to be '150' // Object.is equality
+
+Expected: "150"
+Received: "130"
+
+ ❯ tests/unit/audit-regressions.test.ts:11:21
+      9|   const opened=createPump('id',instrument,epoch,'100','130',profile.pu…
+     10|   const peak=trackPump(opened,'150',epoch);
+     11|   expect(peak.peak).toBe('150');
+       |                     ^
+     12|   expect(trackPump(peak,'200',epoch-1)).toEqual(peak);
+     13|   expect(trackPump(peak,'135',epoch)).toMatchObject({peak:'150',closed…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/unit/audit-regressions.test.ts > recalculates the volume baseline after a late correction to a preceding closed candle
+AssertionError: expected [ { …(7) } ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   {
++     "episodeKey": "1796256180000",
++     "evidence": {
++       "barAt": 1796256180000,
++       "bars": 2,
++       "base": "100",
++       "intervalMs": 180000,
++       "method": "mean",
++       "minimum": "0",
++       "multiple": "2",
++       "multiplier": "2",
++       "turnover": "200",
++       "unit": "USDT",
++     },
++     "instrumentId": "binance:usdt-perp:STAGEUSDT",
++     "marketAt": 1796256182000,
++     "receivedAt": 1796256182001,
++     "ruleId": "volume",
++     "settingsVersion": 1,
++   },
++ ]
+
+ ❯ tests/unit/audit-regressions.test.ts:27:21
+     25|     await engine.observe(trade(2000,'100','100','late'));
+     26|     await engine.observe(trade(182000,'100','1','boundary'));
+     27|     expect(signals).toEqual([]); // corrected mean=150, threshold=300;…
+       |                     ^
+     28|   }finally{engine.clearOutput();}
+     29| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed (2)
+   Start at  22:20:34
+   Duration  1.04s (transform 265ms, setup 0ms, import 697ms, tests 23ms, environment 0ms)
+

@@ -1,0 +1,572 @@
+diff --git a/apps/server/src/api/app.ts b/apps/server/src/api/app.ts
+index 9a6c934..24d8060 100644
+--- a/apps/server/src/api/app.ts
++++ b/apps/server/src/api/app.ts
+@@ -40,6 +40,7 @@ export function createApp(options:{origin:string;ownerHash:string;secureCookie:b
+   const app=Fastify({bodyLimit:128*1024});
+   const wss=new WebSocketServer({noServer:true,maxPayload:8192});
+   const peers=new Map<WebSocket,Peer>();
++  const upgrades=new Map<string,Set<import('node:stream').Duplex>>();
+   const attempts=new Map<string,{at:number;count:number}>();
+   let verifying=0;
+   void app.register(cookie);
+@@ -110,6 +111,7 @@ export function createApp(options:{origin:string;ownerHash:string;secureCookie:b
+   app.post('/api/logout',async (request,reply) => {
+     const token=request.cookies[sessionKey]!;
+     await options.sessions?.deleteSession(cookieDigest(token));
++    for(const socket of upgrades.get(token)??[])socket.destroy();
+     for (const [ws,peer] of peers) if (peer.token===token) ws.close(1008,'Session revoked');
+     return reply.clearCookie(sessionKey,{path:'/'}).send({ok:true});
+   });
+@@ -146,7 +148,14 @@ export function createApp(options:{origin:string;ownerHash:string;secureCookie:b
+     if (req.url!=='/ws') return reject('404 Not Found');
+     if (req.headers.origin!==options.origin) return reject('403 Forbidden');
+     const token=(req.headers.cookie??'').split(';').map(x=>x.trim()).find(x=>x.startsWith(sessionKey+'='))?.slice(sessionKey.length+1);
++    if(!token||!/^[0-9a-f]{64}$/.test(token))return reject('401 Unauthorized');
++    const pending=upgrades.get(token)??new Set<import('node:stream').Duplex>();
++    upgrades.set(token,pending);pending.add(socket);
++    const cleanup=()=>{pending.delete(socket);if(!pending.size&&upgrades.get(token)===pending)upgrades.delete(token);};
++    socket.once('close',cleanup);
+     void getSession(token).then(session => {
++      cleanup();socket.off('close',cleanup);
++      if(socket.destroyed)return;
+       if (!session || !token) return reject('401 Unauthorized');
+       if (peers.size>=16) return reject('503 Service Unavailable');
+       wss.handleUpgrade(req,socket,head,ws => {
+@@ -197,7 +206,7 @@ export function createApp(options:{origin:string;ownerHash:string;secureCookie:b
+           })().catch(()=>ws.close(1011,'Subscription unavailable'));
+         });
+       });
+-    }).catch(()=>reject('503 Service Unavailable'));
++    }).catch(()=>{cleanup();if(!socket.destroyed)reject('503 Service Unavailable');});
+   });
+   const heartbeat=setInterval(()=>{
+     for(const [ws,peer] of peers) {
+@@ -208,6 +217,7 @@ export function createApp(options:{origin:string;ownerHash:string;secureCookie:b
+   },30_000).unref();
+   app.addHook('preClose',async () => {
+     clearInterval(heartbeat);
++    for(const pending of upgrades.values())for(const socket of pending)socket.destroy();
+     for(const ws of peers.keys()) ws.terminate();
+     wss.close();
+   });
+diff --git a/apps/server/src/market/engine.ts b/apps/server/src/market/engine.ts
+index f12b190..b941fcc 100644
+--- a/apps/server/src/market/engine.ts
++++ b/apps/server/src/market/engine.ts
+@@ -138,6 +138,12 @@ export class Engine {
+       if(pump) this.pumps.set(id,{...pump,coverageGap:true});
+     }
+   }
++  resetLiquidations(exchange:Exchange,at:number,ids:string[]) {
++    return this.serial(async ()=>{
++      this.trace?.write({kind:'gap',at,exchange,ids,scope:'liq'});
++      for(const id of ids) if(id.startsWith(exchange+':')) this.states.get(id)?.rules.resetLiquidations(at);
++    });
++  }
+   clearOutput() {
+     this.metrics.close();
+     for(const {timer} of this.barOutput.values()) clearTimeout(timer);
+@@ -256,7 +262,11 @@ export class Engine {
+     if(!bars.length) return false;
+     for(const bar of bars) this.publish(trade.instrumentId,bar);
+     const closed=bars.filter(bar=>bar.final);
+-    if(closed.length) await this.store.saveBars(trade.instrumentId,closed);
++    if(closed.length) {
++      await this.store.saveBars(trade.instrumentId,closed);
++      // Late trades can correct the preceding baseline without rolling this candle.
++      state.baselineAt=-1;
++    }
+     const current=state.candles.current;
+     if(!current || current.openAt!==bucket(trade.eventAt)) return false;
+     if(current.quality==='partial'||!state.scanning) return !late;
+diff --git a/apps/server/src/market/rule-state.ts b/apps/server/src/market/rule-state.ts
+index 16b3402..0f88b6a 100644
+--- a/apps/server/src/market/rule-state.ts
++++ b/apps/server/src/market/rule-state.ts
+@@ -18,6 +18,7 @@ export class RuleState {
+   readonly oi=new Timeline<OiPoint>();
+   readonly active=new Set<RuleId>();
+   observedAt:number;
++  private liquidationObservedAt:number;
+   private marks=new Timeline<{time:number;price:string}>();
+   private liquidations=new Timeline<LiqPoint>();
+   private liqMinutes=new Map<number,LiqPoint>();
+@@ -28,6 +29,7 @@ export class RuleState {
+ 
+   constructor(at:number,history:OiPoint[]=[],active:RuleId[]=[]) {
+     this.observedAt=at;
++    this.liquidationObservedAt=at;
+     for(const point of history) this.oi.push(point);
+     for(const rule of active) this.active.add(rule);
+   }
+@@ -56,7 +58,7 @@ export class RuleState {
+       }
+       return;
+     }
+-    if(input.eventAt<this.observedAt) return;
++    if(input.eventAt<Math.max(this.observedAt,this.liquidationObservedAt)) return;
+     const prev=this.liquidations.last();
+     if(prev && input.eventAt<prev.time) return;
+     const now=input.point;
+@@ -75,6 +77,10 @@ export class RuleState {
+   restoreMinutes(points:LiqPoint[]) {
+     for(const point of points) this.liqMinutes.set(point.time,point);
+   }
++  resetLiquidations(at:number) {
++    this.liquidationObservedAt=Math.max(this.liquidationObservedAt,at);
++    this.liquidations=new Timeline<LiqPoint>();
++  }
+   ready(rule:Exclude<RuleId,'volume'>,settings:Settings) {
+     if(!settings[rule].enabled||!this.lastMarketAt) return false;
+     const at=this.lastMarketAt;
+@@ -90,7 +96,7 @@ export class RuleState {
+           settings.oi.windowSec*1000,settings.oi.referenceAgeSec*1000));
+     }
+     if(rule==='liq') {
+-      return this.observedAt<=at-settings.liq.windowSec*1000 &&
++      return Math.max(this.observedAt,this.liquidationObservedAt)<=at-settings.liq.windowSec*1000 &&
+         (Number(settings.liq.minimum)>0||Number(settings.liq.oiPercent)>0) &&
+         (Number(settings.liq.oiPercent)===0||freshOi(this.oi.floor(at),at,settings.oi.maxAgeSec*1000)) &&
+         (Number(settings.liq.rangePercent)===0||(this.observedAt<=at-settings.liq.rangeSec*1000&&!!this.price.range(at-settings.liq.rangeSec*1000,at)));
+@@ -128,14 +134,15 @@ export class RuleState {
+   }
+   liquidationDecision(at:number,settings:Settings) {
+     const liqSince=at-settings.liq.windowSec*1000;
+-    if(this.observedAt>liqSince) return undefined;
++    const observedAt=Math.max(this.observedAt,this.liquidationObservedAt);
++    if(observedAt>liqSince) return undefined;
+     if(!this.liquidations.last()||this.liquidations.last()!.time<=liqSince) return null;
+     const rangeSince=at-settings.liq.rangeSec*1000;
+     const latest=this.oi.floor(at);
+     const mark=this.marks.floor(at);
+     const oi=latest&&mark&&mark.time>(latest.markAt??-1)?{...latest,mark:mark.price,markAt:mark.time}:latest;
+     return liquidationResult(this.liquidations.between(liqSince,at),oi??null,
+-      this.observedAt<=rangeSince?this.price.range(rangeSince,at):null,at,this.observedAt,settings.liq,settings.oi.maxAgeSec);
++      this.observedAt<=rangeSince?this.price.range(rangeSince,at):null,at,observedAt,settings.liq,settings.oi.maxAgeSec);
+   }
+   pump(at:number, settings:Settings,bars:Bar[]) {
+     if(!settings.pump.enabled) return null;
+diff --git a/apps/server/src/market/supervisor.ts b/apps/server/src/market/supervisor.ts
+index 65ca900..bf874cc 100644
+--- a/apps/server/src/market/supervisor.ts
++++ b/apps/server/src/market/supervisor.ts
+@@ -331,7 +331,16 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
+         if(!replacement&&!warmRetry&&now>=replaceAfter&&(changed||now>=rotateAt)) {
+           const next=new Map(group.desired);
+           const additions=[...next.values()].filter(item=>!selectedMap.has(item.id));
++          const replacementAt=Date.now();
++          let switchedAt=0;
++          let affected:string[]=[];
++          let coverageReset:Promise<void>|undefined;
+           replacement=stream.replace([...next.values()].map(item=>item.symbol),()=>{
++            switchedAt=Date.now();
++            affected=[...next.keys()].filter(id=>warmed.has(id));
++            // Independent connections cannot prove deduplication or full delivery of
++            // liquidation messages around the switch. Warm only that rolling window.
++            coverageReset=engine.resetLiquidations(exchange,switchedAt,affected);
+             for(const id of selectedMap.keys()) if(!next.has(id)) {
+               buffered-=loading.get(id)?.length??0;
+               loading.delete(id);skipped.delete(id);deferred.delete(id);
+@@ -339,8 +348,15 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
+             selectedMap=next;
+           }).then(async switched=>{
+             if(!switched) {replaceAfter=Date.now()+restRetryMs;return;}
+-            rotateAt=Date.now()+rotationMs-Math.random()*rotationJitter;
+-            await warmBatch(additions,false);
++            await coverageReset;
++            try {
++              await engine.store.groupGap(exchange,replacementAt,switchedAt,'Смена потока: неполное покрытие ликвидаций',affected);
++            } finally {
++              // The connection has already switched; a failed gap write must not
++              // strand additions outside both the warm and retry queues.
++              rotateAt=Date.now()+rotationMs-Math.random()*rotationJitter;
++              await warmBatch(additions,false);
++            }
+           }).catch(()=>{}).finally(()=>{replacement=undefined;});
+         }
+         reportGroup();
+diff --git a/apps/server/src/rules/pump.ts b/apps/server/src/rules/pump.ts
+index 1aa2edb..4b5d394 100644
+--- a/apps/server/src/rules/pump.ts
++++ b/apps/server/src/rules/pump.ts
+@@ -29,7 +29,7 @@ export function createPump(id:string,instrumentId:string,at:number,p0:string,sig
+     closedAt:null,coolUntil:null,reason:null,config,marks:{},coverageGap:false,maxFromSignal:'0',maxFromStart:percentChange(signalPrice,p0)?.toFixed()??'0',minFromSignal:'0'};
+ }
+ export function trackPump(current:PumpEpisode,price:string|null,at:number):PumpEpisode {
+-  if(current.closedAt!==null||at<=current.lastAt) return current;
++  if(current.closedAt!==null||at<current.lastAt) return current;
+   const live=price===null?null:new Decimal(price);
+   const next={...current,lastAt:at,marks:{...current.marks}};
+   const peak=new Decimal(current.peak);
+diff --git a/apps/server/src/storage/store.ts b/apps/server/src/storage/store.ts
+index ef0359c..0b7634f 100644
+--- a/apps/server/src/storage/store.ts
++++ b/apps/server/src/storage/store.ts
+@@ -13,8 +13,21 @@ const storedSettingsSchema=settingsSchema.strip();
+ 
+ export class Store {
+   readonly pool:Pool;
++  private marketReads=new Map<string,{expires:number;value:Promise<unknown>}>();
+   constructor(pool:Pool) {this.pool=pool;}
+ 
++  private marketRead<T>(key:string,load:()=>Promise<T>):Promise<T> {
++    const hit=this.marketReads.get(key);
++    if(hit&&Date.now()<hit.expires) return hit.value as Promise<T>;
++    const entry={expires:Infinity,value:Promise.resolve().then(load)};
++    this.marketReads.set(key,entry);
++    if(this.marketReads.size>128)this.marketReads.delete(this.marketReads.keys().next().value!);
++    void entry.value.then(()=>{entry.expires=Date.now()+1000;},()=>{
++      if(this.marketReads.get(key)===entry)this.marketReads.delete(key);
++    });
++    return entry.value;
++  }
++
+   async transaction<T>(run:(client:PoolClient)=>Promise<T>):Promise<T> {
+     const client=await this.pool.connect();
+     try {
+@@ -120,13 +133,19 @@ export class Store {
+     return {cursor:Number(row.seq),signals,signalAlternatives};
+   }
+   async bars(instrumentId:string,before:number,limit:number):Promise<Bar[]> {
+-    const {rows}=await this.pool.query('SELECT value FROM bars WHERE instrument_id=$1 AND open_at<$2 ORDER BY open_at DESC LIMIT $3',[instrumentId,before,limit]);
+-    return rows.reverse().map(row=>row.value);
++    const bars=await this.marketRead(`bars|${instrumentId}|${before}|${limit}`,async()=>{
++      const {rows}=await this.pool.query('SELECT value FROM bars WHERE instrument_id=$1 AND open_at<$2 ORDER BY open_at DESC LIMIT $3',[instrumentId,before,limit]);
++      return rows.reverse().map(row=>row.value as Bar);
++    });
++    return bars.map(bar=>({...bar}));
+   }
+   async chartInstrument(id:string):Promise<{tickSize:string;status:string;turnover24h:string|null;priceChange24h:number|null}|undefined> {
+-    const {rows:[row]}=await this.pool.query(`SELECT value->>'tickSize' AS "tickSize",status,
++    const row=await this.marketRead(`instrument|${id}`,async()=>{
++      const {rows:[row]}=await this.pool.query(`SELECT value->>'tickSize' AS "tickSize",status,
+       value->>'turnover24h' AS "turnover24h",value->'priceChange24h' AS "priceChange24h" FROM instruments WHERE id=$1`,[id]);
+-    return row;
++      return row;
++    });
++    return row&&{...row};
+   }
+   async saveBars(instrumentId:string,bars:Bar[]) {
+     if(!bars.length) return;
+@@ -135,6 +154,7 @@ export class Store {
+       ON CONFLICT(instrument_id,open_at) DO UPDATE SET value=excluded.value
+       WHERE excluded.value->>'quality'='complete' OR bars.value->>'quality'='partial' OR
+       (excluded.value->>'quality'='corrected' AND (excluded.value->>'revision')::integer>(bars.value->>'revision')::integer)`,[instrumentId,JSON.stringify(bars)]);
++    for(const key of this.marketReads.keys())if(key.startsWith(`bars|${instrumentId}|`))this.marketReads.delete(key);
+   }
+   async markers(instrumentId:string,since:number,until:number):Promise<Signal[]> {
+     const {rows}=await this.pool.query('SELECT value FROM signals WHERE instrument_id=$1 AND market_at >= $2 AND market_at < $3 ORDER BY seq',
+@@ -165,6 +185,7 @@ export class Store {
+         FROM jsonb_array_elements($1::jsonb) AS elements(value)
+         ON CONFLICT(id) DO UPDATE SET value=excluded.value,status='trading',last_seen=excluded.last_seen`,[data]);
+     });
++    for(const key of this.marketReads.keys())if(key.startsWith('instrument|')||key.startsWith('watchlist|'))this.marketReads.delete(key);
+   }
+   async listInstruments(query:string) {
+     const {rows}=await this.pool.query("SELECT value,status FROM instruments WHERE value->>'symbol' LIKE $1 ORDER BY status DESC,(value->>'symbol'=$2) DESC,value->>'symbol' LIMIT 50",
+@@ -172,9 +193,12 @@ export class Store {
+     return rows;
+   }
+   async watchlist(exchange:Exchange):Promise<Instrument[]> {
+-    const {rows}=await this.pool.query(`SELECT value FROM instruments WHERE status='trading' AND split_part(id,':',1)=$1
++    const market=await this.marketRead(`watchlist|${exchange}`,async()=>{
++      const {rows}=await this.pool.query(`SELECT value FROM instruments WHERE status='trading' AND split_part(id,':',1)=$1
+       ORDER BY (value->>'turnover24h')::numeric DESC NULLS LAST,id`,[exchange]);
+-    return rows.map(row=>row.value);
++      return rows.map(row=>row.value as Instrument);
++    });
++    return market.map(instrument=>({...instrument}));
+   }
+   async activeRules(id:string):Promise<RuleId[]> {
+     const {rows}=await this.pool.query("SELECT rule_id FROM detector_state WHERE instrument_id=$1 AND active AND rule_id NOT IN ('volume','pump')",[id]);
+diff --git a/apps/web/src/api.ts b/apps/web/src/api.ts
+index 07a21de..6f68d3b 100644
+--- a/apps/web/src/api.ts
++++ b/apps/web/src/api.ts
+@@ -1,6 +1,6 @@
+ export async function api<T>(path:string,init?:RequestInit):Promise<T> {
+   const response=await fetch('/api/'+path,init);
+-  if(!response.ok) throw Error((await response.json().catch(()=>({}))).error??'Ошибка запроса');
++  if(!response.ok) throw Object.assign(Error((await response.json().catch(()=>({}))).error??'Ошибка запроса'),{status:response.status});
+   if(response.status===204) return undefined as T;
+   return response.json() as Promise<T>;
+ }
+diff --git a/apps/web/src/features/chart/price-ruler.ts b/apps/web/src/features/chart/price-ruler.ts
+index 9f32f34..cae76ef 100644
+--- a/apps/web/src/features/chart/price-ruler.ts
++++ b/apps/web/src/features/chart/price-ruler.ts
+@@ -15,6 +15,7 @@ export function elapsedLabel(start:number,end:number) {
+ }
+ 
+ export function rangeTurnover(bars:readonly Pick<Bar,'openAt'|'turnover'>[],start:number,end:number) {
++  if(!Number.isFinite(start)||!Number.isFinite(end))return null;
+   const from=Math.min(start,end),to=Math.max(start,end);
+   let total:number|null=null;
+   for(const bar of bars) {
+diff --git a/apps/web/src/main.tsx b/apps/web/src/main.tsx
+index a0da9c8..50df150 100644
+--- a/apps/web/src/main.tsx
++++ b/apps/web/src/main.tsx
+@@ -136,17 +136,27 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
+     let stopped=false;
+     let retry:ReturnType<typeof setTimeout>|undefined;
+     let chartRefresh:ReturnType<typeof setTimeout>|undefined;
++    const bootstrapRequest=new AbortController();
++    let bootstrapDelay=1000;
+     const load=async()=>{
+       try {
+-        const snapshot=await api<Bootstrap>('bootstrap');
++        const snapshot=await api<Bootstrap>('bootstrap',{signal:AbortSignal.any([bootstrapRequest.signal,AbortSignal.timeout(15_000)])});
+         if(stopped) return;
++        bootstrapDelay=1000;
++        setError('');
+         cursor.current=snapshot.cursor;
+         setData(snapshot);
+         setGrid(snapshot.workspace.value.size);
+         setRecent(snapshot.signals);
+         setScreenerSignals([...snapshot.signals,...snapshot.signalAlternatives??[]].sort((a,b)=>b.seq-a.seq));
+         connect(false);
+-      } catch(e) {if(!stopped) setError((e as Error).message);}
++      } catch(e) {
++        if(stopped) return;
++        if(e instanceof Error&&'status' in e&&e.status===401) {onLogout();return;}
++        setError((e as Error).message);
++        retry=setTimeout(()=>void load(),bootstrapDelay);
++        bootstrapDelay=Math.min(30_000,bootstrapDelay*2);
++      }
+     };
+     const connect=(refreshSources=true)=>{
+       if(stopped) return;
+@@ -238,12 +248,12 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
+         chartKey.current='';
+         if(resync) retry=setTimeout(()=>void load(),1000);
+         else if(event.code===1008) {
+-          void api('session').then(()=>{retry=setTimeout(connect,1500);}).catch(onLogout);
++          void api('session').then(()=>{if(!stopped)retry=setTimeout(connect,1500);}).catch(()=>{if(!stopped)onLogout();});
+         } else retry=setTimeout(connect,1500);
+       };
+     };
+     void load();
+-    return ()=>{stopped=true;clearTimeout(retry);clearTimeout(chartRefresh);socket.current?.close();};
++    return ()=>{stopped=true;bootstrapRequest.abort();clearTimeout(retry);clearTimeout(chartRefresh);socket.current?.close();};
+   },[onLogout,receiveAlert]);
+   useEffect(()=>{
+     const ws=socket.current;
+diff --git a/deploy/compose.yaml b/deploy/compose.yaml
+index 1fecc18..6c0dd36 100644
+--- a/deploy/compose.yaml
++++ b/deploy/compose.yaml
+@@ -5,7 +5,7 @@ services:
+     image: postgres:18-bookworm
+     environment:
+       POSTGRES_USER: postgres
+-      POSTGRES_DB: kontur
++      POSTGRES_DB: ${KONTUR_DB_NAME:-kontur}
+       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+       KONTUR_DB_PASSWORD: ${KONTUR_DB_PASSWORD:?Set KONTUR_DB_PASSWORD in .env}
+       KONTUR_DB_NAME: ${KONTUR_DB_NAME:-kontur}
+diff --git a/deploy/init-postgres.sql b/deploy/init-postgres.sql
+index fdcd38c..f9669eb 100644
+--- a/deploy/init-postgres.sql
++++ b/deploy/init-postgres.sql
+@@ -1,3 +1,3 @@
+ \getenv app_password KONTUR_DB_PASSWORD
+ CREATE ROLE kontur LOGIN PASSWORD :'app_password';
+-ALTER DATABASE kontur OWNER TO kontur;
++SELECT format('ALTER DATABASE %I OWNER TO kontur', current_database()) \gexec
+diff --git a/tests/contract/auth.test.ts b/tests/contract/auth.test.ts
+index 3742e8c..43cc178 100644
+--- a/tests/contract/auth.test.ts
++++ b/tests/contract/auth.test.ts
+@@ -8,6 +8,28 @@ let app: ReturnType<typeof createApp> | undefined;
+ afterEach(async () => { await app?.close(); app=undefined; });
+ 
+ describe('private transport', () => {
++  it('revokes an upgrade whose session lookup was already in flight during logout',async()=>{
++    const origin='http://127.0.0.1',token='a'.repeat(64),session={expiresAt:Date.now()+60000,csrf:'test'};
++    let release!:()=>void,started!:()=>void,calls=0;
++    const gate=new Promise<void>(r=>{release=r;}),lookup=new Promise<void>(r=>{started=r;});
++    app=createApp({origin,ownerHash:await hashPassword('test-long-owner-pass'),secureCookie:false,sessions:{
++      saveSession:async()=>{},deleteSession:async()=>{},getSession:async()=>{
++        if(++calls===1){started();await gate;}return session;
++      },
++    }});
++    const url=await app.listen({host:'127.0.0.1',port:0});
++    const ws=new WebSocket(url.replace('http:','ws:')+'/ws',{origin,headers:{cookie:'kontur_session='+token}});
++    const outcome=new Promise<string>(resolve=>{
++      ws.once('open',()=>resolve('opened'));ws.once('error',()=>resolve('denied'));
++      ws.once('unexpected-response',(_request,response)=>{response.resume();resolve('denied');});
++    });
++    try{
++      await lookup;
++      const logout=await app.inject({method:'POST',url:'/api/logout',headers:{origin,cookie:'kontur_session='+token,'x-csrf-token':'test'}});
++      expect(logout.statusCode).toBe(200);release();
++      expect(await outcome).toBe('denied');
++    }finally{release();ws.terminate();}
++  });
+   it('rejects unauthenticated bootstrap and WebSocket upgrades', async () => {
+     app = createApp({origin:'http://127.0.0.1', ownerHash: await hashPassword('test-long-owner-pass'), secureCookie:false});
+     expect((await app.inject('/api/bootstrap')).statusCode).toBe(401);
+diff --git a/tests/e2e/vertical.spec.ts b/tests/e2e/vertical.spec.ts
+index 5d6d3d7..7b099e5 100644
+--- a/tests/e2e/vertical.spec.ts
++++ b/tests/e2e/vertical.spec.ts
+@@ -106,8 +106,9 @@ test('private dashboard renders the replayed Binance signal and candlestick char
+   await checkPriceRuler(page,card.locator('.chart'));
+   await page.getByRole('button',{name:'Настройки',exact:true}).click();
+   await page.getByRole('button',{name:'Горячие клавиши',exact:true}).click();
+-  await page.getByLabel('Горизонтальный луч').press('KeyX');
+-  await expect(page.getByLabel('Горизонтальный луч')).toHaveValue('X');
++  const rayShortcut=page.getByRole('dialog',{name:'Настройки'}).getByRole('textbox',{name:'Горизонтальный луч',exact:true});
++  await rayShortcut.press('KeyX');
++  await expect(rayShortcut).toHaveValue('X');
+   await page.getByRole('dialog',{name:'Настройки'}).getByRole('button',{name:'Закрыть',exact:true}).click();
+   const toolset=card.getByRole('group',{name:'Инструменты рисования'});
+   await toolset.getByRole('button',{name:'Скрыть инструменты'}).click();
+diff --git a/tests/unit/price-ruler.test.ts b/tests/unit/price-ruler.test.ts
+index e01af04..59319bc 100644
+--- a/tests/unit/price-ruler.test.ts
++++ b/tests/unit/price-ruler.test.ts
+@@ -24,3 +24,7 @@ it('sums only real candles inside and including the selected time slots',()=>{
+   expect(rangeTurnover(candles,360_000,360_000)).toBeNull();
+   expect(rangeTurnover(candles,720_000,720_000)).toBe(0);
+ });
++
++it('does not present the entire chart turnover for invalid time coordinates',()=>{
++  expect(rangeTurnover([{openAt:0,turnover:'100'}],NaN,NaN)).toBeNull();
++});
+diff --git a/tests/unit/supervisor-recovery.test.ts b/tests/unit/supervisor-recovery.test.ts
+index 10294a1..a942446 100644
+--- a/tests/unit/supervisor-recovery.test.ts
++++ b/tests/unit/supervisor-recovery.test.ts
+@@ -5,6 +5,7 @@ import type {Adapter,MarketObservation} from '../../apps/server/src/exchanges/ad
+ import {TemporaryRestError} from '../../apps/server/src/exchanges/rest.ts';
+ import type {Engine} from '../../apps/server/src/market/engine.ts';
+ import {supervise} from '../../apps/server/src/market/supervisor.ts';
++import {RuleState} from '../../apps/server/src/market/rule-state.ts';
+ 
+ vi.mock('node:timers/promises',()=>({
+   setTimeout:(ms:number,_value:undefined,{signal}:{signal:AbortSignal})=>new Promise<void>((resolve,reject)=>{
+@@ -15,6 +16,87 @@ vi.mock('node:timers/promises',()=>({
+   }),
+ }));
+ 
++it('marks liquidation coverage incomplete when a replacement connection becomes active',async()=>{
++  vi.useFakeTimers();
++  const stop=new AbortController(),at=Date.now();
++  const item:Instrument={id:'binance:usdt-perp:SOLUSDT',exchange:'binance',symbol:'SOLUSDT',base:'SOL',
++    tickSize:'0.01',qtyStep:'1',price:'1',turnover24h:'9000000',updatedAt:at};
++  const settings=structuredClone(profile);
++  Object.assign(settings.liq,{minimum:'15000',oiPercent:'0',rangePercent:'0'});
++  const rules=new RuleState(at-3600000);
++  rules.consume({kind:'liquidation',instrumentId:item.id,eventAt:at,receivedAt:at,point:{time:at,long:'15000',short:'0'}},settings);
++  const connections:{deliver:(event:MarketObservation)=>void;close():void}[]=[];
++  const adapter:Adapter={exchange:'binance',grouping:{size:1,rotationMs:1000},loadUniverse:async()=>[item],
++    loadHistory:async()=>[],loadFunding:async()=>new Map(),subscribe(_symbols,deliver){
++      let finish!:(reason:string)=>void;
++      const done=new Promise<string>(resolve=>{finish=resolve;});
++      const close=()=>finish('closed');connections.push({deliver,close});
++      return {ready:Promise.resolve(),done,close};
++    }};
++  const gaps:unknown[][]=[];
++  const statuses:SourceState[]=[];
++  const engine={settings:{version:1,value:settings},workspaceRevision:1,
++    readiness:()=>({liq:Number(rules.ready('liq',settings))}),status:(_exchange:string,status:SourceState)=>statuses.push(status),
++    metrics:{queue(){}},drop(){},observe:async(event:MarketObservation)=>rules.consume(event,settings),seedLive:async()=>{},
++    setScanning(){},announceSeed(){},repairRange:()=>null,reset(){},
++    resetLiquidations:async(_exchange:string,time:number)=>rules.resetLiquidations(time),
++    store:{workspace:async()=>({value:{pins:[]}}),saveInstruments:async()=>{},saveBars:async()=>{},
++      groupGap:async(...args:unknown[])=>{gaps.push(args);}},
++  } as unknown as Engine;
++  const task=supervise(adapter,engine,stop.signal);
++  try {
++    await vi.advanceTimersByTimeAsync(0);
++    expect(statuses.at(-1)?.readyByRule?.liq).toBe(1);
++    await vi.advanceTimersByTimeAsync(2100);
++    connections[1].deliver({kind:'liquidation',instrumentId:item.id,eventAt:Date.now(),receivedAt:Date.now(),
++      point:{time:Date.now(),long:'15000',short:'0'}});
++    connections[1].deliver({kind:'trade',instrumentId:item.id,eventAt:Date.now(),receivedAt:Date.now(),tradeId:'switch',
++      source:'aggTrade',quality:'complete',price:'1',qtyBase:'1',quoteTurnover:'1'});
++    await vi.advanceTimersByTimeAsync(2000);
++    expect(statuses.at(-1)?.readyByRule?.liq).toBe(0);
++    expect(gaps).toContainEqual(['binance',expect.any(Number),expect.any(Number),
++      'Смена потока: неполное покрытие ликвидаций',[item.id]]);
++  }finally{stop.abort();await task;vi.useRealTimers();}
++});
++
++it('warms newly subscribed instruments even if recording the handover gap temporarily fails',async()=>{
++  vi.useFakeTimers();
++  const stop=new AbortController(),at=Date.now();
++  const instruments:Instrument[]=['SOLUSDT','OPUSDT'].map(symbol=>({id:'binance:usdt-perp:'+symbol,
++    exchange:'binance',symbol,base:symbol.slice(0,-4),tickSize:'0.01',qtyStep:'1',price:'1',turnover24h:'9000000',updatedAt:at}));
++  const [existing,added]=instruments;
++  let includeAdded=false;
++  const connections:{deliver:(event:MarketObservation)=>void;symbols:string[]}[]=[];
++  const adapter:Adapter={exchange:'binance',grouping:{size:2,rotationMs:Infinity},
++    loadUniverse:async()=>includeAdded?instruments:[existing],loadHistory:async()=>[],loadFunding:async()=>new Map(),
++    subscribe(symbols,deliver){
++      let finish!:(reason:string)=>void;
++      const done=new Promise<string>(resolve=>{finish=resolve;});
++      connections.push({deliver,symbols});
++      return {ready:Promise.resolve(),done,close:()=>finish('closed')};
++    }};
++  const statuses:SourceState[]=[],observed:MarketObservation[]=[];
++  const engine={settings:{version:1,value:profile},workspaceRevision:1,
++    readiness:()=>({volume:0}),status:(_exchange:string,status:SourceState)=>statuses.push(status),
++    metrics:{queue(){}},drop(){},observe:async(event:MarketObservation)=>{observed.push(event);},seedLive:async()=>{},
++    setScanning(){},announceSeed(){},repairRange:()=>null,reset(){},resetLiquidations:async()=>{},
++    store:{workspace:async()=>({value:{pins:[]}}),saveInstruments:async()=>{},saveBars:async()=>{},
++      groupGap:async()=>{throw Error('Temporary gap INSERT failure');}},
++  } as unknown as Engine;
++  const task=supervise(adapter,engine,stop.signal);
++  try {
++    await vi.advanceTimersByTimeAsync(0);
++    includeAdded=true;engine.settings={...engine.settings,version:2};
++    await vi.advanceTimersByTimeAsync(2100);
++    expect(connections[1].symbols).toEqual([existing.symbol,added.symbol]);
++    connections[1].deliver({kind:'trade',instrumentId:added.id,eventAt:Date.now(),receivedAt:Date.now(),tradeId:'new',
++      source:'aggTrade',quality:'complete',price:'1',qtyBase:'1',quoteTurnover:'1'});
++    await vi.advanceTimersByTimeAsync(2000);
++    expect(statuses.at(-1)?.unavailableIds).toEqual([]);
++    expect(observed).toContainEqual(expect.objectContaining({instrumentId:added.id,tradeId:'new'}));
++  }finally{stop.abort();await task;vi.useRealTimers();}
++});
++
+ it('keeps Binance trades live through a failed history request and catalogue refresh',async()=>{
+   vi.useFakeTimers();
+   const stop=new AbortController();
+diff --git a/tools/replay/session.ts b/tools/replay/session.ts
+index 940bb2e..5cbcdc9 100644
+--- a/tools/replay/session.ts
++++ b/tools/replay/session.ts
+@@ -17,7 +17,7 @@ import {z} from 'zod';
+ type Row =
+   | {kind:'profile';at:number;settings:SettingsVersion}
+   | {kind:'seed';at:number;id:string;observedAt:number;bars:Bar[];oi:OiPoint[];scanning:boolean}
+-  | {kind:'gap';at:number;exchange:Exchange;ids?:string[]}
++  | {kind:'gap';at:number;exchange:Exchange;ids?:string[];scope?:'liq'}
+   | {kind:'repair';at:number;id:string;bars:Bar[]}
+   | {kind:'oi-history';at:number;id:string;oi:OiPoint[]}
+   | {kind:'tick';at:number}
+@@ -37,7 +37,7 @@ const rowSchema=z.discriminatedUnion('kind',[
+   z.object({kind:z.literal('seed'),at:timeSchema,id:instrumentSchema,observedAt:timeSchema,bars:z.array(barSchema).max(500),oi:z.array(oiPoint).max(20000),scanning:z.boolean()}),
+   // Old market recordings may still contain rows for the removed scanner.
+   z.object({kind:z.literal('formation-history'),at:timeSchema}),
+-  z.object({kind:z.literal('gap'),at:timeSchema,exchange:exchangeSchema,ids:z.array(instrumentSchema).optional()}),
++  z.object({kind:z.literal('gap'),at:timeSchema,exchange:exchangeSchema,ids:z.array(instrumentSchema).optional(),scope:z.literal('liq').optional()}),
+   z.object({kind:z.literal('repair'),at:timeSchema,id:instrumentSchema,bars:z.array(barSchema).max(500)}),
+   z.object({kind:z.literal('oi-history'),at:timeSchema,id:instrumentSchema,oi:z.array(oiPoint).max(20000)}),
+   z.object({kind:z.literal('tick'),at:timeSchema}),
+@@ -111,7 +111,10 @@ export async function replayTrace(engine:Engine,path:string,speed:number,signal?
+         engine.announceSeed(row.id,row.observedAt);
+         const exchange=row.id.split(':')[0] as Exchange;
+         engine.status(exchange,{state:'live',at:row.at,active:1,selected:1,ready:0,reason:'Повтор живой записи'});
+-      } else if(row.kind==='gap') engine.reset(row.exchange,row.at,row.ids);
++      } else if(row.kind==='gap') {
++        if(row.scope==='liq') await engine.resetLiquidations(row.exchange,row.at,row.ids??[]);
++        else engine.reset(row.exchange,row.at,row.ids);
++      }
+       else if(row.kind==='repair') await engine.restoreBars(row.id,row.bars,row.at);
+       else if(row.kind==='oi-history') await engine.mergeOiHistory(row.id,row.oi);
+       else if(row.kind==='tick') await engine.maintenance(row.at,true);

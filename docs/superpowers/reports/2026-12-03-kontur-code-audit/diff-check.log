@@ -1,0 +1,17 @@
+warning: in the working copy of 'apps/server/src/api/app.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'apps/server/src/market/engine.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'apps/server/src/market/rule-state.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'apps/server/src/market/supervisor.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'apps/server/src/rules/pump.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'apps/server/src/storage/store.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'apps/web/src/api.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'apps/web/src/features/chart/price-ruler.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'apps/web/src/main.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'deploy/compose.yaml', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'deploy/init-postgres.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/acceptance.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tests/contract/auth.test.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tests/e2e/vertical.spec.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tests/unit/price-ruler.test.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tests/unit/supervisor-recovery.test.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tools/replay/session.ts', LF will be replaced by CRLF the next time Git touches it

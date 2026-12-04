@@ -1,4 +1,5 @@
 :root{font-family:Inter,"Segoe UI",system-ui,sans-serif;color:var(--text,#e8eef4);background:var(--page-bg,#0d1218);font-synthesis:none;font-size:14px;color-scheme:dark;--border:var(--line,#2a3642);--panel:var(--surface,#131920);--muted:var(--text-secondary,#9aabbc);--accent:var(--positive,#54dfb5)}
+:root{--chart-gap:4px;--chart-radius:4px}
 *{box-sizing:border-box}
 body{margin:0;min-width:320px}
 button,input,select{font:inherit}
@@ -22,9 +23,9 @@ h1,h2,p{margin:0}
 .segment{background:var(--surface,#10171e);border:1px solid var(--border);padding:3px;gap:2px;border-radius:9px}
 .segment button{border:1px solid transparent;padding:6px 10px;background:transparent}
 .segment button[aria-pressed=true]{background:var(--selected-bg,#22342f);border-color:var(--selected-border,#305648)}
-.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--chart-gap)}
 .tiles.grid-4{grid-template-columns:repeat(2,minmax(0,1fr))}
-.signal-card{min-width:0;background:var(--panel);border:1px solid var(--border);border-radius:11px;overflow:hidden}
+.signal-card{min-width:0;background:var(--panel);border:1px solid var(--border);border-radius:var(--chart-radius);overflow:hidden}
 .card-head{display:flex;justify-content:space-between;align-items:center;min-height:46px;gap:10px;padding:8px 12px}
 .card-head time,footer{white-space:nowrap;color:var(--muted);font-size:11px}
 .identity{display:flex;align-items:center;gap:8px;min-width:0}
@@ -87,7 +88,7 @@ h1,h2,p{margin:0}
 .chart-open-actions button{width:28px;height:28px;padding:0;line-height:1;font-size:16px}
 .instrument-metrics-row{display:flex;padding:7px 16px}
 .expanded-instrument{width:min(1480px,97vw);max-height:96dvh;padding:14px;background:var(--surface,#111820);color:inherit;
-  border:1px solid var(--line-strong,#41525f);border-radius:12px;overflow:auto}
+  border:1px solid var(--line-strong,#41525f);border-radius:var(--chart-radius);overflow:auto}
 .expanded-instrument::backdrop,.settings-dialog::backdrop{background:#05090ed9}
 .expanded-instrument-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
 .expanded-instrument-head h2{margin-bottom:5px}
@@ -159,7 +160,7 @@ h1,h2,p{margin:0}
 .settings-actions{position:sticky;bottom:0;background:var(--surface,#10171e);border-top:1px solid var(--border);padding:12px 0}
 .pin-panel{margin-top:10px;display:grid;gap:8px}
 .pin-panel>label{max-width:300px}
-.inspector{position:fixed;z-index:4;right:16px;top:74px;bottom:16px;width:min(900px,calc(100vw - 32px));overflow:auto;background:var(--surface,#131920);border:1px solid var(--line-strong,#3a4a59);border-radius:12px;box-shadow:0 18px 65px #000b}
+.inspector{position:fixed;z-index:4;right:16px;top:74px;bottom:16px;width:min(900px,calc(100vw - 32px));overflow:auto;background:var(--surface,#131920);border:1px solid var(--line-strong,#3a4a59);border-radius:var(--chart-radius);box-shadow:0 18px 65px #000b}
 .inspector-head{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--border);background:var(--surface-raised,#17212a)}
 .inspector-head h2{font-size:21px}
 .inspector-head span,.inspector-signal>span,.inspector-signal time{color:var(--muted);font-size:12px;margin-top:3px}

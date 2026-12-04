@@ -1,0 +1,53 @@
+{
+  "synthetic": true,
+  "schemas": [
+    "stage1_pump_ad30eae8d63a",
+    "stage1_pump_e379ec8ff1ba"
+  ],
+  "runs": [
+    [
+      {
+        "ruleId": "pump",
+        "marketAt": 1796259600000,
+        "episodeKey": "1796259600000",
+        "evidence": {
+          "price": "130",
+          "method": "candle-median",
+          "percent": "30",
+          "baseline": "400000",
+          "turnover": "1200000",
+          "windowMs": 3600000,
+          "deltaUsdt": "300000",
+          "oiPercent": "3",
+          "reference": "100",
+          "volumeMultiple": "3"
+        },
+        "settingsVersion": 2,
+        "previousAt": null,
+        "count24h": 1
+      }
+    ],
+    [
+      {
+        "ruleId": "pump",
+        "marketAt": 1796259600000,
+        "episodeKey": "1796259600000",
+        "evidence": {
+          "price": "130",
+          "method": "candle-median",
+          "percent": "30",
+          "baseline": "400000",
+          "turnover": "1200000",
+          "windowMs": 3600000,
+          "deltaUsdt": "300000",
+          "oiPercent": "3",
+          "reference": "100",
+          "volumeMultiple": "3"
+        },
+        "settingsVersion": 2,
+        "previousAt": null,
+        "count24h": 1
+      }
+    ]
+  ]
+}

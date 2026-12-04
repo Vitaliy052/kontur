@@ -1,0 +1,43 @@
+{"schema":"stage1_suite_19f22f5dbda0","isolated":true}
+
+ RUN  v4.1.12 C:/Users/Программист/Desktop/scriner
+
+ ❯ tests/integration/vertical.test.ts (1 test | 1 failed) 6827ms
+   × commits a replayed Binance trade before live delivery and fills the snapshot-to-subscribe gap 5032ms
+ ❯ tests/integration/settings.test.ts (1 test | 1 failed) 5696ms
+   × returns 409 for a competing versioned save and keeps existing work 5137ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/settings.test.ts > returns 409 for a competing versioned save and keeps existing work
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/integration/settings.test.ts:11:1
+      9| beforeAll(async()=>{if(!process.env.TEST_DATABASE_URL) throw Error('Se…
+     10| afterAll(async()=>await pool.end());
+     11| it('returns 409 for a competing versioned save and keeps existing work…
+       | ^
+     12|   const {createApp}=await import('../../apps/server/src/api/app.ts');
+     13|   const {Store}=await import('../../apps/server/src/storage/store.ts');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/integration/vertical.test.ts > commits a replayed Binance trade before live delivery and fills the snapshot-to-subscribe gap
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/integration/vertical.test.ts:20:1
+     18| afterEach(async()=>{await app?.close();});
+     19| afterAll(async()=>{await pool.end();});
+     20| it('commits a replayed Binance trade before live delivery and fills th…
+       | ^
+     21|   const db=new Store(pool);
+     22|   const ownerHash=await hashPassword('private-owner-test');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  2 failed | 34 passed (36)
+      Tests  2 failed | 167 passed (169)
+   Start at  10:49:06
+   Duration  102.10s (transform 15.61s, setup 0ms, import 47.78s, tests 123.29s, environment 13ms)
+

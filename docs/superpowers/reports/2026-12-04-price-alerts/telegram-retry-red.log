@@ -1,0 +1,34 @@
+{"schema":"stage1_suite_40ed545c4299","isolated":true}
+
+ RUN  v4.1.12 C:/Users/Программист/Desktop/scriner
+
+ ❯ tests/integration/telegram.test.ts (9 tests | 1 failed) 3663ms
+   × does not send a sixth attempt after a crash consumed the last delivery lease 1127ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/telegram.test.ts > does not send a sixth attempt after a crash consumed the last delivery lease
+AssertionError: expected 'sent' to be 'failed' // Object.is equality
+
+Expected: "failed"
+Received: "sent"
+
+ ❯ tests/integration/telegram.test.ts:109:68
+    107|   const {service,api}=await paired();const id=await event();
+    108|   await pool.query('UPDATE price_alert_events SET telegram_attempts=5,…
+    109|   await expect.poll(async()=>(await delivery(id)).telegram_status).toB…
+       |                                                                    ^
+    110|   expect(api.sends).toHaveLength(0);expect((await service.status()).fa…
+    111| });
+
+Caused by: Error: Matcher did not succeed in time.
+ ❯ tests/integration/telegram.test.ts:109:3
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 8 passed (9)
+   Start at  10:23:42
+   Duration  4.69s (transform 207ms, setup 0ms, import 574ms, tests 3.66s, environment 0ms)
+

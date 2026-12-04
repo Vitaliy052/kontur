@@ -38,5 +38,6 @@ export const workspaceSchema = z.strictObject({
   size:z.union([z.literal(4),z.literal(9)]),
   pins:z.array(instrumentSchema).max(100).refine(a => new Set(a).size===a.length),
   exchanges:z.array(exchangeSchema).max(2).refine(a => new Set(a).size===a.length),
+  marketExchanges:z.array(exchangeSchema).min(1).max(2).refine(a => new Set(a).size===a.length).optional(),
 });
 export type Workspace = z.infer<typeof workspaceSchema>;

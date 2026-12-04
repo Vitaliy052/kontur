@@ -1,6 +1,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import type {Exchange,WatchlistRow} from '../../../../../packages/contracts/src/market.ts';
 import {normalizeSymbolQuery} from '../../../../../packages/contracts/src/symbols.ts';
+import {CopyTicker} from '../../components/CopyTicker.tsx';
 import {chartFrames} from '../../../../../packages/contracts/src/time.ts';
 import type {ChartFrame} from '../../../../../packages/contracts/src/time.ts';
 import type {Chart} from '../../../../../packages/contracts/src/wire.ts';
@@ -154,9 +155,10 @@ export function Watchlist({selected,onSelect,chart,onOpen,initialDepth}:{
     </div>
     <aside className="watch-sidebar">
       <header><h2>Список наблюдения</h2>
-        <select aria-label="Биржа списка наблюдения" value={exchange} onChange={e=>{
-          setExchange(e.target.value as Exchange);scrollTop();
-        }}><option value="binance">Binance</option><option value="bybit">Bybit</option></select>
+        <div className="segment watch-exchanges" role="group" aria-label="Биржа списка наблюдения">
+          {(['binance','bybit'] as const).map(venue=><button type="button" key={venue} aria-pressed={exchange===venue}
+            onClick={()=>{setExchange(venue);scrollTop();}}>{venue==='binance'?'Binance':'Bybit'}</button>)}
+        </div>
       </header>
       <div className="watch-filters">
         <input aria-label="Поиск монеты" placeholder="Поиск монеты" value={query} onChange={e=>{
@@ -187,8 +189,7 @@ export function Watchlist({selected,onSelect,chart,onOpen,initialDepth}:{
             <td className="watch-flag-cell"><button className="watch-flag"
               aria-label={(marked.has(row.id)?'Снять флажок ':'Отметить флажком ')+row.symbol}
               aria-pressed={marked.has(row.id)} onClick={e=>{e.stopPropagation();toggleFavorite(row.id);}}><Flag/></button></td>
-            <td><button className="watch-ticker" aria-current={row.id===selected?'true':undefined}
-              onClick={e=>{e.stopPropagation();onSelect(row.id);}}>{row.symbol.replace(/USDT$/,'')}</button></td>
+            <td><CopyTicker symbol={row.symbol} className="watch-ticker" aria-current={row.id===selected?'true':undefined}>{row.symbol.replace(/USDT$/,'')}</CopyTicker></td>
             <td className={row.priceChange24h===null||row.priceChange24h===0?'':row.priceChange24h>0?'positive':'negative'}>
               {row.priceChange24h===null?'—':signed.format(row.priceChange24h)+'%'}</td>
             <td title={row.trades24h===null?'Биржа не передала число сделок':undefined}>{row.trades24h===null?'—':compact.format(row.trades24h)}</td>

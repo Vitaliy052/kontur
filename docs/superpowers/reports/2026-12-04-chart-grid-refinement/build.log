@@ -1,0 +1,18 @@
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 83 modules transformed.
+
+(!) outDir C:\Users\Программист\Desktop\scriner\.pg\chart-grid-web is not inside project root and will not be emptied.
+Use --emptyOutDir to override.
+
+rendering chunks...
+computing gzip size...
+../../.pg/chart-grid-web/index.html                   0.52 kB │ gzip:   0.31 kB
+../../.pg/chart-grid-web/assets/index-CvFSe08S.css   44.70 kB │ gzip:   9.78 kB
+../../.pg/chart-grid-web/assets/index-B81ladBl.js   544.40 kB │ gzip: 175.17 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 5.41s

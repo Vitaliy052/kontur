@@ -1,0 +1,63 @@
+
+ RUN  v4.1.12 C:/Users/Программист/Desktop/scriner
+
+ ❯ tests/integration/price-alerts.test.ts (11 tests | 2 failed) 7759ms
+   × editing a fired price rearms with a new fresh baseline and respects explicit disable 567ms
+   × enforces active capacity when editing an inactive price implicitly rearms it 987ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/price-alerts.test.ts > editing a fired price rearms with a new fresh baseline and respects explicit disable
+AssertionError: expected { …(8) } to match object { enabled: true, …(2) }
+(5 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "enabled": true,
++   "enabled": false,
+    "triggeredAt": null,
+    "version": 3,
+  }
+
+ ❯ tests/integration/price-alerts.test.ts:143:77
+    141|  try{
+    142|  const alert=await service.create({instrumentId,price:'100'});await se…
+    143|  const edited=await service.update(alert.id,2,{price:'102'});expect(ed…
+       |                                                                             ^
+    144|  await service.observe(trade('103',3));expect((await service.snapshot(…
+    145|  await service.observe(trade('101',4));expect((await service.snapshot(…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/integration/price-alerts.test.ts > enforces active capacity when editing an inactive price implicitly rearms it
+AssertionError: promise resolved "{ …(8) }" instead of rejecting
+
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "createdAt": 0,
++   "enabled": false,
++   "id": "757b505c-fd34-c64c-85ca-5b5690ee5293",
++   "instrumentId": "binance:usdt-perp:BTCUSDT",
++   "price": "101",
++   "telegram": false,
++   "triggeredAt": null,
++   "version": 2,
+  }
+
+ ❯ tests/integration/price-alerts.test.ts:155:58
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 9 passed (11)
+   Start at  10:34:50
+   Duration  9.27s (transform 382ms, setup 0ms, import 1.13s, tests 7.76s, environment 0ms)
+

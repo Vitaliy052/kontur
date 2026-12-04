@@ -1,0 +1,122 @@
+{"schema":"stage1_suite_8c2aa55975a8","isolated":true}
+
+ RUN  v4.1.12 C:/Users/Программист/Desktop/scriner
+
+ ❯ docs/superpowers/reports/2026-12-03-kontur-code-audit/source/tests/unit/supervisor-recovery.test.ts (0 test)
+ ❯ docs/superpowers/reports/2026-12-03-kontur-code-audit/source/tests/unit/liquidation-handover.test.ts (0 test)
+ ❯ tests/integration/settings.test.ts (1 test | 1 failed) 8008ms
+   × returns 409 for a competing versioned save and keeps existing work 7397ms
+ ❯ tests/integration/vertical.test.ts (1 test | 1 failed) 5458ms
+   × commits a replayed Binance trade before live delivery and fills the snapshot-to-subscribe gap 5024ms
+ ❯ docs/superpowers/reports/2026-12-03-kontur-code-audit/source/tests/integration/scaling-baseline.test.ts (0 test)
+ ❯ docs/superpowers/reports/2026-12-03-kontur-code-audit/source/tests/unit/market-read-cache.test.ts (0 test)
+ ❯ docs/superpowers/reports/2026-12-03-kontur-code-audit/source/tests/contract/auth.test.ts (0 test)
+ ❯ docs/superpowers/reports/2026-12-03-kontur-code-audit/source/tests/unit/audit-regressions.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  docs/superpowers/reports/2026-12-03-kontur-code-audit/source/tests/contract/auth.test.ts [ docs/superpowers/reports/2026-12-03-kontur-code-audit/source/tests/contract/auth.test.ts ]
+Error: Cannot find module '../../../../packages/contracts/src/wire.ts' imported from C:/Users/Программист/Desktop/scriner/docs/superpowers/reports/2026-12-03-kontur-code-audit/source/apps/server/src/api/app.ts
+ ❯ docs/superpowers/reports/2026-12-03-kontur-code-audit/source/apps/server/src/api/app.ts:6:1
+      4| import {WebSocketServer,WebSocket} from 'ws';
+      5| import {z} from 'zod';
+      6| import {clientMessage} from '../../../../packages/contracts/src/wire.t…
+       | ^
+      7| import {chartFrames} from '../../../../packages/contracts/src/time.ts';
+      8| import {instrumentSchema} from '../../../../packages/contracts/src/mar…
+ ❯ docs/superpowers/reports/2026-12-03-kontur-code-audit/source/tests/contract/auth.test.ts:2:1
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/8]⎯
+
+ FAIL  docs/superpowers/reports/2026-12-03-kontur-code-audit/source/tests/integration/scaling-baseline.test.ts [ docs/superpowers/reports/2026-12-03-kontur-code-audit/source/tests/integration/scaling-baseline.test.ts ]
+Error: Cannot find module '../../../../packages/contracts/src/market.ts' imported from C:/Users/Программист/Desktop/scriner/docs/superpowers/reports/2026-12-03-kontur-code-audit/source/apps/server/src/market/engine.ts
+ ❯ docs/superpowers/reports/2026-12-03-kontur-code-audit/source/apps/server/src/market/engine.ts:1:1
+      1| import {bucket} from '../../../../packages/contracts/src/market.ts';
+       | ^
+      2| import type {Bar,Exchange,SourceState,Trade} from '../../../../package…
+      3| import type {RuleId,Settings,SettingsVersion} from '../../../../packag…
+ ❯ docs/superpowers/reports/2026-12-03-kontur-code-audit/source/tests/integration/scaling-baseline.test.ts:4:1
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/8]⎯
+
+ FAIL  docs/superpowers/reports/2026-12-03-kontur-code-audit/source/tests/unit/audit-regressions.test.ts [ docs/superpowers/reports/2026-12-03-kontur-code-audit/source/tests/unit/audit-regressions.test.ts ]
+Error: Cannot find module '../../../../packages/contracts/src/market.ts' imported from C:/Users/Программист/Desktop/scriner/docs/superpowers/reports/2026-12-03-kontur-code-audit/source/apps/server/src/market/engine.ts
+ ❯ docs/superpowers/reports/2026-12-03-kontur-code-audit/source/apps/server/src/market/engine.ts:1:1
+      1| import {bucket} from '../../../../packages/contracts/src/market.ts';
+       | ^
+      2| import type {Bar,Exchange,SourceState,Trade} from '../../../../package…
+      3| import type {RuleId,Settings,SettingsVersion} from '../../../../packag…
+ ❯ docs/superpowers/reports/2026-12-03-kontur-code-audit/source/tests/unit/audit-regressions.test.ts:2:1
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/8]⎯
+
+ FAIL  docs/superpowers/reports/2026-12-03-kontur-code-audit/source/tests/unit/liquidation-handover.test.ts [ docs/superpowers/reports/2026-12-03-kontur-code-audit/source/tests/unit/liquidation-handover.test.ts ]
+Error: Cannot find module './decimal.ts' imported from C:/Users/Программист/Desktop/scriner/docs/superpowers/reports/2026-12-03-kontur-code-audit/source/apps/server/src/market/rule-state.ts
+ ❯ docs/superpowers/reports/2026-12-03-kontur-code-audit/source/apps/server/src/market/rule-state.ts:1:1
+      1| import {Decimal} from './decimal.ts';
+       | ^
+      2| import {intervalMs} from '../../../../packages/contracts/src/market.ts…
+      3| import type {Bar} from '../../../../packages/contracts/src/market.ts';
+ ❯ docs/superpowers/reports/2026-12-03-kontur-code-audit/source/tests/unit/liquidation-handover.test.ts:2:1
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/8]⎯
+
+ FAIL  docs/superpowers/reports/2026-12-03-kontur-code-audit/source/tests/unit/market-read-cache.test.ts [ docs/superpowers/reports/2026-12-03-kontur-code-audit/source/tests/unit/market-read-cache.test.ts ]
+Error: Cannot find module '../../../../packages/contracts/src/settings.ts' imported from C:/Users/Программист/Desktop/scriner/docs/superpowers/reports/2026-12-03-kontur-code-audit/source/apps/server/src/storage/store.ts
+ ❯ docs/superpowers/reports/2026-12-03-kontur-code-audit/source/apps/server/src/storage/store.ts:6:1
+      4| import type {Bar,Exchange,Instrument} from '../../../../packages/contr…
+      5| import type {RuleId,Settings,SettingsVersion,Workspace} from '../../..…
+      6| import {settingsSchema} from '../../../../packages/contracts/src/setti…
+       | ^
+      7| import type {Candidate,ChartOiPoint,LiqPoint,OiPoint,Signal} from '../…
+      8| import {createPump} from '../rules/pump.ts';
+ ❯ docs/superpowers/reports/2026-12-03-kontur-code-audit/source/tests/unit/market-read-cache.test.ts:2:1
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/8]⎯
+
+ FAIL  docs/superpowers/reports/2026-12-03-kontur-code-audit/source/tests/unit/supervisor-recovery.test.ts [ docs/superpowers/reports/2026-12-03-kontur-code-audit/source/tests/unit/supervisor-recovery.test.ts ]
+Error: Cannot find module '/docs/superpowers/reports/2026-12-03-kontur-code-audit/source/packages/contracts/src/profile.ts' imported from C:/Users/Программист/Desktop/scriner/docs/superpowers/reports/2026-12-03-kontur-code-audit/source/tests/unit/supervisor-recovery.test.ts
+ ❯ docs/superpowers/reports/2026-12-03-kontur-code-audit/source/tests/unit/supervisor-recovery.test.ts:2:1
+      1| import {expect,it,vi} from 'vitest';
+      2| import {profile} from '../../packages/contracts/src/profile.ts';
+       | ^
+      3| import type {Instrument,SourceState} from '../../packages/contracts/sr…
+      4| import type {Adapter,MarketObservation} from '../../apps/server/src/ex…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/8]⎯
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/settings.test.ts > returns 409 for a competing versioned save and keeps existing work
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/integration/settings.test.ts:11:1
+      9| beforeAll(async()=>{if(!process.env.TEST_DATABASE_URL) throw Error('Se…
+     10| afterAll(async()=>await pool.end());
+     11| it('returns 409 for a competing versioned save and keeps existing work…
+       | ^
+     12|   const {createApp}=await import('../../apps/server/src/api/app.ts');
+     13|   const {Store}=await import('../../apps/server/src/storage/store.ts');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/8]⎯
+
+ FAIL  tests/integration/vertical.test.ts > commits a replayed Binance trade before live delivery and fills the snapshot-to-subscribe gap
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/integration/vertical.test.ts:20:1
+     18| afterEach(async()=>{await app?.close();});
+     19| afterAll(async()=>{await pool.end();});
+     20| it('commits a replayed Binance trade before live delivery and fills th…
+       | ^
+     21|   const db=new Store(pool);
+     22|   const ownerHash=await hashPassword('private-owner-test');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/8]⎯
+
+
+ Test Files  8 failed | 29 passed (37)
+      Tests  2 failed | 139 passed (141)
+   Start at  09:14:39
+   Duration  23.16s (transform 17.42s, setup 0ms, import 48.48s, tests 51.05s, environment 13ms)
+

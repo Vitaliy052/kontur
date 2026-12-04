@@ -1,0 +1,7 @@
+[
+  { state: 'active', count: 1 },
+  { state: 'idle', count: 3 },
+  { state: null, count: 1 }
+]
+[ { levels: 0 } ]
+[ { bot_identified: false, chat_bound: false } ]

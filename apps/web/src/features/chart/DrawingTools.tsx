@@ -1,18 +1,22 @@
 import {createContext,useCallback,useContext,useEffect,useRef,useState} from 'react';
 import type {ReactNode} from 'react';
 import {api,mutation} from '../../api.ts';
+import {PriceAlertEditor,PriceAlertList,usePriceAlerts} from '../price-alerts/PriceAlerts.tsx';
 import {MarketChart} from './MarketChart.tsx';
 import type {MarketChartProps} from './MarketChart.tsx';
 import {hotkeyLabel,toolLabels,tools,usableKey} from './annotations.ts';
 import {chartPalettes,useTheme} from '../../theme.tsx';
-import type {Annotation,Coordinate,Drawing,DrawingColor,DrawingTool} from './annotations.ts';
+import type {Annotation,Coordinate,Drawing,DrawingColor} from './annotations.ts';
 
 const empty:Drawing[]=[];
 const chartShortcutDefaults={gridZoom:'KeyZ',signalMarkers:'KeyM'} as const;
 const chartShortcutLabels={gridZoom:'Общий масштаб графиков',signalMarkers:'Метки сигналов в скринере'} as const;
 type ChartShortcut=keyof typeof chartShortcutDefaults;
 const chartShortcuts=Object.keys(chartShortcutDefaults) as ChartShortcut[];
-const shortcuts=[...tools,...chartShortcuts] as const;
+const chartTools=[...tools,'priceAlert'] as const;
+type ChartTool=typeof chartTools[number];
+const chartToolLabels={...toolLabels,priceAlert:'Сигнальный уровень'};
+const shortcuts=[...chartTools,...chartShortcuts] as const;
 type Shortcut=typeof shortcuts[number];
 type ShortcutKeys=Partial<Record<Shortcut,string>>;
 const DrawingContext=createContext<{
@@ -122,7 +126,7 @@ export function ChartHotkeySettings() {
     <div className="section-title"><h2>Горячие клавиши</h2></div>
     <p>Выбери поле и нажми букву или цифру. Backspace очищает назначение.</p>
     <div className="fields">{shortcuts.map(tool=><label key={tool}>
-      {tool==='gridZoom'||tool==='signalMarkers'?chartShortcutLabels[tool]:toolLabels[tool]}
+      {tool==='gridZoom'||tool==='signalMarkers'?chartShortcutLabels[tool]:chartToolLabels[tool]}
       <input readOnly value={keys[tool]?hotkeyLabel(keys[tool]):''} placeholder="Не назначена"
         onKeyDown={event=>{
           if(event.ctrlKey||event.metaKey||event.altKey||event.shiftKey) return;
@@ -132,7 +136,7 @@ export function ChartHotkeySettings() {
   </section>;
 }
 
-const symbols:Record<DrawingTool,string>={ray:'→',trend:'╱',rectangle:'▭'};
+const symbols:Record<ChartTool,string>={ray:'→',trend:'╱',rectangle:'▭',priceAlert:'┄'};
 
 export function DrawingChart({id,...props}:{id:string}&Omit<MarketChartProps,'drawings'|'draft'|'onPoint'|'onRemove'|'onEdit'|'tools'>) {
   const {theme}=useTheme();
@@ -140,10 +144,14 @@ export function DrawingChart({id,...props}:{id:string}&Omit<MarketChartProps,'dr
   const neutralLabel=theme==='light'?'Тёмный цвет':'Белый цвет';
   const {drawings,load,add,remove,edit,keys,color,choose,collapsed,toggle}=useContext(DrawingContext)!;
   const rows=drawings[id]??empty;
+  const priceAlerts=usePriceAlerts();
+  const levels=priceAlerts.alerts.filter(alert=>alert.instrumentId===id);
+  const [levelPrice,setLevelPrice]=useState<string>();
+  const [levelsOpen,setLevelsOpen]=useState(false);
   const panel=useRef<HTMLDivElement>(null);
   const saving=useRef(false);
   const deleting=useRef(new Set<string>());
-  const [mode,setMode]=useState<DrawingTool>();
+  const [mode,setMode]=useState<ChartTool>();
   const [pending,setPending]=useState<Coordinate>();
   const [error,setError]=useState('');
   useEffect(()=>{
@@ -151,7 +159,7 @@ export function DrawingChart({id,...props}:{id:string}&Omit<MarketChartProps,'dr
     void load(id).catch(error=>{if(active) setError(error.message);});
     return ()=>{active=false;};
   },[load,id]);
-  const select=useCallback((next?:DrawingTool)=>{
+  const select=useCallback((next?:ChartTool)=>{
     setMode(next);setPending(undefined);setError('');
   },[]);
   useEffect(()=>{
@@ -163,7 +171,7 @@ export function DrawingChart({id,...props}:{id:string}&Omit<MarketChartProps,'dr
       if(!chart) return;
       const hovered=document.querySelector('[data-drawing-chart]:hover');
       if(hovered?hovered!==chart:!chart.contains(document.activeElement)) return;
-      const next=tools.find(tool=>keys[tool]===event.code);
+      const next=chartTools.find(tool=>keys[tool]===event.code);
       if(next||event.key==='Escape'&&mode) {
         event.preventDefault();select(next);
       }
@@ -193,25 +201,29 @@ export function DrawingChart({id,...props}:{id:string}&Omit<MarketChartProps,'dr
   }
   function place(point:Coordinate) {
     if(!mode) return;
-    if(mode==='ray') void save({kind:'ray',from:point,color});
+    if(mode==='priceAlert'){setLevelPrice(point.price);select();}
+    else if(mode==='ray') void save({kind:'ray',from:point,color});
     else if(!pending) setPending(point);
     else if(pending.time!==point.time&&(mode!=='rectangle'||Number(pending.price)!==Number(point.price))) {
       void save({kind:mode,from:pending,to:point,color});
     }
   }
-  return <MarketChart {...props} drawings={rows} draft={mode?{kind:mode,from:pending,color}:undefined}
+  return <MarketChart {...props} priceAlerts={levels} drawings={rows} draft={mode&&mode!=='priceAlert'?{kind:mode,from:pending,color}:undefined}
       onPoint={mode?place:undefined} onRemove={drawing=>void erase(drawing)} onEdit={update} tools={<>
       <div className="drawing-tools" role="group" aria-label="Инструменты рисования" ref={panel}>
         <button type="button" aria-label={collapsed?'Показать инструменты':'Скрыть инструменты'} aria-expanded={!collapsed}
           title={collapsed?'Показать инструменты':'Скрыть инструменты'} onClick={toggle}>{collapsed?'›':'‹'}</button>
         {!collapsed&&<>
-          {tools.map(tool=><button type="button" key={tool} aria-label={toolLabels[tool]} aria-pressed={mode===tool}
-            title={toolLabels[tool]+(keys[tool]?' · '+hotkeyLabel(keys[tool]):'')} onClick={()=>select(mode===tool?undefined:tool)}>{symbols[tool]}</button>)}
+          {chartTools.map(tool=><button type="button" key={tool} aria-label={chartToolLabels[tool]} aria-pressed={mode===tool}
+            title={chartToolLabels[tool]+(keys[tool]?' · '+hotkeyLabel(keys[tool]):'')} onClick={()=>select(mode===tool?undefined:tool)}>{symbols[tool]}</button>)}
+          <button type="button" aria-label="Ценовые уровни" title="Ценовые уровни" onClick={()=>setLevelsOpen(true)}>≡{levels.length||''}</button>
           {(['white','indigo'] as const).map(choice=><button type="button" className="drawing-color" key={choice}
             aria-label={choice==='white'?neutralLabel:'Фиолетовый цвет'} title={choice==='white'?neutralLabel:'Фиолетовый цвет'}
             aria-pressed={color===choice} onClick={()=>choose(choice)}><span style={{background:drawingColors[choice]}}/></button>)}
         </>}
       </div>
+      {levelPrice!==undefined&&<PriceAlertEditor instrumentId={id} initialPrice={levelPrice} historical={props.eventAt!==undefined} onClose={()=>setLevelPrice(undefined)}/>}
+      {levelsOpen&&<PriceAlertList instrumentId={id} onClose={()=>setLevelsOpen(false)}/>}
       {error&&<div className="drawing-hint error" role="alert">{error}</div>}
     </>}/>;
 }

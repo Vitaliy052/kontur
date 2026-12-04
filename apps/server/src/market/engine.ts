@@ -16,6 +16,9 @@ import type {ArchiveSource,NativeChartSource} from './chart-history.ts';
 import {frameBucket,frameMs} from '../../../../packages/contracts/src/time.ts';
 import type {ChartFrame} from '../../../../packages/contracts/src/time.ts';
 
+import type {PriceAlertService} from '../price-alerts/service.ts';
+import {preferChartBar} from '../../../../packages/contracts/src/chart-bars.ts';
+
 type InstrumentState = {
   candles:CandleSeries; episode:number|null; baseline:ReturnType<typeof volumeBaseline>; baselineAt:number;
   rules:RuleState; scanning:boolean; pumpBlocked:boolean;
@@ -32,6 +35,7 @@ export class Engine {
   readonly sources:Partial<Record<Exchange,SourceState>>={};
   readonly store:Store;
   readonly metrics=new MarketMetrics();
+  priceAlerts?:PriceAlertService;
   settings:SettingsVersion;
   workspaceRevision=0;
   private states=new Map<string,InstrumentState>();
@@ -119,12 +123,14 @@ export class Engine {
     });
   }
   drop(id:string) {
+    this.priceAlerts?.reset([id]);
     this.states.delete(id);
     const pending=this.barOutput.get(id);
     if(pending) clearTimeout(pending.timer);
     this.barOutput.delete(id);
   }
   reset(exchange:Exchange,at:number,ids?:string[]) {
+    this.priceAlerts?.reset(ids??exchange);
     this.trace?.write({kind:'gap',at,exchange,ids});
     const affected=ids?new Set(ids):undefined;
     for(const [id,state] of this.states) if(id.startsWith(exchange+':')&&(!affected||affected.has(id))) {
@@ -137,6 +143,12 @@ export class Engine {
       const pump=this.pumps.get(id);
       if(pump) this.pumps.set(id,{...pump,coverageGap:true});
     }
+  }
+  resetLiquidations(exchange:Exchange,at:number,ids:string[]) {
+    return this.serial(async ()=>{
+      this.trace?.write({kind:'gap',at,exchange,ids,scope:'liq'});
+      for(const id of ids) if(id.startsWith(exchange+':')) this.states.get(id)?.rules.resetLiquidations(at);
+    });
   }
   clearOutput() {
     this.metrics.close();
@@ -160,8 +172,7 @@ export class Engine {
     const live=frame==='3m'?state?.candles.chart(limit,until)??[]:[];
     const byTime=new Map(saved.map(bar=>[bar.openAt,bar]));
     for(const bar of live) {
-      const stored=byTime.get(bar.openAt);
-      if(bar.quality!=='partial'||!stored?.final||stored.quality==='partial') byTime.set(bar.openAt,bar);
+      byTime.set(bar.openAt,preferChartBar(byTime.get(bar.openAt),bar));
     }
     const eligible=instrument?.status==='trading';
     const page=archive?(frame==='3m'
@@ -222,6 +233,7 @@ export class Engine {
     });
   }
   private async process(input:MarketObservation) {
+    if(input.kind==='trade') await this.priceAlerts?.observe(input);
     const state=this.states.get(input.instrumentId);
     if(!state) return;
     if(input.kind==='trade') {
@@ -256,7 +268,11 @@ export class Engine {
     if(!bars.length) return false;
     for(const bar of bars) this.publish(trade.instrumentId,bar);
     const closed=bars.filter(bar=>bar.final);
-    if(closed.length) await this.store.saveBars(trade.instrumentId,closed);
+    if(closed.length) {
+      await this.store.saveBars(trade.instrumentId,closed);
+      // Late trades can correct the preceding baseline without rolling this candle.
+      state.baselineAt=-1;
+    }
     const current=state.candles.current;
     if(!current || current.openAt!==bucket(trade.eventAt)) return false;
     if(current.quality==='partial'||!state.scanning) return !late;

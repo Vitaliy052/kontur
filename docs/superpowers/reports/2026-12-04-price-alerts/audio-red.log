@@ -1,0 +1,24 @@
+
+ RUN  v4.1.12 C:/Users/Программист/Desktop/scriner
+
+ ❯ tests/unit/notification-audio.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/notification-audio.test.ts [ tests/unit/notification-audio.test.ts ]
+Error: Cannot find module '../../apps/web/src/notification-audio.ts' imported from C:/Users/Программист/Desktop/scriner/tests/unit/notification-audio.test.ts
+ ❯ tests/unit/notification-audio.test.ts:2:1
+      1| import {expect,it,vi} from 'vitest';
+      2| import {notificationSounds,playTone} from '../../apps/web/src/notifica…
+       | ^
+      3|
+      4| it('honours silence and scales amplitude independently of the selected…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  10:20:28
+   Duration  613ms (transform 75ms, setup 0ms, import 0ms, tests 0ms, environment 0ms)
+

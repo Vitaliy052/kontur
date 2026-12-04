@@ -5,6 +5,7 @@ import type {Exchange} from '../../../../../packages/contracts/src/market.ts';
 import type {MarketFilters,RuleId,SettingsVersion,Settings as Model} from '../../../../../packages/contracts/src/settings.ts';
 import {api,mutation} from '../../api.ts';
 import {ChartHotkeySettings} from '../chart/DrawingTools.tsx';
+import {PriceAlertSettings} from '../price-alerts/PriceAlerts.tsx';
 import {SignalAlertSettings} from '../screener/SignalAlerts.tsx';
 import type {SignalAlerts} from '../screener/SignalAlerts.tsx';
 import {AppearanceSettings} from '../../theme.tsx';
@@ -168,13 +169,13 @@ function SettingsForm({initial,csrf,onSaved,signalAlerts,hiddenRules,onToggleRul
       <div className="fields"><label>В скринере
         <input required type="number" min={screenerChartDepth.min} max={screenerChartDepth.max} value={cardDepth}
           onChange={event=>setCardDepth(event.target.value)}/>
-      </label><label>В списке наблюдения
+      </label><label>В расширенных графиках
         <input required type="number" min={watchlistChartDepth.min} max={watchlistChartDepth.max} value={watchlistDepth}
           onChange={event=>setWatchlistDepth(event.target.value)}/>
       </label></div>
       {chartControls}
     </section>}
-    {category==='alerts'&&<SignalAlertSettings alerts={signalAlerts}/>}
+    {category==='alerts'&&<><SignalAlertSettings alerts={signalAlerts}/><PriceAlertSettings/></>}
     {category==='hotkeys'&&<ChartHotkeySettings/>}
     {category==='signals'&&<><section className="settings-block">
       <h2>Показывать в скринере</h2>

@@ -30,7 +30,7 @@ async function checkPriceRuler(page:Page,chart:Locator) {
   await expect(ruler).toHaveCount(0);
 }
 
-test('ruler includes both selected candles in the turnover and leaves chart padding empty',async({page})=>{
+test('ruler includes selected contiguous candles and leaves missing history and chart padding unknown',async({page})=>{
   const now=Date.now(),frame='3m',step=frameMs(frame),at=frameBucket(now,frame);
   const id='binance:usdt-perp:TURNSUSDT';
   const bars=[[0,'1000'],[1,'2000'],[3,'5000']].map(([slot,turnover])=>({openAt:at-(4-Number(slot))*step,
@@ -79,7 +79,7 @@ test('ruler includes both selected candles in the turnover and leaves chart padd
   const y=area.y+area.height*.37,padding=right+(right-middle)*1.5;
   const ruler=dialog.getByTestId('price-ruler');
   const turnover=ruler.locator('span').last();
-  for(const [from,to,amount] of [[left,left,'1K'],[middle,right,'7K'],[right,left,'8K'],[padding,padding,'—']] as const){
+  for(const [from,to,amount] of [[left,left,'1K'],[left,middle,'3K'],[middle,right,'—'],[right,left,'—'],[right,right,'5K'],[padding,padding,'—']] as const){
     await page.mouse.move(from,y);
     await page.mouse.down({button:'middle'});
     await page.mouse.move(to,y-10);
@@ -106,8 +106,9 @@ test('private dashboard renders the replayed Binance signal and candlestick char
   await checkPriceRuler(page,card.locator('.chart'));
   await page.getByRole('button',{name:'Настройки',exact:true}).click();
   await page.getByRole('button',{name:'Горячие клавиши',exact:true}).click();
-  await page.getByLabel('Горизонтальный луч').press('KeyX');
-  await expect(page.getByLabel('Горизонтальный луч')).toHaveValue('X');
+  const rayShortcut=page.getByRole('dialog',{name:'Настройки'}).getByRole('textbox',{name:'Горизонтальный луч',exact:true});
+  await rayShortcut.press('KeyX');
+  await expect(rayShortcut).toHaveValue('X');
   await page.getByRole('dialog',{name:'Настройки'}).getByRole('button',{name:'Закрыть',exact:true}).click();
   const toolset=card.getByRole('group',{name:'Инструменты рисования'});
   await toolset.getByRole('button',{name:'Скрыть инструменты'}).click();

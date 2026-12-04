@@ -5,7 +5,7 @@ import type {ChartFrame} from '../../../../../packages/contracts/src/time.ts';
 import type {RuleId} from '../../../../../packages/contracts/src/settings.ts';
 import {DrawingChart} from './DrawingTools.tsx';
 import type {SharedChartZoom} from './MarketChart.tsx';
-import {fetchChartArchive,mergeChartBars,mergeChartOi,signalBars} from './chart-data.ts';
+import {fetchChartArchive,mergeChartBars,mergeChartOi,mergeChartSnapshot,signalBars,needsChartHistory} from './chart-data.ts';
 import {useChartHistory} from './use-chart-history.ts';
 import {useChartFallback,useFallbackBars,useInstrumentQuote} from './use-chart-fallback.tsx';
 import {useOiArchive} from './use-oi-archive.ts';
@@ -28,15 +28,15 @@ export function ScreenerChart({id,chart,signals,hiddenRules,frame='3m',withOi=fa
   const fallback=useChartFallback(id,frame,at===undefined,frame==='3m'&&quoteFeed.rest);
   const snapshot=chart?.bars??empty;
   const windowBars=cardDepth??(overview?96:60);
-  const needsHistory=at!==undefined||frame!=='3m'||snapshot.length<windowBars;
+  const needsHistory=at!==undefined||frame!=='3m'||needsChartHistory(snapshot,frame,windowBars,Math.max(Date.now(),quoteFeed.quote?.at??0));
   const historyDepth=frame==='3m'?100:recentChartFrames.includes(frame)?recentChartDepth:200;
   const initial=useChartHistory(id,frame,Math.max(historyDepth,windowBars),
     needsHistory&&(at!==undefined||frame!=='3m'||chart!==undefined||overview||cardDepth!==undefined&&fallback.degraded),withOi,!fallback.degraded,at,archiveDays);
   const fetched=initial?.chart?.bars??empty;
   const current=useMemo(()=>{
     if(at!==undefined)return signalBars(fetched,[],at,frame);
-    return frame==='3m'?mergeChartBars(fetched,snapshot):fetched;
-  },[frame,fetched,snapshot,at]);
+    return frame==='3m'?mergeChartSnapshot(initial?.chart,snapshot,frame):fetched;
+  },[frame,fetched,snapshot,at,initial?.chart]);
   const archived=useMemo(()=>history?.bars.length?mergeChartBars(history.bars,current):current,[history?.bars,current]);
   const bars=useFallbackBars(archived,frame,fallback.bars,at===undefined?quoteFeed.quote:undefined,initial?.chart?.history?.asOf);
   const backfill=useOiArchive(id,frame,withOi?bars[0]?.openAt:undefined,at);
@@ -77,6 +77,7 @@ export function ScreenerChart({id,chart,signals,hiddenRules,frame='3m',withOi=fa
     {initial?.unavailable?'История временно недоступна':initial?.chart?'Свечей пока нет':'Загружаю свечи…'}
   </div>;
   return <DrawingChart id={id} bars={bars} signals={markers} tickSize={initial?.chart?.tickSize??chart?.tickSize}
+    historyUnavailable={initial?.unavailable}
     frame={frame} windowBars={windowBars} fitInitialWindow={cardDepth!==undefined} eventAt={at}
     onEarlier={earlier} onZoomOut={history?undefined:earlier}
     expanded={withOi} oi={oi} sharedZoom={sharedZoom}/>;

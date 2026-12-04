@@ -1,0 +1,6 @@
+[
+  {
+    quoted_ddl: 'ALTER DATABASE kontur_scaling_test_1796325848781 OWNER TO kontur'
+  }
+]
+owner-health 200

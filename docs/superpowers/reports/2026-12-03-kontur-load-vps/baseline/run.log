@@ -1,0 +1,7 @@
+Unchanged code: 16 accepted, connection 17 rejected with HTTP 503
+{"clients":1,"deliveryP95":1.2463,"cpu":8.705418665716053,"rssMB":164.26953125,"historyP95":350.6319000000003,"failures":[]}
+{"clients":16,"deliveryP95":2.908,"cpu":16.578357349045728,"rssMB":167.29296875,"historyP95":605.703499999996,"failures":[]}
+{"clients":50,"deliveryP95":4.4788,"cpu":23.185349352649624,"rssMB":167.45703125,"historyP95":517.2477999999974,"failures":[]}
+{"clients":100,"deliveryP95":6.9502,"cpu":35.788776814250824,"rssMB":169.3359375,"historyP95":589.2065999999904,"failures":[]}
+{"clients":150,"deliveryP95":12.0118,"cpu":49.54799378980814,"rssMB":172.88671875,"historyP95":513.9923999999883,"failures":[]}
+{"clients":300,"deliveryP95":25.2073,"cpu":86.90781984507257,"rssMB":181.65625,"historyP95":381.39949999999953,"failures":[]}

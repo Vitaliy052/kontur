@@ -1,0 +1,9 @@
+
+ RUN  v4.1.12 C:/Users/Программист/Desktop/scriner
+
+
+ Test Files  4 passed (4)
+      Tests  11 passed (11)
+   Start at  10:23:47
+   Duration  5.18s (transform 1.72s, setup 0ms, import 5.05s, tests 5.28s, environment 1ms)
+

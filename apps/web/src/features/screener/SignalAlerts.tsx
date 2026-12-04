@@ -3,22 +3,17 @@ import type {RuleId} from '../../../../../packages/contracts/src/settings.ts';
 import type {Signal} from '../../../../../packages/contracts/src/wire.ts';
 import {ruleLabels} from '../settings/Settings.tsx';
 import './signal-alerts.css';
+import {notificationSounds as sounds,playTone,type NotificationSound} from '../../notification-audio.ts';
+import {CopyTicker} from '../../components/CopyTicker.tsx';
+import {VolumeSlider} from '../../components/VolumeSlider.tsx';
 
 const colors={amber:'Янтарь',mint:'Мята',sky:'Небо',lilac:'Сирень'} as const;
-const sounds={
-  double:{label:'Двойной тон',wave:'sine',notes:[[660,0,.085],[880,.1,.13]]},
-  bell:{label:'Колокольчик',wave:'sine',notes:[[1046,0,.19],[1568,.02,.1]]},
-  single:{label:'Один тон',wave:'triangle',notes:[[520,0,.15]]},
-  rising:{label:'Три ноты вверх',wave:'sine',notes:[[523.25,0,.2],[659.25,.17,.2],[783.99,.34,.38]]},
-  chimes:{label:'Перезвон',wave:'sine',notes:[[987.77,0,.23],[739.99,.14,.24],[880,.32,.23],[659.25,.49,.29]]},
-  falling:{label:'Мягкий спуск',wave:'triangle',notes:[[659.25,0,.31],[440,.26,.38]]},
-} as const;
 type Color=keyof typeof colors;
-type Sound=keyof typeof sounds;
-type Preferences={sound:Sound|'off';color:Color};
+type Sound=NotificationSound;
+type Preferences={sound:Sound|'off';color:Color;volume:number};
 type Highlight={seq:number;startedAt:number};
 const storageKey='kontur.signalAlerts';
-const defaults:Preferences={sound:'double',color:'amber'};
+const defaults:Preferences={sound:'double',color:'amber',volume:1};
 const highlightMs=7000;
 const soundInterval=600;
 
@@ -27,31 +22,11 @@ function readPreferences():Preferences {
     const value=JSON.parse(localStorage.getItem(storageKey)??'null') as Partial<Preferences>|null;
     const sound=value?.sound,color=value?.color;
     return {sound:typeof sound==='string'&&(sound==='off'||Object.hasOwn(sounds,sound))?sound:defaults.sound,
-      color:typeof color==='string'&&Object.hasOwn(colors,color)?color:defaults.color};
+      color:typeof color==='string'&&Object.hasOwn(colors,color)?color:defaults.color,
+      volume:typeof value?.volume==='number'&&Number.isFinite(value.volume)?Math.max(0,Math.min(1,value.volume)):defaults.volume};
   }catch{return defaults;}
 }
 
-function play(context:AudioContext,sound:Sound) {
-  const {wave,notes}=sounds[sound];
-  const base=context.currentTime+.01;
-  let durationMs=0;
-  for(const [frequency,offset,duration] of notes) {
-    const start=base+offset,end=start+duration;
-    durationMs=Math.max(durationMs,(offset+duration)*1000+10);
-    const oscillator=context.createOscillator();
-    const gain=context.createGain();
-    oscillator.type=wave;
-    oscillator.frequency.value=frequency;
-    gain.gain.setValueAtTime(.0001,start);
-    gain.gain.exponentialRampToValueAtTime(.06,start+.012);
-    gain.gain.exponentialRampToValueAtTime(.0001,end);
-    oscillator.connect(gain).connect(context.destination);
-    oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};
-    oscillator.start(start);
-    oscillator.stop(end);
-  }
-  return durationMs;
-}
 
 export function useSignalAlerts(visible:string[],active:boolean,hiddenRules:ReadonlySet<RuleId>,background=false,exchange='all') {
   const [preferences,setPreferences]=useState(readPreferences);
@@ -63,13 +38,13 @@ export function useSignalAlerts(visible:string[],active:boolean,hiddenRules:Read
   const nextSound=useRef(0);
   const receive=useCallback((signal:Signal)=>{pending.current.push(signal);},[]);
   const dismiss=useCallback((seq:number)=>setNotifications(prior=>prior.filter(signal=>signal.seq!==seq)),[]);
-  const sound=useCallback((required=false)=>{
+  const sound=useCallback(()=>{
     const startedAt=performance.now(),audio=context.current;
-    const choice=preferences.sound==='off'?(required?defaults.sound:undefined):preferences.sound;
-    if(choice&&choice!=='off'&&audio?.state==='running'&&startedAt>=nextSound.current) {
-      nextSound.current=startedAt+Math.max(soundInterval,play(audio,choice));
+    const choice=preferences.sound;
+    if(choice!=='off'&&preferences.volume>0&&audio?.state==='running'&&startedAt>=nextSound.current) {
+      nextSound.current=startedAt+Math.max(soundInterval,playTone(audio,choice,preferences.volume));
     }
-  },[preferences.sound]);
+  },[preferences.sound,preferences.volume]);
   const highlight=useCallback((keys:string[],seq:number)=>{
     const startedAt=performance.now();
     setHighlights(prior=>new Map([...prior,...keys.map(key=>[key,{seq,startedAt}] as const)]));
@@ -122,7 +97,7 @@ export function useSignalAlerts(visible:string[],active:boolean,hiddenRules:Read
         (exchange==='all'||signal.instrumentId.startsWith(exchange+':')));
       if(hits.length) {
         setNotifications(prior=>[...prior,...hits].slice(-3));
-        sound(true);
+        sound();
       }
       return;
     }
@@ -146,7 +121,7 @@ export function useSignalAlerts(visible:string[],active:boolean,hiddenRules:Read
   return {preferences,setPreferences,soundReady,enableSound,receive,highlights,highlight,notifications,dismiss,
     preview:async(sound:Sound)=>{
       if(!await enableSound()||!context.current) return false;
-      play(context.current,sound);
+      playTone(context.current,sound,preferences.volume);
       return true;
     },
   };
@@ -168,13 +143,13 @@ function SignalToast({signal,color,onOpen,onDismiss}:{signal:Signal;color:Color;
     const timer=setTimeout(()=>onDismiss(signal.seq),8000);
     return ()=>clearTimeout(timer);
   },[hovered,focused,onDismiss,signal.seq]);
-  return <button type="button" className="signal-toast" data-signal-color={color} onClick={onOpen}
+  return <div className="signal-toast-wrap"><button type="button" className="signal-toast" data-signal-color={color} onClick={onOpen}
     onMouseEnter={()=>setHovered(true)} onMouseLeave={()=>setHovered(false)} onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)}
     aria-label={`${signal.instrumentId.split(':')[2]} · ${ruleLabels[signal.ruleId]}. Открыть скринер`}>
     <span className="signal-toast-icon" aria-hidden="true">⌁</span>
     <span className="signal-toast-copy"><strong>{signal.instrumentId.split(':')[2]}</strong><span>{ruleLabels[signal.ruleId]}</span></span>
     <span className="signal-toast-arrow" aria-hidden="true">↗</span>
-  </button>;
+  </button><span className="signal-toast-ticker"><CopyTicker symbol={signal.instrumentId.split(':')[2]}/></span></div>;
 }
 
 export function SignalNotifications({alerts,onOpen}:{alerts:SignalAlerts;onOpen:()=>void}) {
@@ -200,6 +175,9 @@ export function SignalAlertSettings({alerts}:{alerts:SignalAlerts}) {
           {Object.entries(sounds).map(([key,sound])=><option value={key} key={key}>{sound.label}</option>)}
           <option value="off">Без звука в скринере</option>
         </select>
+      </label><label>Громкость скринера · {Math.round(preferences.volume*100)}%
+        <VolumeSlider label="Громкость скринера" value={preferences.volume*100}
+          onChange={value=>setPreferences(prev=>({...prev,volume:value/100}))}/>
       </label></div>
       <button type="button" disabled={preferences.sound==='off'} onClick={()=>{
         if(preferences.sound!=='off') void preview(preferences.sound).then(played=>setPreviewError(!played));

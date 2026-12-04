@@ -1,0 +1,37 @@
+
+Running 1 test using 1 worker
+
+
+(node:22264) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[1/1] tests\e2e\volume-slider.spec.ts:4:1 › both volume tracks end at the thumb centres at zero and one hundred
+  1) tests\e2e\volume-slider.spec.ts:4:1 › both volume tracks end at the thumb centres at zero and one hundred 
+
+    Error: expect(locator).toHaveCount(expected) failed
+
+    Locator:  locator('.volume-slider')
+    Expected: 2
+    Received: 0
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveCount" locator('.volume-slider') with timeout 5000ms
+      - waiting for locator('.volume-slider')
+        13 × locator resolved to 0 elements
+           - unexpected value "0"
+
+
+      19 |   await page.getByRole('button',{name:'Уведомления',exact:true}).click();
+      20 |   const controls=page.locator('.volume-slider');
+    > 21 |   await expect(controls).toHaveCount(2);
+         |                          ^
+      22 |   for(const control of await controls.all()){
+      23 |     const slider=control.getByRole('slider'),track=control.locator('.volume-slider-track');
+      24 |     await slider.scrollIntoViewIfNeeded();
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\volume-slider.spec.ts:21:26
+
+    Error Context: test-results\volume-slider-both-volume--bb508-res-at-zero-and-one-hundred\error-context.md
+
+
+  1 failed
+    tests\e2e\volume-slider.spec.ts:4:1 › both volume tracks end at the thumb centres at zero and one hundred 

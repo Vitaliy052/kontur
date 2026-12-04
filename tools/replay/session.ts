@@ -17,7 +17,7 @@ import {z} from 'zod';
 type Row =
   | {kind:'profile';at:number;settings:SettingsVersion}
   | {kind:'seed';at:number;id:string;observedAt:number;bars:Bar[];oi:OiPoint[];scanning:boolean}
-  | {kind:'gap';at:number;exchange:Exchange;ids?:string[]}
+  | {kind:'gap';at:number;exchange:Exchange;ids?:string[];scope?:'liq'}
   | {kind:'repair';at:number;id:string;bars:Bar[]}
   | {kind:'oi-history';at:number;id:string;oi:OiPoint[]}
   | {kind:'tick';at:number}
@@ -37,7 +37,7 @@ const rowSchema=z.discriminatedUnion('kind',[
   z.object({kind:z.literal('seed'),at:timeSchema,id:instrumentSchema,observedAt:timeSchema,bars:z.array(barSchema).max(500),oi:z.array(oiPoint).max(20000),scanning:z.boolean()}),
   // Old market recordings may still contain rows for the removed scanner.
   z.object({kind:z.literal('formation-history'),at:timeSchema}),
-  z.object({kind:z.literal('gap'),at:timeSchema,exchange:exchangeSchema,ids:z.array(instrumentSchema).optional()}),
+  z.object({kind:z.literal('gap'),at:timeSchema,exchange:exchangeSchema,ids:z.array(instrumentSchema).optional(),scope:z.literal('liq').optional()}),
   z.object({kind:z.literal('repair'),at:timeSchema,id:instrumentSchema,bars:z.array(barSchema).max(500)}),
   z.object({kind:z.literal('oi-history'),at:timeSchema,id:instrumentSchema,oi:z.array(oiPoint).max(20000)}),
   z.object({kind:z.literal('tick'),at:timeSchema}),
@@ -111,7 +111,10 @@ export async function replayTrace(engine:Engine,path:string,speed:number,signal?
         engine.announceSeed(row.id,row.observedAt);
         const exchange=row.id.split(':')[0] as Exchange;
         engine.status(exchange,{state:'live',at:row.at,active:1,selected:1,ready:0,reason:'Повтор живой записи'});
-      } else if(row.kind==='gap') engine.reset(row.exchange,row.at,row.ids);
+      } else if(row.kind==='gap') {
+        if(row.scope==='liq') await engine.resetLiquidations(row.exchange,row.at,row.ids??[]);
+        else engine.reset(row.exchange,row.at,row.ids);
+      }
       else if(row.kind==='repair') await engine.restoreBars(row.id,row.bars,row.at);
       else if(row.kind==='oi-history') await engine.mergeOiHistory(row.id,row.oi);
       else if(row.kind==='tick') await engine.maintenance(row.at,true);

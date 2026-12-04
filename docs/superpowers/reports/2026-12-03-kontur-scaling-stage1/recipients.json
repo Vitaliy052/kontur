@@ -1,0 +1,247 @@
+{
+  "oracle": {
+    "profiles": {
+      "anna": {
+        "percent": "3",
+        "cooldownSec": 600
+      },
+      "boris": {
+        "percent": "5",
+        "cooldownSec": 0
+      }
+    },
+    "lifecycle": [
+      {
+        "offset": 0,
+        "action": "activate",
+        "profile": "anna"
+      },
+      {
+        "offset": 0,
+        "action": "activate",
+        "profile": "boris"
+      },
+      {
+        "offset": 240000,
+        "action": "deactivate",
+        "profile": "anna"
+      }
+    ],
+    "events": [
+      {
+        "kind": "trade",
+        "instrumentId": "binance:usdt-perp:STAGEUSDT",
+        "eventAt": 1796256000000,
+        "receivedAt": 1796256000001,
+        "tradeId": "0",
+        "price": "100",
+        "qtyBase": "1",
+        "source": "aggTrade",
+        "quality": "complete",
+        "quoteTurnover": "1"
+      },
+      {
+        "kind": "trade",
+        "instrumentId": "binance:usdt-perp:STAGEUSDT",
+        "eventAt": 1796256060000,
+        "receivedAt": 1796256060001,
+        "tradeId": "60000",
+        "price": "103",
+        "qtyBase": "1",
+        "source": "aggTrade",
+        "quality": "complete",
+        "quoteTurnover": "1"
+      },
+      {
+        "kind": "trade",
+        "instrumentId": "binance:usdt-perp:STAGEUSDT",
+        "eventAt": 1796256061000,
+        "receivedAt": 1796256061001,
+        "tradeId": "61000",
+        "price": "105",
+        "qtyBase": "1",
+        "source": "aggTrade",
+        "quality": "complete",
+        "quoteTurnover": "1"
+      },
+      {
+        "kind": "trade",
+        "instrumentId": "binance:usdt-perp:STAGEUSDT",
+        "eventAt": 1796256120000,
+        "receivedAt": 1796256120001,
+        "tradeId": "120000",
+        "price": "100",
+        "qtyBase": "1",
+        "source": "aggTrade",
+        "quality": "complete",
+        "quoteTurnover": "1"
+      },
+      {
+        "kind": "trade",
+        "instrumentId": "binance:usdt-perp:STAGEUSDT",
+        "eventAt": 1796256180000,
+        "receivedAt": 1796256180001,
+        "tradeId": "180000",
+        "price": "105",
+        "qtyBase": "1",
+        "source": "aggTrade",
+        "quality": "complete",
+        "quoteTurnover": "1"
+      },
+      {
+        "kind": "trade",
+        "instrumentId": "binance:usdt-perp:STAGEUSDT",
+        "eventAt": 1796256240000,
+        "receivedAt": 1796256240001,
+        "tradeId": "240000",
+        "price": "100",
+        "qtyBase": "1",
+        "source": "aggTrade",
+        "quality": "complete",
+        "quoteTurnover": "1"
+      },
+      {
+        "kind": "trade",
+        "instrumentId": "binance:usdt-perp:STAGEUSDT",
+        "eventAt": 1796256300000,
+        "receivedAt": 1796256300001,
+        "tradeId": "300000",
+        "price": "105",
+        "qtyBase": "1",
+        "source": "aggTrade",
+        "quality": "complete",
+        "quoteTurnover": "1"
+      }
+    ],
+    "expected": [
+      {
+        "offset": 60000,
+        "recipients": [
+          "anna"
+        ]
+      },
+      {
+        "offset": 61000,
+        "recipients": [
+          "boris"
+        ]
+      },
+      {
+        "offset": 180000,
+        "recipients": [
+          "boris"
+        ]
+      },
+      {
+        "offset": 300000,
+        "recipients": [
+          "boris"
+        ]
+      }
+    ]
+  },
+  "actual": [
+    {
+      "offset": 60000,
+      "recipients": [
+        "anna"
+      ]
+    },
+    {
+      "offset": 61000,
+      "recipients": [
+        "boris"
+      ]
+    },
+    {
+      "offset": 180000,
+      "recipients": [
+        "boris"
+      ]
+    },
+    {
+      "offset": 300000,
+      "recipients": [
+        "boris"
+      ]
+    }
+  ],
+  "profiles": [
+    {
+      "name": "anna",
+      "schema": "stage1_anna_3d491cfdd190",
+      "signals": [
+        {
+          "ruleId": "price_fast",
+          "marketAt": 1796256060000,
+          "episodeKey": "1796256060000:60000",
+          "evidence": {
+            "price": "103",
+            "percent": "3",
+            "windowMs": 60000,
+            "reference": "100",
+            "threshold": "3",
+            "referenceAt": 1796256000000
+          },
+          "settingsVersion": 2,
+          "previousAt": null,
+          "count24h": 1
+        }
+      ]
+    },
+    {
+      "name": "boris",
+      "schema": "stage1_boris_3347324aacd7",
+      "signals": [
+        {
+          "ruleId": "price_fast",
+          "marketAt": 1796256061000,
+          "episodeKey": "1796256061000:61000",
+          "evidence": {
+            "price": "105",
+            "percent": "5",
+            "windowMs": 61000,
+            "reference": "100",
+            "threshold": "5",
+            "referenceAt": 1796256000000
+          },
+          "settingsVersion": 2,
+          "previousAt": null,
+          "count24h": 1
+        },
+        {
+          "ruleId": "price_fast",
+          "marketAt": 1796256180000,
+          "episodeKey": "1796256180000:180000",
+          "evidence": {
+            "price": "105",
+            "percent": "5",
+            "windowMs": 60000,
+            "reference": "100",
+            "threshold": "5",
+            "referenceAt": 1796256120000
+          },
+          "settingsVersion": 2,
+          "previousAt": 1796256061000,
+          "count24h": 2
+        },
+        {
+          "ruleId": "price_fast",
+          "marketAt": 1796256300000,
+          "episodeKey": "1796256300000:300000",
+          "evidence": {
+            "price": "105",
+            "percent": "5",
+            "windowMs": 60000,
+            "reference": "100",
+            "threshold": "5",
+            "referenceAt": 1796256240000
+          },
+          "settingsVersion": 2,
+          "previousAt": 1796256180000,
+          "count24h": 3
+        }
+      ]
+    }
+  ]
+}

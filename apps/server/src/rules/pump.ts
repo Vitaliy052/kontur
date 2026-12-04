@@ -29,7 +29,7 @@ export function createPump(id:string,instrumentId:string,at:number,p0:string,sig
     closedAt:null,coolUntil:null,reason:null,config,marks:{},coverageGap:false,maxFromSignal:'0',maxFromStart:percentChange(signalPrice,p0)?.toFixed()??'0',minFromSignal:'0'};
 }
 export function trackPump(current:PumpEpisode,price:string|null,at:number):PumpEpisode {
-  if(current.closedAt!==null||at<=current.lastAt) return current;
+  if(current.closedAt!==null||at<current.lastAt) return current;
   const live=price===null?null:new Decimal(price);
   const next={...current,lastAt:at,marks:{...current.marks}};
   const peak=new Decimal(current.peak);

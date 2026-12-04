@@ -135,7 +135,7 @@ test('watchlist plots and the single chart use their own saved candle depth',asy
   await sections.getByRole('button',{name:'Графики',exact:true}).click();
   await expect(sections.getByRole('button',{name:'Список наблюдения',exact:true})).toHaveCount(0);
   await expect(page.getByRole('spinbutton',{name:'В скринере'})).toHaveValue('180');
-  const depth=page.getByRole('spinbutton',{name:'В списке наблюдения'});
+  const depth=page.getByRole('spinbutton',{name:'В расширенных графиках'});
   await expect(depth).toHaveValue('250');
   await depth.fill('120');
   await page.getByRole('button',{name:'Сохранить настройки',exact:true}).click();
@@ -160,7 +160,7 @@ test('watchlist plots and the single chart use their own saved candle depth',asy
   await expect(plots).toHaveCount(1);
   await expect(watch.locator('.watch-heading').getByRole('group',{name:'Показатели монеты'})).toBeVisible();
   await expect(plots.first().getByRole('group',{name:'Показатели монеты'})).toHaveCount(0);
-  await watch.getByRole('button',{name:'ETH',exact:true}).click();
+  await watch.locator('tbody tr').filter({hasText:'ETH'}).locator('td').nth(2).click();
   await expect(watch.getByRole('heading',{name:'ETHUSDT'})).toBeVisible();
   await expect(timeframe(1)).toHaveText('5м');
   await watch.getByRole('button',{name:'Развернуть 5м'}).click();

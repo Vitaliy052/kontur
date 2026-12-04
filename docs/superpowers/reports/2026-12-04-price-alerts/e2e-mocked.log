@@ -1,0 +1,134 @@
+
+Running 31 tests using 1 worker
+
+
+(node:19800) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[1/31] tests\e2e\bootstrap-retry.spec.ts:8:1 › recovers bootstrap after a transient failure and starts the feed at the recovered cursor
+[2/31] tests\e2e\bootstrap-retry.spec.ts:31:1 › expired bootstrap session returns to login without retrying
+  1) tests\e2e\bootstrap-retry.spec.ts:31:1 › expired bootstrap session returns to login without retrying 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 1
+    Received: 3
+
+      39 |   await expect(page.getByLabel('Пароль владельца')).toBeVisible();
+      40 |   await page.waitForTimeout(1700);
+    > 41 |   expect(attempts).toBe(1);
+         |                    ^
+      42 | });
+      43 |
+      44 | test('cancels bootstrap retries when the user signs out during recovery',async({page})=>{
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\bootstrap-retry.spec.ts:41:20
+
+    Error Context: test-results\bootstrap-retry-expired-bo-26da5-s-to-login-without-retrying\error-context.md
+
+
+(node:8604) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+
+(Use `node --trace-warnings ...` to show where the warning was created)
+[3/31] tests\e2e\bootstrap-retry.spec.ts:44:1 › cancels bootstrap retries when the user signs out during recovery
+[4/31] tests\e2e\chart-fallback.spec.ts:23:1 › only interrupted instruments use REST candles until a newer WebSocket trade arrives
+[5/31] tests\e2e\chart-fallback.spec.ts:99:1 › all watchlist timeframes share one live price for an instrument outside the screener feed
+[6/31] tests\e2e\chart-open-modes.spec.ts:7:1 › opens one or four charts with the same metrics from each trading tab
+[7/31] tests\e2e\copy-tickers.spec.ts:4:1 › copies full tickers in expanded charts and watchlist rows without selecting the row
+  2) tests\e2e\copy-tickers.spec.ts:4:1 › copies full tickers in expanded charts and watchlist rows without selecting the row 
+
+    Error: page.evaluate: TypeError: Cannot redefine property: clipboard
+        at Object.defineProperty (<anonymous>)
+        at eval (eval at evaluate (:370:30), <anonymous>:1:14)
+        at UtilityScript.evaluate (<anonymous>:372:16)
+        at UtilityScript.<anonymous> (<anonymous>:1:44)
+        at eval (eval at evaluate (:370:30), <anonymous>:1:14)
+        at UtilityScript.evaluate (<anonymous>:372:16)
+        at UtilityScript.<anonymous> (<anonymous>:1:44)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\copy-tickers.spec.ts:49:14
+
+    Error Context: test-results\copy-tickers-copies-full-t-9cbb6-s-without-selecting-the-row\error-context.md
+
+
+
+(node:10156) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[8/31] tests\e2e\drawing-edits.spec.ts:9:1 › drag edits the ray stroke, trend endpoints and body, and rectangle in place
+[9/31] tests\e2e\listings.spec.ts:13:1 › shows Moscow trading days and selects upcoming announcements within the active filters
+[10/31] tests\e2e\market-grid.spec.ts:45:1 › ranks charts without signals and opens a market at the selected timeframe
+[11/31] tests\e2e\market-grid.spec.ts:90:1 › pages through up to 27 ranked charts in a 3 by 3 grid and subscribes to the visible instruments
+[12/31] tests\e2e\market-grid.spec.ts:129:1 › synchronizes zoom only when enabled and uses the shortcut set in settings
+[13/31] tests\e2e\market-grid.spec.ts:178:1 › the screener button synchronizes zoom between visible chart cards
+[14/31] tests\e2e\price-alerts-replay.spec.ts:4:1 › real PostgreSQL crossing delivers one price toast and remains silent after reload
+[15/31] tests\e2e\price-alerts.spec.ts:6:1 › price tool confirms precise level separately from drawings and supports edit, rearm and delete
+[16/31] tests\e2e\price-alerts.spec.ts:102:1 › live price events notify on settings, respect independent mute and restore silently after reconnect
+[17/31] tests\e2e\screener-controls.spec.ts:31:1 › signal cards show 250 candles on an older profile and use the saved depth on new cards
+[18/31] tests\e2e\screener-controls.spec.ts:179:1 › native timeframe candles render live, screener rules stay local, and cards show market metrics
+  3) tests\e2e\screener-controls.spec.ts:179:1 › native timeframe candles render live, screener rules stay local, and cards show market metrics 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('region', { name: 'Список наблюдения' }).getByRole('table').getByRole('button', { name: 'BTC', exact: true })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('region', { name: 'Список наблюдения' }).getByRole('table').getByRole('button', { name: 'BTC', exact: true }) with timeout 5000ms
+      - waiting for getByRole('region', { name: 'Список наблюдения' }).getByRole('table').getByRole('button', { name: 'BTC', exact: true })
+
+
+      381 |   const table=watch.getByRole('table');
+      382 |   await expect(table.locator('tbody tr')).toHaveCount(60);
+    > 383 |   await expect(table.getByRole('button',{name:'BTC',exact:true})).toBeVisible();
+          |                                                                   ^
+      384 |   await page.context().grantPermissions(['clipboard-read','clipboard-write']);
+      385 |   await watch.getByRole('heading',{name:'BTCUSDT'}).getByRole('button').click();
+      386 |   await expect.poll(()=>page.evaluate(()=>navigator.clipboard.readText())).toBe('BTCUSDT');
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\screener-controls.spec.ts:383:67
+
+    Error Context: test-results\screener-controls-native-t-598d9-d-cards-show-market-metrics\error-context.md
+
+
+
+(node:18844) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[19/31] tests\e2e\shared-zoom-history.spec.ts:6:3 › Скринер: shared zoom backfills every chart without touching the followers (3m)
+[20/31] tests\e2e\shared-zoom-history.spec.ts:6:3 › Скринер: shared zoom backfills every chart without touching the followers (5m)
+[21/31] tests\e2e\shared-zoom-history.spec.ts:6:3 › Сетка: shared zoom backfills every chart without touching the followers (3m)
+[22/31] tests\e2e\shared-zoom-history.spec.ts:6:3 › Сетка: shared zoom backfills every chart without touching the followers (5m)
+[23/31] tests\e2e\signal-alerts.spec.ts:11:1 › previews alert choices and restarts the fading highlight on fresh signals
+[24/31] tests\e2e\signal-alerts.spec.ts:101:74 › respects silence off/1 on every other tab and opens the whole toast
+[25/31] tests\e2e\signal-alerts.spec.ts:101:74 › respects silence bell/0 on every other tab and opens the whole toast
+[26/31] tests\e2e\signal-alerts.spec.ts:163:1 › background alerts respect rules and exchange without replaying old or duplicate signals
+[27/31] tests\e2e\theme.spec.ts:63:1 › switches the whole dashboard to light, persists it and restores the original dark theme
+[28/31] tests\e2e\theme.spec.ts:118:1 › restores the saved light theme on the login screen
+[29/31] tests\e2e\theme.spec.ts:128:1 › uses dark by default for an invalid saved theme
+[30/31] tests\e2e\vertical.spec.ts:33:1 › ruler includes both selected candles in the turnover and leaves chart padding empty
+[31/31] tests\e2e\watchlist-depth.spec.ts:37:1 › watchlist plots and the single chart use their own saved candle depth
+  4) tests\e2e\watchlist-depth.spec.ts:37:1 › watchlist plots and the single chart use their own saved candle depth 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.click: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('region', { name: 'Список наблюдения' }).getByRole('button', { name: 'ETH', exact: true })
+
+
+      161 |   await expect(watch.locator('.watch-heading').getByRole('group',{name:'Показатели монеты'})).toBeVisible();
+      162 |   await expect(plots.first().getByRole('group',{name:'Показатели монеты'})).toHaveCount(0);
+    > 163 |   await watch.getByRole('button',{name:'ETH',exact:true}).click();
+          |                                                           ^
+      164 |   await expect(watch.getByRole('heading',{name:'ETHUSDT'})).toBeVisible();
+      165 |   await expect(timeframe(1)).toHaveText('5м');
+      166 |   await watch.getByRole('button',{name:'Развернуть 5м'}).click();
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\watchlist-depth.spec.ts:163:59
+
+    Error Context: test-results\watchlist-depth-watchlist--868d1-heir-own-saved-candle-depth\error-context.md
+
+
+  4 failed
+    tests\e2e\bootstrap-retry.spec.ts:31:1 › expired bootstrap session returns to login without retrying 
+    tests\e2e\copy-tickers.spec.ts:4:1 › copies full tickers in expanded charts and watchlist rows without selecting the row 
+    tests\e2e\screener-controls.spec.ts:179:1 › native timeframe candles render live, screener rules stay local, and cards show market metrics 
+    tests\e2e\watchlist-depth.spec.ts:37:1 › watchlist plots and the single chart use their own saved candle depth 
+  1 skipped
+  26 passed (3.0m)

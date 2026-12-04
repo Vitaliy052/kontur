@@ -1,0 +1,8 @@
+import {Pool} from 'pg';
+import {writeFile} from 'node:fs/promises';
+const pool=new Pool({connectionString:process.env.DATABASE_URL,options:'-c default_transaction_read_only=on -c statement_timeout=15000',max:1});
+const {rows}=await pool.query(`SELECT i.id, COALESCE(jsonb_agg(b.value ORDER BY b.open_at) FILTER(WHERE b.open_at IS NOT NULL),'[]'::jsonb) bars FROM instruments i LEFT JOIN LATERAL (SELECT open_at,value FROM bars WHERE instrument_id=i.id ORDER BY open_at DESC LIMIT 500) b ON true WHERE i.status='trading' GROUP BY i.id ORDER BY i.id`);
+const now=Date.now();const instruments=rows.map(({id,bars})=>({id,count:bars.length,last:bars.at(-1)?.openAt??null,ageMinutes:bars.length?Math.round((now-bars.at(-1).openAt)/60000):null,gaps:bars.slice(1).reduce((n,b,i)=>n+(b.openAt-bars[i].openAt>180000?1:0),0),missing:bars.slice(1).reduce((n,b,i)=>n+Math.max(0,(b.openAt-bars[i].openAt)/180000-1),0)}));
+const summarize=items=>({total:items.length,noHistory:items.filter(i=>!i.count).length,staleOver6min:items.filter(i=>i.ageMinutes>6).length,gapped:items.filter(i=>i.gaps>0).length,freshContiguous:items.filter(i=>i.count&&i.ageMinutes<=6&&!i.gaps).length});
+const summary={all:summarize(instruments),binance:summarize(instruments.filter(i=>i.id.startsWith('binance:'))),bybit:summarize(instruments.filter(i=>i.id.startsWith('bybit:')))};
+await pool.end();await writeFile('output/chart-grid-refinement/all-instruments-coverage.json',JSON.stringify({observedAt:new Date(now).toISOString(),readOnly:true,limitPerInstrument:500,summary,instruments},null,2));console.log(JSON.stringify(summary));

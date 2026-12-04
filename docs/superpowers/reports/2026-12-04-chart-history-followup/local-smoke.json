@@ -1,0 +1,24 @@
+{
+  "at": "2026-12-04T16:34:45.783Z",
+  "page": 200,
+  "health": 200,
+  "healthBody": {
+    "status": "ok"
+  },
+  "unauthenticatedBootstrap": 401,
+  "assets": [
+    {
+      "path": "/assets/index-iGeZWJdP.js",
+      "status": 200,
+      "sha256": "c28993a79bb750e96be1fc6c83f1297c7bdef007742fc63be5fb1c6ad0a17ad8",
+      "matchesBuild": true
+    },
+    {
+      "path": "/assets/index-DjRkMDIl.css",
+      "status": 200,
+      "sha256": "3d88a76b0567f3a0b6b2cfa2c654975abf7742f613748bf38e1cce74f55540b4",
+      "matchesBuild": true,
+      "spacingB": true
+    }
+  ]
+}

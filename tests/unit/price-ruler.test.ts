@@ -24,3 +24,7 @@ it('sums only real candles inside and including the selected time slots',()=>{
   expect(rangeTurnover(candles,360_000,360_000)).toBeNull();
   expect(rangeTurnover(candles,720_000,720_000)).toBe(0);
 });
+
+it('does not present the entire chart turnover for invalid time coordinates',()=>{
+  expect(rangeTurnover([{openAt:0,turnover:'100'}],NaN,NaN)).toBeNull();
+});

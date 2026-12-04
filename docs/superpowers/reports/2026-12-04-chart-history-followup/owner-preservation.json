@@ -1,0 +1,70 @@
+{
+  "taskDatabaseWrites": 0,
+  "before": {
+    "at": "2026-12-04T16:34:31.856Z",
+    "state": {
+      "settings_versions": {
+        "count": 19,
+        "digest": "867fac43a52104d86b32c107ca0a30e7"
+      },
+      "workspace": {
+        "count": 1,
+        "digest": "f8222e7064a9e2237236236169eaf54f"
+      },
+      "drawings": {
+        "count": 33,
+        "digest": "0e2b79ca3a6f862f47a42e99471a6b85"
+      },
+      "price_alerts": {
+        "count": 1,
+        "digest": "a6c333ee5b77e2923cbcfe7622928d02"
+      },
+      "price_alert_events": {
+        "count": 1,
+        "digest": "bf7310d84bc1186036d6ad796d33013b"
+      },
+      "telegram_integration": {
+        "count": 1,
+        "digest": "01682f1c977dc7751403b245196253ad"
+      },
+      "sessions": {
+        "count": 3,
+        "digest": "2a5e4b5ff85b8bedeecbe0226b9b5e19"
+      }
+    }
+  },
+  "after": {
+    "at": "2026-12-04T16:34:32.383Z",
+    "state": {
+      "settings_versions": {
+        "count": 19,
+        "digest": "867fac43a52104d86b32c107ca0a30e7"
+      },
+      "workspace": {
+        "count": 1,
+        "digest": "f8222e7064a9e2237236236169eaf54f"
+      },
+      "drawings": {
+        "count": 33,
+        "digest": "0e2b79ca3a6f862f47a42e99471a6b85"
+      },
+      "price_alerts": {
+        "count": 1,
+        "digest": "a6c333ee5b77e2923cbcfe7622928d02"
+      },
+      "price_alert_events": {
+        "count": 1,
+        "digest": "bf7310d84bc1186036d6ad796d33013b"
+      },
+      "telegram_integration": {
+        "count": 1,
+        "digest": "01682f1c977dc7751403b245196253ad"
+      },
+      "sessions": {
+        "count": 3,
+        "digest": "2a5e4b5ff85b8bedeecbe0226b9b5e19"
+      }
+    }
+  },
+  "unchanged": true
+}

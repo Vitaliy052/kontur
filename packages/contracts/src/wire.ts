@@ -2,6 +2,7 @@ import {z} from 'zod';
 import {instrumentSchema} from './market.ts';
 import type {Bar,Exchange,SourceState} from './market.ts';
 import type {RuleId,SettingsVersion,Workspace} from './settings.ts';
+import type {PriceAlertEvent} from './price-alerts.ts';
 
 export type Evidence = Record<string, string|number|boolean|null>;
 export type Candidate = {
@@ -23,6 +24,8 @@ export const clientMessage = z.discriminatedUnion('type',[
   z.object({type:z.literal('chart.subscribe'),ids:z.array(instrumentSchema).max(9).refine(a=>new Set(a).size===a.length),generation:z.number().int().nonnegative()}),
 ]);
 export type ServerMessage =
+  | {type:'price-alert.created';event:PriceAlertEvent}
+  | {type:'price-alert.changed';alertId?:string}
   | {type:'signal.created'; signal:Signal}
   | {type:'feed.ready'; cursor:number}
   | {type:'resync.required'}

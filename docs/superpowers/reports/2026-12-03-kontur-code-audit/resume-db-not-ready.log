@@ -1,0 +1,29 @@
+C:\Users\Программист\Desktop\scriner\node_modules\.pnpm\pg-pool@3.14.0_pg@8.23.1\node_modules\pg-pool\index.js:45
+    Error.captureStackTrace(err)
+          ^
+
+error: the database system is starting up
+    at C:\Users\Программист\Desktop\scriner\node_modules\.pnpm\pg-pool@3.14.0_pg@8.23.1\node_modules\pg-pool\index.js:45:11
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async testDatabase (file:///C:/Users/%D0%9F%D1%80%D0%BE%D0%B3%D1%80%D0%B0%D0%BC%D0%BC%D0%B8%D1%81%D1%82/Desktop/scriner/tools/replay/test-database.ts:12:8)
+    at async file:///C:/Users/%D0%9F%D1%80%D0%BE%D0%B3%D1%80%D0%B0%D0%BC%D0%BC%D0%B8%D1%81%D1%82/Desktop/scriner/tools/replay/check-suite.ts:6:21 {
+  length: 105,
+  severity: 'FATAL',
+  code: '57P03',
+  detail: undefined,
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: undefined,
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'backend_startup.c',
+  line: '309',
+  routine: 'BackendInitialize'
+}
+
+Node.js v24.22.3

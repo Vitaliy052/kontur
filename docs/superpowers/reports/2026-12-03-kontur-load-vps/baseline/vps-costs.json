@@ -1,0 +1,182 @@
+{
+  "checkedAt": "2026-12-03",
+  "capacityCertified": false,
+  "assumptions": {
+    "socketsPerOnlineAccount": 1.5,
+    "hoursPerDay": 8,
+    "days": 30,
+    "transportAndOtherHttpFactor": 1.3,
+    "referenceConnections": 150,
+    "referencePayloadMbps": 13.81285457783056,
+    "selectelIncludedGB": 3000,
+    "selectelExtraRubPerGB": 0.8962,
+    "backupRubPerGB": 3,
+    "minimumBackupGB": 100,
+    "domainRubPerYear": 450
+  },
+  "firstVds": [
+    {
+      "vcpu": 2,
+      "ramGB": 4,
+      "baseDiskGB": 60,
+      "targetDiskGB": 80,
+      "moscowRub": 1449,
+      "netherlandsRub": 1489,
+      "backupGB": 100,
+      "extraDiskRub": 240,
+      "moscowTotalRub": 2026.5,
+      "netherlandsTotalRub": 2066.5
+    },
+    {
+      "vcpu": 4,
+      "ramGB": 8,
+      "baseDiskGB": 80,
+      "targetDiskGB": 120,
+      "moscowRub": 2369,
+      "netherlandsRub": 2489,
+      "backupGB": 100,
+      "extraDiskRub": 480,
+      "moscowTotalRub": 3186.5,
+      "netherlandsTotalRub": 3306.5
+    },
+    {
+      "vcpu": 8,
+      "ramGB": 12,
+      "baseDiskGB": 120,
+      "targetDiskGB": 200,
+      "moscowRub": 3739,
+      "netherlandsRub": 3939,
+      "backupGB": 200,
+      "extraDiskRub": 960,
+      "moscowTotalRub": 5336.5,
+      "netherlandsTotalRub": 5536.5
+    }
+  ],
+  "selectel": [
+    {
+      "vcpu": 4,
+      "ramGB": 8,
+      "diskGB": 80,
+      "rub": 1100,
+      "backupGB": 100,
+      "totalBeforeExtraTrafficRub": 1437.5
+    },
+    {
+      "vcpu": 6,
+      "ramGB": 12,
+      "diskGB": 120,
+      "rub": 2000,
+      "backupGB": 100,
+      "totalBeforeExtraTrafficRub": 2337.5
+    },
+    {
+      "vcpu": 8,
+      "ramGB": 16,
+      "diskGB": 160,
+      "rub": 3000,
+      "backupGB": 200,
+      "totalBeforeExtraTrafficRub": 3637.5
+    }
+  ],
+  "largeUnverifiedCandidate": {
+    "vcpu": 16,
+    "ramGB": 32,
+    "diskGB": 300,
+    "formula": "1429 + 14*(290*1.20) + 15*(260*1.40) + 14*(260*1.35) + 500*3 + 450/12",
+    "moscowPlanningRub": 18212.5,
+    "priceNeedsConfiguratorConfirmation": true,
+    "capacityCertified": false
+  },
+  "traffic": [
+    {
+      "people": 10,
+      "sockets": 15,
+      "hoursPerDay": 8,
+      "estimatedGB": 193.9324782727411,
+      "estimatedSelectelExtraRub": 0
+    },
+    {
+      "people": 10,
+      "sockets": 15,
+      "hoursPerDay": 24,
+      "estimatedGB": 581.7974348182232,
+      "estimatedSelectelExtraRub": 0
+    },
+    {
+      "people": 50,
+      "sockets": 75,
+      "hoursPerDay": 8,
+      "estimatedGB": 969.6623913637054,
+      "estimatedSelectelExtraRub": 0
+    },
+    {
+      "people": 50,
+      "sockets": 75,
+      "hoursPerDay": 24,
+      "estimatedGB": 2908.987174091116,
+      "estimatedSelectelExtraRub": 0
+    },
+    {
+      "people": 100,
+      "sockets": 150,
+      "hoursPerDay": 8,
+      "estimatedGB": 1939.3247827274108,
+      "estimatedSelectelExtraRub": 0
+    },
+    {
+      "people": 100,
+      "sockets": 150,
+      "hoursPerDay": 24,
+      "estimatedGB": 5817.974348182232,
+      "estimatedSelectelExtraRub": 2525.468610840916
+    },
+    {
+      "people": 200,
+      "sockets": 300,
+      "hoursPerDay": 8,
+      "estimatedGB": 3878.6495654548216,
+      "estimatedSelectelExtraRub": 787.4457405606112
+    },
+    {
+      "people": 200,
+      "sockets": 300,
+      "hoursPerDay": 24,
+      "estimatedGB": 11635.948696364463,
+      "estimatedSelectelExtraRub": 7739.537221681831
+    },
+    {
+      "people": 300,
+      "sockets": 450,
+      "hoursPerDay": 8,
+      "estimatedGB": 5817.974348182232,
+      "estimatedSelectelExtraRub": 2525.468610840916
+    },
+    {
+      "people": 300,
+      "sockets": 450,
+      "hoursPerDay": 24,
+      "estimatedGB": 17453.923044546693,
+      "estimatedSelectelExtraRub": 12953.605832522746
+    },
+    {
+      "people": 1000,
+      "sockets": 1500,
+      "hoursPerDay": 8,
+      "estimatedGB": 19393.24782727411,
+      "estimatedSelectelExtraRub": 14691.628702803057
+    },
+    {
+      "people": 1000,
+      "sockets": 1500,
+      "hoursPerDay": 24,
+      "estimatedGB": 58179.74348182233,
+      "estimatedSelectelExtraRub": 49452.08610840917
+    }
+  ],
+  "sources": {
+    "firstVdsNewPrices": "https://firstvds.ru/blog/izmenenie-cen-na-virtualnye-servery-i-uslugi-1-dekabrya-2026-i-1-yanvarya-2027-goda",
+    "firstVdsConfigurations": "https://firstvds.ru/docs/tariffs.html",
+    "selectel": "https://selectel.ru/services/cloud/vps-vds/",
+    "backup": "https://firstvds.ru/services/s3"
+  }
+}

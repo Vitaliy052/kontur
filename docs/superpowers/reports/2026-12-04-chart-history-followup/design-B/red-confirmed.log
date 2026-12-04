@@ -1,0 +1,3750 @@
+
+Running 4 tests using 1 worker
+
+
+(node:18808) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[1/4] tests\e2e\chart-spacing.spec.ts:63:67 › B chart spacing 1280px dark
+  1) tests\e2e\chart-spacing.spec.ts:63:67 › B chart spacing 1280px dark ───────────────────────────
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.signal-card').first()
+    Expected: "4px"
+    Received: "11px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.signal-card').first() with timeout 100ms
+      - waiting for locator('.signal-card').first()
+        - locator resolved to <article class="signal-card" data-testid="signal-card">…</article>
+        - unexpected value "11px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.signal-card').nth(1)
+    Expected: "4px"
+    Received: "11px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.signal-card').nth(1) with timeout 100ms
+      - waiting for locator('.signal-card').nth(1)
+        3 × locator resolved to <article class="signal-card" data-testid="signal-card">…</article>
+          - unexpected value "11px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.signal-card').nth(2)
+    Expected: "4px"
+    Received: "11px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.signal-card').nth(2) with timeout 100ms
+      - waiting for locator('.signal-card').nth(2)
+        3 × locator resolved to <article class="signal-card" data-testid="signal-card">…</article>
+          - unexpected value "11px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.signal-card').nth(3)
+    Expected: "4px"
+    Received: "11px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.signal-card').nth(3) with timeout 100ms
+      - waiting for locator('.signal-card').nth(3)
+        3 × locator resolved to <article class="signal-card" data-testid="signal-card">…</article>
+          - unexpected value "11px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.signal-card').nth(4)
+    Expected: "4px"
+    Received: "11px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.signal-card').nth(4) with timeout 100ms
+      - waiting for locator('.signal-card').nth(4)
+        3 × locator resolved to <article class="signal-card" data-testid="signal-card">…</article>
+          - unexpected value "11px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.signal-card').nth(5)
+    Expected: "4px"
+    Received: "11px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.signal-card').nth(5) with timeout 100ms
+      - waiting for locator('.signal-card').nth(5)
+        3 × locator resolved to <article class="signal-card" data-testid="signal-card">…</article>
+          - unexpected value "11px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.signal-card').nth(6)
+    Expected: "4px"
+    Received: "11px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.signal-card').nth(6) with timeout 100ms
+      - waiting for locator('.signal-card').nth(6)
+        4 × locator resolved to <article class="signal-card" data-testid="signal-card">…</article>
+          - unexpected value "11px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.signal-card').nth(7)
+    Expected: "4px"
+    Received: "11px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.signal-card').nth(7) with timeout 100ms
+      - waiting for locator('.signal-card').nth(7)
+        3 × locator resolved to <article class="signal-card" data-testid="signal-card">…</article>
+          - unexpected value "11px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.signal-card').nth(8)
+    Expected: "4px"
+    Received: "11px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.signal-card').nth(8) with timeout 100ms
+      - waiting for locator('.signal-card').nth(8)
+        3 × locator resolved to <article class="signal-card" data-testid="signal-card">…</article>
+          - unexpected value "11px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.tiles')
+    Expected: "4px"
+    Received: "12px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.tiles') with timeout 100ms
+      - waiting for locator('.tiles')
+        - locator resolved to <section class="tiles grid-9" aria-label="Графики инструментов">…</section>
+        - unexpected value "12px"
+
+
+      47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+      48 |   if(grid){
+    > 49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+         |                             ^
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+      51 |       const rects=nodes.map(node=>node.getBoundingClientRect());
+      52 |       const first=rects[0],right=rects.find(rect=>Math.abs(rect.top-first.top)<1&&rect.left>first.left+1),below=rects.find(rect=>Math.abs(rect.left-first.left)<1&&rect.top>first.top+1);
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:49:29)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(received).toBeCloseTo(expected, precision)
+
+    Expected: 4
+    Received: 12
+
+    Expected precision:    0
+    Expected difference: < 0.5
+    Received difference:   8
+
+      53 |       return {horizontal:right?right.left-first.right:null,vertical:below?below.top-first.bottom:null};
+      54 |     });
+    > 55 |     for(const distance of Object.values(distances))if(distance!==null)expect.soft(distance).toBeCloseTo(4,0);
+         |                                                                                             ^
+      56 |   }
+      57 |   expect.soft(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      58 |   const bounds=await cards.evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width};}));
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:55:93)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(received).toBeCloseTo(expected, precision)
+
+    Expected: 4
+    Received: 12
+
+    Expected precision:    0
+    Expected difference: < 0.5
+    Received difference:   8
+
+      53 |       return {horizontal:right?right.left-first.right:null,vertical:below?below.top-first.bottom:null};
+      54 |     });
+    > 55 |     for(const distance of Object.values(distances))if(distance!==null)expect.soft(distance).toBeCloseTo(4,0);
+         |                                                                                             ^
+      56 |   }
+      57 |   expect.soft(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      58 |   const bounds=await cards.evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width};}));
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:55:93)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.market-grid-card').first()
+    Expected: "4px"
+    Received: "8px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.market-grid-card').first() with timeout 100ms
+      - waiting for locator('.market-grid-card').first()
+        - locator resolved to <article class="market-grid-card" data-testid="market-grid-card">…</article>
+        - unexpected value "8px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.market-grid-card').nth(1)
+    Expected: "4px"
+    Received: "8px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.market-grid-card').nth(1) with timeout 100ms
+      - waiting for locator('.market-grid-card').nth(1)
+        - locator resolved to <article class="market-grid-card" data-testid="market-grid-card">…</article>
+        - unexpected value "8px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.market-grid-card').nth(2)
+    Expected: "4px"
+    Received: "8px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.market-grid-card').nth(2) with timeout 100ms
+      - waiting for locator('.market-grid-card').nth(2)
+        2 × locator resolved to <article class="market-grid-card" data-testid="market-grid-card">…</article>
+          - unexpected value "8px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.market-grid-card').nth(3)
+    Expected: "4px"
+    Received: "8px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.market-grid-card').nth(3) with timeout 100ms
+      - waiting for locator('.market-grid-card').nth(3)
+        3 × locator resolved to <article class="market-grid-card" data-testid="market-grid-card">…</article>
+          - unexpected value "8px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.market-grid-card').nth(4)
+    Expected: "4px"
+    Received: "8px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.market-grid-card').nth(4) with timeout 100ms
+      - waiting for locator('.market-grid-card').nth(4)
+        3 × locator resolved to <article class="market-grid-card" data-testid="market-grid-card">…</article>
+          - unexpected value "8px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.market-grid-card').nth(5)
+    Expected: "4px"
+    Received: "8px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.market-grid-card').nth(5) with timeout 100ms
+      - waiting for locator('.market-grid-card').nth(5)
+        3 × locator resolved to <article class="market-grid-card" data-testid="market-grid-card">…</article>
+          - unexpected value "8px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.market-grid-card').nth(6)
+    Expected: "4px"
+    Received: "8px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.market-grid-card').nth(6) with timeout 100ms
+      - waiting for locator('.market-grid-card').nth(6)
+        3 × locator resolved to <article class="market-grid-card" data-testid="market-grid-card">…</article>
+          - unexpected value "8px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.market-grid-card').nth(7)
+    Expected: "4px"
+    Received: "8px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.market-grid-card').nth(7) with timeout 100ms
+      - waiting for locator('.market-grid-card').nth(7)
+        3 × locator resolved to <article class="market-grid-card" data-testid="market-grid-card">…</article>
+          - unexpected value "8px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.market-grid-card').nth(8)
+    Expected: "4px"
+    Received: "8px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.market-grid-card').nth(8) with timeout 100ms
+      - waiting for locator('.market-grid-card').nth(8)
+        3 × locator resolved to <article class="market-grid-card" data-testid="market-grid-card">…</article>
+          - unexpected value "8px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.market-grid-plots')
+    Expected: "4px"
+    Received: "12px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.market-grid-plots') with timeout 100ms
+      - waiting for locator('.market-grid-plots')
+        2 × locator resolved to <div class="market-grid-plots">…</div>
+          - unexpected value "12px"
+
+
+      47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+      48 |   if(grid){
+    > 49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+         |                             ^
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+      51 |       const rects=nodes.map(node=>node.getBoundingClientRect());
+      52 |       const first=rects[0],right=rects.find(rect=>Math.abs(rect.top-first.top)<1&&rect.left>first.left+1),below=rects.find(rect=>Math.abs(rect.left-first.left)<1&&rect.top>first.top+1);
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:49:29)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(received).toBeCloseTo(expected, precision)
+
+    Expected: 4
+    Received: 12
+
+    Expected precision:    0
+    Expected difference: < 0.5
+    Received difference:   8
+
+      53 |       return {horizontal:right?right.left-first.right:null,vertical:below?below.top-first.bottom:null};
+      54 |     });
+    > 55 |     for(const distance of Object.values(distances))if(distance!==null)expect.soft(distance).toBeCloseTo(4,0);
+         |                                                                                             ^
+      56 |   }
+      57 |   expect.soft(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      58 |   const bounds=await cards.evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width};}));
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:55:93)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(received).toBeCloseTo(expected, precision)
+
+    Expected: 4
+    Received: 12
+
+    Expected precision:    0
+    Expected difference: < 0.5
+    Received difference:   8
+
+      53 |       return {horizontal:right?right.left-first.right:null,vertical:below?below.top-first.bottom:null};
+      54 |     });
+    > 55 |     for(const distance of Object.values(distances))if(distance!==null)expect.soft(distance).toBeCloseTo(4,0);
+         |                                                                                             ^
+      56 |   }
+      57 |   expect.soft(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      58 |   const bounds=await cards.evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width};}));
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:55:93)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  getByRole('dialog', { name: 'Расширенный график инструмента' })
+    Expected: "4px"
+    Received: "12px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" getByRole('dialog', { name: 'Расширенный график инструмента' }) with timeout 100ms
+      - waiting for getByRole('dialog', { name: 'Расширенный график инструмента' })
+        - locator resolved to <dialog open="" class="expanded-instrument" aria-label="Расширенный график инструмента">…</dialog>
+        - unexpected value "12px"
+
+
+      81 |   const dialog=page.getByRole('dialog',{name:'Расширенный график инструмента'});
+      82 |   await expect(dialog.locator('.watch-plot')).toHaveCount(4);
+    > 83 |   await expect.soft(dialog).toHaveCSS('border-radius','4px',{timeout:100});
+         |                             ^
+      84 |   await layout(page,dialog.locator('.watch-plot'),dialog.locator('.watch-plots'));
+      85 |   await shot('expanded');
+      86 |   await dialog.getByRole('button',{name:'Закрыть',exact:true}).click();
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:83:29
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').first()
+    Expected: "4px"
+    Received: "9px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').first() with timeout 100ms
+      - waiting for getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').first()
+        2 × locator resolved to <section aria-label="1м" class="watch-plot">…</section>
+          - unexpected value "9px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:84:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').nth(1)
+    Expected: "4px"
+    Received: "9px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').nth(1) with timeout 100ms
+      - waiting for getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').nth(1)
+        - locator resolved to <section aria-label="5м" class="watch-plot">…</section>
+        - unexpected value "9px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:84:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').nth(2)
+    Expected: "4px"
+    Received: "9px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').nth(2) with timeout 100ms
+      - waiting for getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').nth(2)
+        3 × locator resolved to <section aria-label="15м" class="watch-plot">…</section>
+          - unexpected value "9px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:84:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').nth(3)
+    Expected: "4px"
+    Received: "9px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').nth(3) with timeout 100ms
+      - waiting for getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').nth(3)
+        3 × locator resolved to <section class="watch-plot" aria-label="1 час">…</section>
+          - unexpected value "9px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:84:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plots')
+    Expected: "4px"
+    Received: "10px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plots') with timeout 100ms
+      - waiting for getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plots')
+        2 × locator resolved to <div data-count="4" class="watch-plots">…</div>
+          - unexpected value "10px"
+
+
+      47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+      48 |   if(grid){
+    > 49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+         |                             ^
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+      51 |       const rects=nodes.map(node=>node.getBoundingClientRect());
+      52 |       const first=rects[0],right=rects.find(rect=>Math.abs(rect.top-first.top)<1&&rect.left>first.left+1),below=rects.find(rect=>Math.abs(rect.left-first.left)<1&&rect.top>first.top+1);
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:49:29)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:84:3
+
+    Error: expect(received).toBeCloseTo(expected, precision)
+
+    Expected: 4
+    Received: 10
+
+    Expected precision:    0
+    Expected difference: < 0.5
+    Received difference:   6
+
+      53 |       return {horizontal:right?right.left-first.right:null,vertical:below?below.top-first.bottom:null};
+      54 |     });
+    > 55 |     for(const distance of Object.values(distances))if(distance!==null)expect.soft(distance).toBeCloseTo(4,0);
+         |                                                                                             ^
+      56 |   }
+      57 |   expect.soft(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      58 |   const bounds=await cards.evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width};}));
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:55:93)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:84:3
+
+    Error: expect(received).toBeCloseTo(expected, precision)
+
+    Expected: 4
+    Received: 10
+
+    Expected precision:    0
+    Expected difference: < 0.5
+    Received difference:   6
+
+      53 |       return {horizontal:right?right.left-first.right:null,vertical:below?below.top-first.bottom:null};
+      54 |     });
+    > 55 |     for(const distance of Object.values(distances))if(distance!==null)expect.soft(distance).toBeCloseTo(4,0);
+         |                                                                                             ^
+      56 |   }
+      57 |   expect.soft(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      58 |   const bounds=await cards.evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width};}));
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:55:93)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:84:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  getByRole('complementary', { name: 'График инструмента' }).first()
+    Expected: "4px"
+    Received: "12px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" getByRole('complementary', { name: 'График инструмента' }).first() with timeout 100ms
+      - waiting for getByRole('complementary', { name: 'График инструмента' }).first()
+        2 × locator resolved to <aside class="inspector" aria-label="График инструмента">…</aside>
+          - unexpected value "12px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:89:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.watch-main .watch-plot').first()
+    Expected: "4px"
+    Received: "9px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.watch-main .watch-plot').first() with timeout 100ms
+      - waiting for locator('.watch-main .watch-plot').first()
+        - locator resolved to <section aria-label="1м" class="watch-plot">…</section>
+        - unexpected value "9px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:94:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.watch-main .watch-plot').nth(1)
+    Expected: "4px"
+    Received: "9px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.watch-main .watch-plot').nth(1) with timeout 100ms
+      - waiting for locator('.watch-main .watch-plot').nth(1)
+        - locator resolved to <section aria-label="5м" class="watch-plot">…</section>
+        - unexpected value "9px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:94:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.watch-main .watch-plot').nth(2)
+    Expected: "4px"
+    Received: "9px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.watch-main .watch-plot').nth(2) with timeout 100ms
+      - waiting for locator('.watch-main .watch-plot').nth(2)
+        2 × locator resolved to <section aria-label="15м" class="watch-plot">…</section>
+          - unexpected value "9px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:94:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.watch-main .watch-plot').nth(3)
+    Expected: "4px"
+    Received: "9px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.watch-main .watch-plot').nth(3) with timeout 100ms
+      - waiting for locator('.watch-main .watch-plot').nth(3)
+        3 × locator resolved to <section class="watch-plot" aria-label="1 час">…</section>
+          - unexpected value "9px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:94:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.watch-main .watch-plots')
+    Expected: "4px"
+    Received: "10px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.watch-main .watch-plots') with timeout 100ms
+      - waiting for locator('.watch-main .watch-plots')
+        - locator resolved to <div data-count="4" class="watch-plots">…</div>
+        - unexpected value "10px"
+
+
+      47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+      48 |   if(grid){
+    > 49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+         |                             ^
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+      51 |       const rects=nodes.map(node=>node.getBoundingClientRect());
+      52 |       const first=rects[0],right=rects.find(rect=>Math.abs(rect.top-first.top)<1&&rect.left>first.left+1),below=rects.find(rect=>Math.abs(rect.left-first.left)<1&&rect.top>first.top+1);
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:49:29)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:94:3
+
+    Error: expect(received).toBeCloseTo(expected, precision)
+
+    Expected: 4
+    Received: 10
+
+    Expected precision:    0
+    Expected difference: < 0.5
+    Received difference:   6
+
+      53 |       return {horizontal:right?right.left-first.right:null,vertical:below?below.top-first.bottom:null};
+      54 |     });
+    > 55 |     for(const distance of Object.values(distances))if(distance!==null)expect.soft(distance).toBeCloseTo(4,0);
+         |                                                                                             ^
+      56 |   }
+      57 |   expect.soft(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      58 |   const bounds=await cards.evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width};}));
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:55:93)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:94:3
+
+    Error: expect(received).toBeCloseTo(expected, precision)
+
+    Expected: 4
+    Received: 10
+
+    Expected precision:    0
+    Expected difference: < 0.5
+    Received difference:   6
+
+      53 |       return {horizontal:right?right.left-first.right:null,vertical:below?below.top-first.bottom:null};
+      54 |     });
+    > 55 |     for(const distance of Object.values(distances))if(distance!==null)expect.soft(distance).toBeCloseTo(4,0);
+         |                                                                                             ^
+      56 |   }
+      57 |   expect.soft(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      58 |   const bounds=await cards.evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width};}));
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:55:93)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:94:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.watch-main .watch-plot').first()
+    Expected: "4px"
+    Received: "9px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.watch-main .watch-plot').first() with timeout 100ms
+      - waiting for locator('.watch-main .watch-plot').first()
+        3 × locator resolved to <section aria-label="1м" class="watch-plot">…</section>
+          - unexpected value "9px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:99:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.watch-main .watch-plots')
+    Expected: "4px"
+    Received: "10px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.watch-main .watch-plots') with timeout 100ms
+      - waiting for locator('.watch-main .watch-plots')
+        3 × locator resolved to <div data-count="1" class="watch-plots">…</div>
+          - unexpected value "10px"
+
+
+      47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+      48 |   if(grid){
+    > 49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+         |                             ^
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+      51 |       const rects=nodes.map(node=>node.getBoundingClientRect());
+      52 |       const first=rects[0],right=rects.find(rect=>Math.abs(rect.top-first.top)<1&&rect.left>first.left+1),below=rects.find(rect=>Math.abs(rect.left-first.left)<1&&rect.top>first.top+1);
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:49:29)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:99:3
+
+    Error Context: output\chart-history-repair-2\design-B\red-confirmed-results\chart-spacing-B-chart-spacing-1280px-dark\error-context.md
+
+
+
+(node:21748) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[2/4] tests\e2e\chart-spacing.spec.ts:63:67 › B chart spacing 1280px light
+  2) tests\e2e\chart-spacing.spec.ts:63:67 › B chart spacing 1280px light ──────────────────────────
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.signal-card').first()
+    Expected: "4px"
+    Received: "11px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.signal-card').first() with timeout 100ms
+      - waiting for locator('.signal-card').first()
+        2 × locator resolved to <article class="signal-card" data-testid="signal-card">…</article>
+          - unexpected value "11px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.signal-card').nth(1)
+    Expected: "4px"
+    Received: "11px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.signal-card').nth(1) with timeout 100ms
+      - waiting for locator('.signal-card').nth(1)
+        3 × locator resolved to <article class="signal-card" data-testid="signal-card">…</article>
+          - unexpected value "11px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.signal-card').nth(2)
+    Expected: "4px"
+    Received: "11px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.signal-card').nth(2) with timeout 100ms
+      - waiting for locator('.signal-card').nth(2)
+        3 × locator resolved to <article class="signal-card" data-testid="signal-card">…</article>
+          - unexpected value "11px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.signal-card').nth(3)
+    Expected: "4px"
+    Received: "11px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.signal-card').nth(3) with timeout 100ms
+      - waiting for locator('.signal-card').nth(3)
+        3 × locator resolved to <article class="signal-card" data-testid="signal-card">…</article>
+          - unexpected value "11px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.signal-card').nth(4)
+    Expected: "4px"
+    Received: "11px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.signal-card').nth(4) with timeout 100ms
+      - waiting for locator('.signal-card').nth(4)
+        3 × locator resolved to <article class="signal-card" data-testid="signal-card">…</article>
+          - unexpected value "11px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.signal-card').nth(5)
+    Expected: "4px"
+    Received: "11px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.signal-card').nth(5) with timeout 100ms
+      - waiting for locator('.signal-card').nth(5)
+        3 × locator resolved to <article class="signal-card" data-testid="signal-card">…</article>
+          - unexpected value "11px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.signal-card').nth(6)
+    Expected: "4px"
+    Received: "11px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.signal-card').nth(6) with timeout 100ms
+      - waiting for locator('.signal-card').nth(6)
+        3 × locator resolved to <article class="signal-card" data-testid="signal-card">…</article>
+          - unexpected value "11px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.signal-card').nth(7)
+    Expected: "4px"
+    Received: "11px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.signal-card').nth(7) with timeout 100ms
+      - waiting for locator('.signal-card').nth(7)
+        3 × locator resolved to <article class="signal-card" data-testid="signal-card">…</article>
+          - unexpected value "11px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.signal-card').nth(8)
+    Expected: "4px"
+    Received: "11px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.signal-card').nth(8) with timeout 100ms
+      - waiting for locator('.signal-card').nth(8)
+        3 × locator resolved to <article class="signal-card" data-testid="signal-card">…</article>
+          - unexpected value "11px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.tiles')
+    Expected: "4px"
+    Received: "12px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.tiles') with timeout 100ms
+      - waiting for locator('.tiles')
+        - locator resolved to <section class="tiles grid-9" aria-label="Графики инструментов">…</section>
+        - unexpected value "12px"
+
+
+      47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+      48 |   if(grid){
+    > 49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+         |                             ^
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+      51 |       const rects=nodes.map(node=>node.getBoundingClientRect());
+      52 |       const first=rects[0],right=rects.find(rect=>Math.abs(rect.top-first.top)<1&&rect.left>first.left+1),below=rects.find(rect=>Math.abs(rect.left-first.left)<1&&rect.top>first.top+1);
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:49:29)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(received).toBeCloseTo(expected, precision)
+
+    Expected: 4
+    Received: 12
+
+    Expected precision:    0
+    Expected difference: < 0.5
+    Received difference:   8
+
+      53 |       return {horizontal:right?right.left-first.right:null,vertical:below?below.top-first.bottom:null};
+      54 |     });
+    > 55 |     for(const distance of Object.values(distances))if(distance!==null)expect.soft(distance).toBeCloseTo(4,0);
+         |                                                                                             ^
+      56 |   }
+      57 |   expect.soft(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      58 |   const bounds=await cards.evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width};}));
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:55:93)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(received).toBeCloseTo(expected, precision)
+
+    Expected: 4
+    Received: 12
+
+    Expected precision:    0
+    Expected difference: < 0.5
+    Received difference:   8
+
+      53 |       return {horizontal:right?right.left-first.right:null,vertical:below?below.top-first.bottom:null};
+      54 |     });
+    > 55 |     for(const distance of Object.values(distances))if(distance!==null)expect.soft(distance).toBeCloseTo(4,0);
+         |                                                                                             ^
+      56 |   }
+      57 |   expect.soft(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      58 |   const bounds=await cards.evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width};}));
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:55:93)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.market-grid-card').first()
+    Expected: "4px"
+    Received: "8px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.market-grid-card').first() with timeout 100ms
+      - waiting for locator('.market-grid-card').first()
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.market-grid-card').nth(1)
+    Expected: "4px"
+    Received: "8px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.market-grid-card').nth(1) with timeout 100ms
+      - waiting for locator('.market-grid-card').nth(1)
+        - locator resolved to <article class="market-grid-card" data-testid="market-grid-card">…</article>
+        - unexpected value "8px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.market-grid-card').nth(2)
+    Expected: "4px"
+    Received: "8px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.market-grid-card').nth(2) with timeout 100ms
+      - waiting for locator('.market-grid-card').nth(2)
+        2 × locator resolved to <article class="market-grid-card" data-testid="market-grid-card">…</article>
+          - unexpected value "8px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.market-grid-card').nth(3)
+    Expected: "4px"
+    Received: "8px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.market-grid-card').nth(3) with timeout 100ms
+      - waiting for locator('.market-grid-card').nth(3)
+        2 × locator resolved to <article class="market-grid-card" data-testid="market-grid-card">…</article>
+          - unexpected value "8px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.market-grid-card').nth(4)
+    Expected: "4px"
+    Received: "8px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.market-grid-card').nth(4) with timeout 100ms
+      - waiting for locator('.market-grid-card').nth(4)
+        - locator resolved to <article class="market-grid-card" data-testid="market-grid-card">…</article>
+        - unexpected value "8px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.market-grid-card').nth(5)
+    Expected: "4px"
+    Received: "8px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.market-grid-card').nth(5) with timeout 100ms
+      - waiting for locator('.market-grid-card').nth(5)
+        2 × locator resolved to <article class="market-grid-card" data-testid="market-grid-card">…</article>
+          - unexpected value "8px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.market-grid-card').nth(6)
+    Expected: "4px"
+    Received: "8px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.market-grid-card').nth(6) with timeout 100ms
+      - waiting for locator('.market-grid-card').nth(6)
+        3 × locator resolved to <article class="market-grid-card" data-testid="market-grid-card">…</article>
+          - unexpected value "8px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.market-grid-card').nth(7)
+    Expected: "4px"
+    Received: "8px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.market-grid-card').nth(7) with timeout 100ms
+      - waiting for locator('.market-grid-card').nth(7)
+        3 × locator resolved to <article class="market-grid-card" data-testid="market-grid-card">…</article>
+          - unexpected value "8px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.market-grid-card').nth(8)
+    Expected: "4px"
+    Received: "8px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.market-grid-card').nth(8) with timeout 100ms
+      - waiting for locator('.market-grid-card').nth(8)
+        3 × locator resolved to <article class="market-grid-card" data-testid="market-grid-card">…</article>
+          - unexpected value "8px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.market-grid-plots')
+    Expected: "4px"
+    Received: "12px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.market-grid-plots') with timeout 100ms
+      - waiting for locator('.market-grid-plots')
+        - locator resolved to <div class="market-grid-plots">…</div>
+        - unexpected value "12px"
+
+
+      47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+      48 |   if(grid){
+    > 49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+         |                             ^
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+      51 |       const rects=nodes.map(node=>node.getBoundingClientRect());
+      52 |       const first=rects[0],right=rects.find(rect=>Math.abs(rect.top-first.top)<1&&rect.left>first.left+1),below=rects.find(rect=>Math.abs(rect.left-first.left)<1&&rect.top>first.top+1);
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:49:29)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(received).toBeCloseTo(expected, precision)
+
+    Expected: 4
+    Received: 12
+
+    Expected precision:    0
+    Expected difference: < 0.5
+    Received difference:   8
+
+      53 |       return {horizontal:right?right.left-first.right:null,vertical:below?below.top-first.bottom:null};
+      54 |     });
+    > 55 |     for(const distance of Object.values(distances))if(distance!==null)expect.soft(distance).toBeCloseTo(4,0);
+         |                                                                                             ^
+      56 |   }
+      57 |   expect.soft(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      58 |   const bounds=await cards.evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width};}));
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:55:93)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(received).toBeCloseTo(expected, precision)
+
+    Expected: 4
+    Received: 12
+
+    Expected precision:    0
+    Expected difference: < 0.5
+    Received difference:   8
+
+      53 |       return {horizontal:right?right.left-first.right:null,vertical:below?below.top-first.bottom:null};
+      54 |     });
+    > 55 |     for(const distance of Object.values(distances))if(distance!==null)expect.soft(distance).toBeCloseTo(4,0);
+         |                                                                                             ^
+      56 |   }
+      57 |   expect.soft(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      58 |   const bounds=await cards.evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width};}));
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:55:93)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  getByRole('dialog', { name: 'Расширенный график инструмента' })
+    Expected: "4px"
+    Received: "12px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" getByRole('dialog', { name: 'Расширенный график инструмента' }) with timeout 100ms
+      - waiting for getByRole('dialog', { name: 'Расширенный график инструмента' })
+        - locator resolved to <dialog open="" class="expanded-instrument" aria-label="Расширенный график инструмента">…</dialog>
+        - unexpected value "12px"
+
+
+      81 |   const dialog=page.getByRole('dialog',{name:'Расширенный график инструмента'});
+      82 |   await expect(dialog.locator('.watch-plot')).toHaveCount(4);
+    > 83 |   await expect.soft(dialog).toHaveCSS('border-radius','4px',{timeout:100});
+         |                             ^
+      84 |   await layout(page,dialog.locator('.watch-plot'),dialog.locator('.watch-plots'));
+      85 |   await shot('expanded');
+      86 |   await dialog.getByRole('button',{name:'Закрыть',exact:true}).click();
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:83:29
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').first()
+    Expected: "4px"
+    Received: "9px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').first() with timeout 100ms
+      - waiting for getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').first()
+        2 × locator resolved to <section aria-label="1м" class="watch-plot">…</section>
+          - unexpected value "9px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:84:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').nth(1)
+    Expected: "4px"
+    Received: "9px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').nth(1) with timeout 100ms
+      - waiting for getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').nth(1)
+        - locator resolved to <section aria-label="5м" class="watch-plot">…</section>
+        - unexpected value "9px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:84:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').nth(2)
+    Expected: "4px"
+    Received: "9px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').nth(2) with timeout 100ms
+      - waiting for getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').nth(2)
+        - locator resolved to <section aria-label="15м" class="watch-plot">…</section>
+        - unexpected value "9px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:84:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').nth(3)
+    Expected: "4px"
+    Received: "9px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').nth(3) with timeout 100ms
+      - waiting for getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').nth(3)
+        2 × locator resolved to <section class="watch-plot" aria-label="1 час">…</section>
+          - unexpected value "9px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:84:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plots')
+    Expected: "4px"
+    Received: "10px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plots') with timeout 100ms
+      - waiting for getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plots')
+        2 × locator resolved to <div data-count="4" class="watch-plots">…</div>
+          - unexpected value "10px"
+
+
+      47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+      48 |   if(grid){
+    > 49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+         |                             ^
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+      51 |       const rects=nodes.map(node=>node.getBoundingClientRect());
+      52 |       const first=rects[0],right=rects.find(rect=>Math.abs(rect.top-first.top)<1&&rect.left>first.left+1),below=rects.find(rect=>Math.abs(rect.left-first.left)<1&&rect.top>first.top+1);
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:49:29)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:84:3
+
+    Error: expect(received).toBeCloseTo(expected, precision)
+
+    Expected: 4
+    Received: 10
+
+    Expected precision:    0
+    Expected difference: < 0.5
+    Received difference:   6
+
+      53 |       return {horizontal:right?right.left-first.right:null,vertical:below?below.top-first.bottom:null};
+      54 |     });
+    > 55 |     for(const distance of Object.values(distances))if(distance!==null)expect.soft(distance).toBeCloseTo(4,0);
+         |                                                                                             ^
+      56 |   }
+      57 |   expect.soft(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      58 |   const bounds=await cards.evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width};}));
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:55:93)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:84:3
+
+    Error: expect(received).toBeCloseTo(expected, precision)
+
+    Expected: 4
+    Received: 10
+
+    Expected precision:    0
+    Expected difference: < 0.5
+    Received difference:   6
+
+      53 |       return {horizontal:right?right.left-first.right:null,vertical:below?below.top-first.bottom:null};
+      54 |     });
+    > 55 |     for(const distance of Object.values(distances))if(distance!==null)expect.soft(distance).toBeCloseTo(4,0);
+         |                                                                                             ^
+      56 |   }
+      57 |   expect.soft(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      58 |   const bounds=await cards.evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width};}));
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:55:93)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:84:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  getByRole('complementary', { name: 'График инструмента' }).first()
+    Expected: "4px"
+    Received: "12px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" getByRole('complementary', { name: 'График инструмента' }).first() with timeout 100ms
+      - waiting for getByRole('complementary', { name: 'График инструмента' }).first()
+        - locator resolved to <aside class="inspector" aria-label="График инструмента">…</aside>
+        - unexpected value "12px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:89:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.watch-main .watch-plot').first()
+    Expected: "4px"
+    Received: "9px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.watch-main .watch-plot').first() with timeout 100ms
+      - waiting for locator('.watch-main .watch-plot').first()
+        - locator resolved to <section aria-label="1м" class="watch-plot">…</section>
+        - unexpected value "9px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:94:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.watch-main .watch-plot').nth(1)
+    Expected: "4px"
+    Received: "9px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.watch-main .watch-plot').nth(1) with timeout 100ms
+      - waiting for locator('.watch-main .watch-plot').nth(1)
+        3 × locator resolved to <section aria-label="5м" class="watch-plot">…</section>
+          - unexpected value "9px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:94:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.watch-main .watch-plot').nth(2)
+    Expected: "4px"
+    Received: "9px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.watch-main .watch-plot').nth(2) with timeout 100ms
+      - waiting for locator('.watch-main .watch-plot').nth(2)
+        3 × locator resolved to <section aria-label="15м" class="watch-plot">…</section>
+          - unexpected value "9px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:94:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.watch-main .watch-plot').nth(3)
+    Expected: "4px"
+    Received: "9px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.watch-main .watch-plot').nth(3) with timeout 100ms
+      - waiting for locator('.watch-main .watch-plot').nth(3)
+        3 × locator resolved to <section class="watch-plot" aria-label="1 час">…</section>
+          - unexpected value "9px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:94:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.watch-main .watch-plots')
+    Expected: "4px"
+    Received: "10px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.watch-main .watch-plots') with timeout 100ms
+      - waiting for locator('.watch-main .watch-plots')
+        2 × locator resolved to <div data-count="4" class="watch-plots">…</div>
+          - unexpected value "10px"
+
+
+      47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+      48 |   if(grid){
+    > 49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+         |                             ^
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+      51 |       const rects=nodes.map(node=>node.getBoundingClientRect());
+      52 |       const first=rects[0],right=rects.find(rect=>Math.abs(rect.top-first.top)<1&&rect.left>first.left+1),below=rects.find(rect=>Math.abs(rect.left-first.left)<1&&rect.top>first.top+1);
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:49:29)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:94:3
+
+    Error: expect(received).toBeCloseTo(expected, precision)
+
+    Expected: 4
+    Received: 10
+
+    Expected precision:    0
+    Expected difference: < 0.5
+    Received difference:   6
+
+      53 |       return {horizontal:right?right.left-first.right:null,vertical:below?below.top-first.bottom:null};
+      54 |     });
+    > 55 |     for(const distance of Object.values(distances))if(distance!==null)expect.soft(distance).toBeCloseTo(4,0);
+         |                                                                                             ^
+      56 |   }
+      57 |   expect.soft(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      58 |   const bounds=await cards.evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width};}));
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:55:93)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:94:3
+
+    Error: expect(received).toBeCloseTo(expected, precision)
+
+    Expected: 4
+    Received: 10
+
+    Expected precision:    0
+    Expected difference: < 0.5
+    Received difference:   6
+
+      53 |       return {horizontal:right?right.left-first.right:null,vertical:below?below.top-first.bottom:null};
+      54 |     });
+    > 55 |     for(const distance of Object.values(distances))if(distance!==null)expect.soft(distance).toBeCloseTo(4,0);
+         |                                                                                             ^
+      56 |   }
+      57 |   expect.soft(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      58 |   const bounds=await cards.evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width};}));
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:55:93)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:94:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.watch-main .watch-plot').first()
+    Expected: "4px"
+    Received: "9px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.watch-main .watch-plot').first() with timeout 100ms
+      - waiting for locator('.watch-main .watch-plot').first()
+        3 × locator resolved to <section aria-label="1м" class="watch-plot">…</section>
+          - unexpected value "9px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:99:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.watch-main .watch-plots')
+    Expected: "4px"
+    Received: "10px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.watch-main .watch-plots') with timeout 100ms
+      - waiting for locator('.watch-main .watch-plots')
+        3 × locator resolved to <div data-count="1" class="watch-plots">…</div>
+          - unexpected value "10px"
+
+
+      47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+      48 |   if(grid){
+    > 49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+         |                             ^
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+      51 |       const rects=nodes.map(node=>node.getBoundingClientRect());
+      52 |       const first=rects[0],right=rects.find(rect=>Math.abs(rect.top-first.top)<1&&rect.left>first.left+1),below=rects.find(rect=>Math.abs(rect.left-first.left)<1&&rect.top>first.top+1);
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:49:29)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:99:3
+
+    Error Context: output\chart-history-repair-2\design-B\red-confirmed-results\chart-spacing-B-chart-spacing-1280px-light\error-context.md
+
+
+(node:19028) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+
+(Use `node --trace-warnings ...` to show where the warning was created)
+[3/4] tests\e2e\chart-spacing.spec.ts:63:67 › B chart spacing 380px dark
+  3) tests\e2e\chart-spacing.spec.ts:63:67 › B chart spacing 380px dark ────────────────────────────
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.signal-card').first()
+    Expected: "4px"
+    Received: "11px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.signal-card').first() with timeout 100ms
+      - waiting for locator('.signal-card').first()
+        2 × locator resolved to <article class="signal-card" data-testid="signal-card">…</article>
+          - unexpected value "11px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.signal-card').nth(1)
+    Expected: "4px"
+    Received: "11px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.signal-card').nth(1) with timeout 100ms
+      - waiting for locator('.signal-card').nth(1)
+        3 × locator resolved to <article class="signal-card" data-testid="signal-card">…</article>
+          - unexpected value "11px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.signal-card').nth(2)
+    Expected: "4px"
+    Received: "11px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.signal-card').nth(2) with timeout 100ms
+      - waiting for locator('.signal-card').nth(2)
+        3 × locator resolved to <article class="signal-card" data-testid="signal-card">…</article>
+          - unexpected value "11px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.signal-card').nth(3)
+    Expected: "4px"
+    Received: "11px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.signal-card').nth(3) with timeout 100ms
+      - waiting for locator('.signal-card').nth(3)
+        3 × locator resolved to <article class="signal-card" data-testid="signal-card">…</article>
+          - unexpected value "11px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.signal-card').nth(4)
+    Expected: "4px"
+    Received: "11px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.signal-card').nth(4) with timeout 100ms
+      - waiting for locator('.signal-card').nth(4)
+        3 × locator resolved to <article class="signal-card" data-testid="signal-card">…</article>
+          - unexpected value "11px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.signal-card').nth(5)
+    Expected: "4px"
+    Received: "11px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.signal-card').nth(5) with timeout 100ms
+      - waiting for locator('.signal-card').nth(5)
+        3 × locator resolved to <article class="signal-card" data-testid="signal-card">…</article>
+          - unexpected value "11px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.signal-card').nth(6)
+    Expected: "4px"
+    Received: "11px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.signal-card').nth(6) with timeout 100ms
+      - waiting for locator('.signal-card').nth(6)
+        3 × locator resolved to <article class="signal-card" data-testid="signal-card">…</article>
+          - unexpected value "11px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.signal-card').nth(7)
+    Expected: "4px"
+    Received: "11px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.signal-card').nth(7) with timeout 100ms
+      - waiting for locator('.signal-card').nth(7)
+        3 × locator resolved to <article class="signal-card" data-testid="signal-card">…</article>
+          - unexpected value "11px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.signal-card').nth(8)
+    Expected: "4px"
+    Received: "11px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.signal-card').nth(8) with timeout 100ms
+      - waiting for locator('.signal-card').nth(8)
+        3 × locator resolved to <article class="signal-card" data-testid="signal-card">…</article>
+          - unexpected value "11px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.tiles')
+    Expected: "4px"
+    Received: "12px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.tiles') with timeout 100ms
+      - waiting for locator('.tiles')
+        - locator resolved to <section class="tiles grid-9" aria-label="Графики инструментов">…</section>
+        - unexpected value "12px"
+
+
+      47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+      48 |   if(grid){
+    > 49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+         |                             ^
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+      51 |       const rects=nodes.map(node=>node.getBoundingClientRect());
+      52 |       const first=rects[0],right=rects.find(rect=>Math.abs(rect.top-first.top)<1&&rect.left>first.left+1),below=rects.find(rect=>Math.abs(rect.left-first.left)<1&&rect.top>first.top+1);
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:49:29)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(received).toBeCloseTo(expected, precision)
+
+    Expected: 4
+    Received: 12
+
+    Expected precision:    0
+    Expected difference: < 0.5
+    Received difference:   8
+
+      53 |       return {horizontal:right?right.left-first.right:null,vertical:below?below.top-first.bottom:null};
+      54 |     });
+    > 55 |     for(const distance of Object.values(distances))if(distance!==null)expect.soft(distance).toBeCloseTo(4,0);
+         |                                                                                             ^
+      56 |   }
+      57 |   expect.soft(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      58 |   const bounds=await cards.evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width};}));
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:55:93)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.market-grid-card').first()
+    Expected: "4px"
+    Received: "8px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.market-grid-card').first() with timeout 100ms
+      - waiting for locator('.market-grid-card').first()
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.market-grid-card').nth(1)
+    Expected: "4px"
+    Received: "8px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.market-grid-card').nth(1) with timeout 100ms
+      - waiting for locator('.market-grid-card').nth(1)
+        - locator resolved to <article class="market-grid-card" data-testid="market-grid-card">…</article>
+        - unexpected value "8px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.market-grid-card').nth(2)
+    Expected: "4px"
+    Received: "8px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.market-grid-card').nth(2) with timeout 100ms
+      - waiting for locator('.market-grid-card').nth(2)
+        2 × locator resolved to <article class="market-grid-card" data-testid="market-grid-card">…</article>
+          - unexpected value "8px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.market-grid-card').nth(3)
+    Expected: "4px"
+    Received: "8px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.market-grid-card').nth(3) with timeout 100ms
+      - waiting for locator('.market-grid-card').nth(3)
+        3 × locator resolved to <article class="market-grid-card" data-testid="market-grid-card">…</article>
+          - unexpected value "8px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.market-grid-card').nth(4)
+    Expected: "4px"
+    Received: "8px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.market-grid-card').nth(4) with timeout 100ms
+      - waiting for locator('.market-grid-card').nth(4)
+        3 × locator resolved to <article class="market-grid-card" data-testid="market-grid-card">…</article>
+          - unexpected value "8px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.market-grid-card').nth(5)
+    Expected: "4px"
+    Received: "8px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.market-grid-card').nth(5) with timeout 100ms
+      - waiting for locator('.market-grid-card').nth(5)
+        2 × locator resolved to <article class="market-grid-card" data-testid="market-grid-card">…</article>
+          - unexpected value "8px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.market-grid-card').nth(6)
+    Expected: "4px"
+    Received: "8px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.market-grid-card').nth(6) with timeout 100ms
+      - waiting for locator('.market-grid-card').nth(6)
+        2 × locator resolved to <article class="market-grid-card" data-testid="market-grid-card">…</article>
+          - unexpected value "8px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.market-grid-card').nth(7)
+    Expected: "4px"
+    Received: "8px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.market-grid-card').nth(7) with timeout 100ms
+      - waiting for locator('.market-grid-card').nth(7)
+        3 × locator resolved to <article class="market-grid-card" data-testid="market-grid-card">…</article>
+          - unexpected value "8px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.market-grid-card').nth(8)
+    Expected: "4px"
+    Received: "8px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.market-grid-card').nth(8) with timeout 100ms
+      - waiting for locator('.market-grid-card').nth(8)
+        3 × locator resolved to <article class="market-grid-card" data-testid="market-grid-card">…</article>
+          - unexpected value "8px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.market-grid-plots')
+    Expected: "4px"
+    Received: "12px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.market-grid-plots') with timeout 100ms
+      - waiting for locator('.market-grid-plots')
+
+
+      47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+      48 |   if(grid){
+    > 49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+         |                             ^
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+      51 |       const rects=nodes.map(node=>node.getBoundingClientRect());
+      52 |       const first=rects[0],right=rects.find(rect=>Math.abs(rect.top-first.top)<1&&rect.left>first.left+1),below=rects.find(rect=>Math.abs(rect.left-first.left)<1&&rect.top>first.top+1);
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:49:29)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(received).toBeCloseTo(expected, precision)
+
+    Expected: 4
+    Received: 12
+
+    Expected precision:    0
+    Expected difference: < 0.5
+    Received difference:   8
+
+      53 |       return {horizontal:right?right.left-first.right:null,vertical:below?below.top-first.bottom:null};
+      54 |     });
+    > 55 |     for(const distance of Object.values(distances))if(distance!==null)expect.soft(distance).toBeCloseTo(4,0);
+         |                                                                                             ^
+      56 |   }
+      57 |   expect.soft(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      58 |   const bounds=await cards.evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width};}));
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:55:93)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  getByRole('dialog', { name: 'Расширенный график инструмента' })
+    Expected: "4px"
+    Received: "12px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" getByRole('dialog', { name: 'Расширенный график инструмента' }) with timeout 100ms
+      - waiting for getByRole('dialog', { name: 'Расширенный график инструмента' })
+
+
+      81 |   const dialog=page.getByRole('dialog',{name:'Расширенный график инструмента'});
+      82 |   await expect(dialog.locator('.watch-plot')).toHaveCount(4);
+    > 83 |   await expect.soft(dialog).toHaveCSS('border-radius','4px',{timeout:100});
+         |                             ^
+      84 |   await layout(page,dialog.locator('.watch-plot'),dialog.locator('.watch-plots'));
+      85 |   await shot('expanded');
+      86 |   await dialog.getByRole('button',{name:'Закрыть',exact:true}).click();
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:83:29
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').first()
+    Expected: "4px"
+    Received: "9px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').first() with timeout 100ms
+      - waiting for getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').first()
+        2 × locator resolved to <section aria-label="1м" class="watch-plot">…</section>
+          - unexpected value "9px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:84:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').nth(1)
+    Expected: "4px"
+    Received: "9px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').nth(1) with timeout 100ms
+      - waiting for getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').nth(1)
+        2 × locator resolved to <section aria-label="5м" class="watch-plot">…</section>
+          - unexpected value "9px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:84:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').nth(2)
+    Expected: "4px"
+    Received: "9px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').nth(2) with timeout 100ms
+      - waiting for getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').nth(2)
+        2 × locator resolved to <section aria-label="15м" class="watch-plot">…</section>
+          - unexpected value "9px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:84:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').nth(3)
+    Expected: "4px"
+    Received: "9px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').nth(3) with timeout 100ms
+      - waiting for getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').nth(3)
+        2 × locator resolved to <section class="watch-plot" aria-label="1 час">…</section>
+          - unexpected value "9px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:84:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plots')
+    Expected: "4px"
+    Received: "10px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plots') with timeout 100ms
+      - waiting for getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plots')
+        - locator resolved to <div data-count="4" class="watch-plots">…</div>
+        - unexpected value "10px"
+
+
+      47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+      48 |   if(grid){
+    > 49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+         |                             ^
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+      51 |       const rects=nodes.map(node=>node.getBoundingClientRect());
+      52 |       const first=rects[0],right=rects.find(rect=>Math.abs(rect.top-first.top)<1&&rect.left>first.left+1),below=rects.find(rect=>Math.abs(rect.left-first.left)<1&&rect.top>first.top+1);
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:49:29)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:84:3
+
+    Error: expect(received).toBeCloseTo(expected, precision)
+
+    Expected: 4
+    Received: 10
+
+    Expected precision:    0
+    Expected difference: < 0.5
+    Received difference:   6
+
+      53 |       return {horizontal:right?right.left-first.right:null,vertical:below?below.top-first.bottom:null};
+      54 |     });
+    > 55 |     for(const distance of Object.values(distances))if(distance!==null)expect.soft(distance).toBeCloseTo(4,0);
+         |                                                                                             ^
+      56 |   }
+      57 |   expect.soft(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      58 |   const bounds=await cards.evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width};}));
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:55:93)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:84:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  getByRole('complementary', { name: 'График инструмента' }).first()
+    Expected: "4px"
+    Received: "12px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" getByRole('complementary', { name: 'График инструмента' }).first() with timeout 100ms
+      - waiting for getByRole('complementary', { name: 'График инструмента' }).first()
+        3 × locator resolved to <aside class="inspector" aria-label="График инструмента">…</aside>
+          - unexpected value "12px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:89:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.watch-main .watch-plot').first()
+    Expected: "4px"
+    Received: "9px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.watch-main .watch-plot').first() with timeout 100ms
+      - waiting for locator('.watch-main .watch-plot').first()
+        - locator resolved to <section aria-label="1м" class="watch-plot">…</section>
+        - unexpected value "9px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:94:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.watch-main .watch-plot').nth(1)
+    Expected: "4px"
+    Received: "9px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.watch-main .watch-plot').nth(1) with timeout 100ms
+      - waiting for locator('.watch-main .watch-plot').nth(1)
+        2 × locator resolved to <section aria-label="5м" class="watch-plot">…</section>
+          - unexpected value "9px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:94:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.watch-main .watch-plot').nth(2)
+    Expected: "4px"
+    Received: "9px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.watch-main .watch-plot').nth(2) with timeout 100ms
+      - waiting for locator('.watch-main .watch-plot').nth(2)
+        3 × locator resolved to <section aria-label="15м" class="watch-plot">…</section>
+          - unexpected value "9px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:94:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.watch-main .watch-plot').nth(3)
+    Expected: "4px"
+    Received: "9px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.watch-main .watch-plot').nth(3) with timeout 100ms
+      - waiting for locator('.watch-main .watch-plot').nth(3)
+        3 × locator resolved to <section class="watch-plot" aria-label="1 час">…</section>
+          - unexpected value "9px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:94:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.watch-main .watch-plots')
+    Expected: "4px"
+    Received: "10px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.watch-main .watch-plots') with timeout 100ms
+      - waiting for locator('.watch-main .watch-plots')
+        2 × locator resolved to <div data-count="4" class="watch-plots">…</div>
+          - unexpected value "10px"
+
+
+      47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+      48 |   if(grid){
+    > 49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+         |                             ^
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+      51 |       const rects=nodes.map(node=>node.getBoundingClientRect());
+      52 |       const first=rects[0],right=rects.find(rect=>Math.abs(rect.top-first.top)<1&&rect.left>first.left+1),below=rects.find(rect=>Math.abs(rect.left-first.left)<1&&rect.top>first.top+1);
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:49:29)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:94:3
+
+    Error: expect(received).toBeCloseTo(expected, precision)
+
+    Expected: 4
+    Received: 10
+
+    Expected precision:    0
+    Expected difference: < 0.5
+    Received difference:   6
+
+      53 |       return {horizontal:right?right.left-first.right:null,vertical:below?below.top-first.bottom:null};
+      54 |     });
+    > 55 |     for(const distance of Object.values(distances))if(distance!==null)expect.soft(distance).toBeCloseTo(4,0);
+         |                                                                                             ^
+      56 |   }
+      57 |   expect.soft(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      58 |   const bounds=await cards.evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width};}));
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:55:93)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:94:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.watch-main .watch-plot').first()
+    Expected: "4px"
+    Received: "9px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.watch-main .watch-plot').first() with timeout 100ms
+      - waiting for locator('.watch-main .watch-plot').first()
+        3 × locator resolved to <section aria-label="1м" class="watch-plot">…</section>
+          - unexpected value "9px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:99:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.watch-main .watch-plots')
+    Expected: "4px"
+    Received: "10px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.watch-main .watch-plots') with timeout 100ms
+      - waiting for locator('.watch-main .watch-plots')
+        3 × locator resolved to <div data-count="1" class="watch-plots">…</div>
+          - unexpected value "10px"
+
+
+      47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+      48 |   if(grid){
+    > 49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+         |                             ^
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+      51 |       const rects=nodes.map(node=>node.getBoundingClientRect());
+      52 |       const first=rects[0],right=rects.find(rect=>Math.abs(rect.top-first.top)<1&&rect.left>first.left+1),below=rects.find(rect=>Math.abs(rect.left-first.left)<1&&rect.top>first.top+1);
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:49:29)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:99:3
+
+    Error Context: output\chart-history-repair-2\design-B\red-confirmed-results\chart-spacing-B-chart-spacing-380px-dark\error-context.md
+
+
+(node:21744) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+
+(Use `node --trace-warnings ...` to show where the warning was created)
+[4/4] tests\e2e\chart-spacing.spec.ts:63:67 › B chart spacing 380px light
+  4) tests\e2e\chart-spacing.spec.ts:63:67 › B chart spacing 380px light ───────────────────────────
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.signal-card').first()
+    Expected: "4px"
+    Received: "11px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.signal-card').first() with timeout 100ms
+      - waiting for locator('.signal-card').first()
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.signal-card').nth(1)
+    Expected: "4px"
+    Received: "11px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.signal-card').nth(1) with timeout 100ms
+      - waiting for locator('.signal-card').nth(1)
+        - locator resolved to <article class="signal-card" data-testid="signal-card">…</article>
+        - unexpected value "11px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.signal-card').nth(2)
+    Expected: "4px"
+    Received: "11px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.signal-card').nth(2) with timeout 100ms
+      - waiting for locator('.signal-card').nth(2)
+        3 × locator resolved to <article class="signal-card" data-testid="signal-card">…</article>
+          - unexpected value "11px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.signal-card').nth(3)
+    Expected: "4px"
+    Received: "11px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.signal-card').nth(3) with timeout 100ms
+      - waiting for locator('.signal-card').nth(3)
+        3 × locator resolved to <article class="signal-card" data-testid="signal-card">…</article>
+          - unexpected value "11px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.signal-card').nth(4)
+    Expected: "4px"
+    Received: "11px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.signal-card').nth(4) with timeout 100ms
+      - waiting for locator('.signal-card').nth(4)
+        3 × locator resolved to <article class="signal-card" data-testid="signal-card">…</article>
+          - unexpected value "11px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.signal-card').nth(5)
+    Expected: "4px"
+    Received: "11px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.signal-card').nth(5) with timeout 100ms
+      - waiting for locator('.signal-card').nth(5)
+        3 × locator resolved to <article class="signal-card" data-testid="signal-card">…</article>
+          - unexpected value "11px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.signal-card').nth(6)
+    Expected: "4px"
+    Received: "11px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.signal-card').nth(6) with timeout 100ms
+      - waiting for locator('.signal-card').nth(6)
+        3 × locator resolved to <article class="signal-card" data-testid="signal-card">…</article>
+          - unexpected value "11px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.signal-card').nth(7)
+    Expected: "4px"
+    Received: "11px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.signal-card').nth(7) with timeout 100ms
+      - waiting for locator('.signal-card').nth(7)
+        3 × locator resolved to <article class="signal-card" data-testid="signal-card">…</article>
+          - unexpected value "11px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.signal-card').nth(8)
+    Expected: "4px"
+    Received: "11px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.signal-card').nth(8) with timeout 100ms
+      - waiting for locator('.signal-card').nth(8)
+        3 × locator resolved to <article class="signal-card" data-testid="signal-card">…</article>
+          - unexpected value "11px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.tiles')
+    Expected: "4px"
+    Received: "12px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.tiles') with timeout 100ms
+      - waiting for locator('.tiles')
+        - locator resolved to <section class="tiles grid-9" aria-label="Графики инструментов">…</section>
+        - unexpected value "12px"
+
+
+      47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+      48 |   if(grid){
+    > 49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+         |                             ^
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+      51 |       const rects=nodes.map(node=>node.getBoundingClientRect());
+      52 |       const first=rects[0],right=rects.find(rect=>Math.abs(rect.top-first.top)<1&&rect.left>first.left+1),below=rects.find(rect=>Math.abs(rect.left-first.left)<1&&rect.top>first.top+1);
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:49:29)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(received).toBeCloseTo(expected, precision)
+
+    Expected: 4
+    Received: 12
+
+    Expected precision:    0
+    Expected difference: < 0.5
+    Received difference:   8
+
+      53 |       return {horizontal:right?right.left-first.right:null,vertical:below?below.top-first.bottom:null};
+      54 |     });
+    > 55 |     for(const distance of Object.values(distances))if(distance!==null)expect.soft(distance).toBeCloseTo(4,0);
+         |                                                                                             ^
+      56 |   }
+      57 |   expect.soft(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      58 |   const bounds=await cards.evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width};}));
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:55:93)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:73:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.market-grid-card').first()
+    Expected: "4px"
+    Received: "8px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.market-grid-card').first() with timeout 100ms
+      - waiting for locator('.market-grid-card').first()
+        - locator resolved to <article class="market-grid-card" data-testid="market-grid-card">…</article>
+        - unexpected value "8px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.market-grid-card').nth(1)
+    Expected: "4px"
+    Received: "8px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.market-grid-card').nth(1) with timeout 100ms
+      - waiting for locator('.market-grid-card').nth(1)
+        2 × locator resolved to <article class="market-grid-card" data-testid="market-grid-card">…</article>
+          - unexpected value "8px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.market-grid-card').nth(2)
+    Expected: "4px"
+    Received: "8px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.market-grid-card').nth(2) with timeout 100ms
+      - waiting for locator('.market-grid-card').nth(2)
+        3 × locator resolved to <article class="market-grid-card" data-testid="market-grid-card">…</article>
+          - unexpected value "8px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.market-grid-card').nth(3)
+    Expected: "4px"
+    Received: "8px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.market-grid-card').nth(3) with timeout 100ms
+      - waiting for locator('.market-grid-card').nth(3)
+        3 × locator resolved to <article class="market-grid-card" data-testid="market-grid-card">…</article>
+          - unexpected value "8px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.market-grid-card').nth(4)
+    Expected: "4px"
+    Received: "8px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.market-grid-card').nth(4) with timeout 100ms
+      - waiting for locator('.market-grid-card').nth(4)
+        3 × locator resolved to <article class="market-grid-card" data-testid="market-grid-card">…</article>
+          - unexpected value "8px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.market-grid-card').nth(5)
+    Expected: "4px"
+    Received: "8px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.market-grid-card').nth(5) with timeout 100ms
+      - waiting for locator('.market-grid-card').nth(5)
+        3 × locator resolved to <article class="market-grid-card" data-testid="market-grid-card">…</article>
+          - unexpected value "8px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.market-grid-card').nth(6)
+    Expected: "4px"
+    Received: "8px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.market-grid-card').nth(6) with timeout 100ms
+      - waiting for locator('.market-grid-card').nth(6)
+        3 × locator resolved to <article class="market-grid-card" data-testid="market-grid-card">…</article>
+          - unexpected value "8px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.market-grid-card').nth(7)
+    Expected: "4px"
+    Received: "8px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.market-grid-card').nth(7) with timeout 100ms
+      - waiting for locator('.market-grid-card').nth(7)
+        3 × locator resolved to <article class="market-grid-card" data-testid="market-grid-card">…</article>
+          - unexpected value "8px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.market-grid-card').nth(8)
+    Expected: "4px"
+    Received: "8px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.market-grid-card').nth(8) with timeout 100ms
+      - waiting for locator('.market-grid-card').nth(8)
+        3 × locator resolved to <article class="market-grid-card" data-testid="market-grid-card">…</article>
+          - unexpected value "8px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.market-grid-plots')
+    Expected: "4px"
+    Received: "12px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.market-grid-plots') with timeout 100ms
+      - waiting for locator('.market-grid-plots')
+        2 × locator resolved to <div class="market-grid-plots">…</div>
+          - unexpected value "12px"
+
+
+      47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+      48 |   if(grid){
+    > 49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+         |                             ^
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+      51 |       const rects=nodes.map(node=>node.getBoundingClientRect());
+      52 |       const first=rects[0],right=rects.find(rect=>Math.abs(rect.top-first.top)<1&&rect.left>first.left+1),below=rects.find(rect=>Math.abs(rect.left-first.left)<1&&rect.top>first.top+1);
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:49:29)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(received).toBeCloseTo(expected, precision)
+
+    Expected: 4
+    Received: 12
+
+    Expected precision:    0
+    Expected difference: < 0.5
+    Received difference:   8
+
+      53 |       return {horizontal:right?right.left-first.right:null,vertical:below?below.top-first.bottom:null};
+      54 |     });
+    > 55 |     for(const distance of Object.values(distances))if(distance!==null)expect.soft(distance).toBeCloseTo(4,0);
+         |                                                                                             ^
+      56 |   }
+      57 |   expect.soft(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      58 |   const bounds=await cards.evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width};}));
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:55:93)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:78:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  getByRole('dialog', { name: 'Расширенный график инструмента' })
+    Expected: "4px"
+    Received: "12px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" getByRole('dialog', { name: 'Расширенный график инструмента' }) with timeout 100ms
+      - waiting for getByRole('dialog', { name: 'Расширенный график инструмента' })
+        - locator resolved to <dialog open="" class="expanded-instrument" aria-label="Расширенный график инструмента">…</dialog>
+        - unexpected value "12px"
+
+
+      81 |   const dialog=page.getByRole('dialog',{name:'Расширенный график инструмента'});
+      82 |   await expect(dialog.locator('.watch-plot')).toHaveCount(4);
+    > 83 |   await expect.soft(dialog).toHaveCSS('border-radius','4px',{timeout:100});
+         |                             ^
+      84 |   await layout(page,dialog.locator('.watch-plot'),dialog.locator('.watch-plots'));
+      85 |   await shot('expanded');
+      86 |   await dialog.getByRole('button',{name:'Закрыть',exact:true}).click();
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:83:29
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').first()
+    Expected: "4px"
+    Received: "9px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').first() with timeout 100ms
+      - waiting for getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').first()
+        2 × locator resolved to <section aria-label="1м" class="watch-plot">…</section>
+          - unexpected value "9px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:84:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').nth(1)
+    Expected: "4px"
+    Received: "9px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').nth(1) with timeout 100ms
+      - waiting for getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').nth(1)
+        3 × locator resolved to <section aria-label="5м" class="watch-plot">…</section>
+          - unexpected value "9px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:84:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').nth(2)
+    Expected: "4px"
+    Received: "9px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').nth(2) with timeout 100ms
+      - waiting for getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').nth(2)
+        3 × locator resolved to <section aria-label="15м" class="watch-plot">…</section>
+          - unexpected value "9px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:84:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').nth(3)
+    Expected: "4px"
+    Received: "9px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').nth(3) with timeout 100ms
+      - waiting for getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plot').nth(3)
+        3 × locator resolved to <section class="watch-plot" aria-label="1 час">…</section>
+          - unexpected value "9px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:84:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plots')
+    Expected: "4px"
+    Received: "10px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plots') with timeout 100ms
+      - waiting for getByRole('dialog', { name: 'Расширенный график инструмента' }).locator('.watch-plots')
+        2 × locator resolved to <div data-count="4" class="watch-plots">…</div>
+          - unexpected value "10px"
+
+
+      47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+      48 |   if(grid){
+    > 49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+         |                             ^
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+      51 |       const rects=nodes.map(node=>node.getBoundingClientRect());
+      52 |       const first=rects[0],right=rects.find(rect=>Math.abs(rect.top-first.top)<1&&rect.left>first.left+1),below=rects.find(rect=>Math.abs(rect.left-first.left)<1&&rect.top>first.top+1);
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:49:29)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:84:3
+
+    Error: expect(received).toBeCloseTo(expected, precision)
+
+    Expected: 4
+    Received: 10
+
+    Expected precision:    0
+    Expected difference: < 0.5
+    Received difference:   6
+
+      53 |       return {horizontal:right?right.left-first.right:null,vertical:below?below.top-first.bottom:null};
+      54 |     });
+    > 55 |     for(const distance of Object.values(distances))if(distance!==null)expect.soft(distance).toBeCloseTo(4,0);
+         |                                                                                             ^
+      56 |   }
+      57 |   expect.soft(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      58 |   const bounds=await cards.evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width};}));
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:55:93)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:84:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  getByRole('complementary', { name: 'График инструмента' }).first()
+    Expected: "4px"
+    Received: "12px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" getByRole('complementary', { name: 'График инструмента' }).first() with timeout 100ms
+      - waiting for getByRole('complementary', { name: 'График инструмента' }).first()
+        2 × locator resolved to <aside class="inspector" aria-label="График инструмента">…</aside>
+          - unexpected value "12px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:89:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.watch-main .watch-plot').first()
+    Expected: "4px"
+    Received: "9px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.watch-main .watch-plot').first() with timeout 100ms
+      - waiting for locator('.watch-main .watch-plot').first()
+        3 × locator resolved to <section aria-label="1м" class="watch-plot">…</section>
+          - unexpected value "9px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:94:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.watch-main .watch-plot').nth(1)
+    Expected: "4px"
+    Received: "9px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.watch-main .watch-plot').nth(1) with timeout 100ms
+      - waiting for locator('.watch-main .watch-plot').nth(1)
+        3 × locator resolved to <section aria-label="5м" class="watch-plot">…</section>
+          - unexpected value "9px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:94:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.watch-main .watch-plot').nth(2)
+    Expected: "4px"
+    Received: "9px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.watch-main .watch-plot').nth(2) with timeout 100ms
+      - waiting for locator('.watch-main .watch-plot').nth(2)
+        3 × locator resolved to <section aria-label="15м" class="watch-plot">…</section>
+          - unexpected value "9px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:94:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.watch-main .watch-plot').nth(3)
+    Expected: "4px"
+    Received: "9px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.watch-main .watch-plot').nth(3) with timeout 100ms
+      - waiting for locator('.watch-main .watch-plot').nth(3)
+        3 × locator resolved to <section class="watch-plot" aria-label="1 час">…</section>
+          - unexpected value "9px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:94:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.watch-main .watch-plots')
+    Expected: "4px"
+    Received: "10px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.watch-main .watch-plots') with timeout 100ms
+      - waiting for locator('.watch-main .watch-plots')
+        2 × locator resolved to <div data-count="4" class="watch-plots">…</div>
+          - unexpected value "10px"
+
+
+      47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+      48 |   if(grid){
+    > 49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+         |                             ^
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+      51 |       const rects=nodes.map(node=>node.getBoundingClientRect());
+      52 |       const first=rects[0],right=rects.find(rect=>Math.abs(rect.top-first.top)<1&&rect.left>first.left+1),below=rects.find(rect=>Math.abs(rect.left-first.left)<1&&rect.top>first.top+1);
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:49:29)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:94:3
+
+    Error: expect(received).toBeCloseTo(expected, precision)
+
+    Expected: 4
+    Received: 10
+
+    Expected precision:    0
+    Expected difference: < 0.5
+    Received difference:   6
+
+      53 |       return {horizontal:right?right.left-first.right:null,vertical:below?below.top-first.bottom:null};
+      54 |     });
+    > 55 |     for(const distance of Object.values(distances))if(distance!==null)expect.soft(distance).toBeCloseTo(4,0);
+         |                                                                                             ^
+      56 |   }
+      57 |   expect.soft(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      58 |   const bounds=await cards.evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width};}));
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:55:93)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:94:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.watch-main .watch-plot').first()
+    Expected: "4px"
+    Received: "9px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.watch-main .watch-plot').first() with timeout 100ms
+      - waiting for locator('.watch-main .watch-plot').first()
+        4 × locator resolved to <section aria-label="1м" class="watch-plot">…</section>
+          - unexpected value "9px"
+
+
+      45 | async function layout(page:Page,cards:Locator,grid?:Locator){
+      46 |   await expect(cards.first().locator('.chart-surface canvas').first()).toBeVisible();
+    > 47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+         |                                                               ^
+      48 |   if(grid){
+      49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:47:63)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:99:3
+
+    Error: expect(locator).toHaveCSS(expected) failed
+
+    Locator:  locator('.watch-main .watch-plots')
+    Expected: "4px"
+    Received: "10px"
+    Timeout:  100ms
+
+    Call log:
+      - Expect "soft toHaveCSS" locator('.watch-main .watch-plots') with timeout 100ms
+      - waiting for locator('.watch-main .watch-plots')
+        3 × locator resolved to <div data-count="1" class="watch-plots">…</div>
+          - unexpected value "10px"
+
+
+      47 |   for(const card of await cards.all())await expect.soft(card).toHaveCSS('border-radius','4px',{timeout:100});
+      48 |   if(grid){
+    > 49 |     await expect.soft(grid).toHaveCSS('gap','4px',{timeout:100});
+         |                             ^
+      50 |     const distances=await cards.evaluateAll(nodes=>{
+      51 |       const rects=nodes.map(node=>node.getBoundingClientRect());
+      52 |       const first=rects[0],right=rects.find(rect=>Math.abs(rect.top-first.top)<1&&rect.left>first.left+1),below=rects.find(rect=>Math.abs(rect.left-first.left)<1&&rect.top>first.top+1);
+        at layout (C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:49:29)
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\chart-spacing.spec.ts:99:3
+
+    Error Context: output\chart-history-repair-2\design-B\red-confirmed-results\chart-spacing-B-chart-spacing-380px-light\error-context.md
+
+
+  4 failed
+    tests\e2e\chart-spacing.spec.ts:63:67 › B chart spacing 1280px dark ────────────────────────────
+    tests\e2e\chart-spacing.spec.ts:63:67 › B chart spacing 1280px light ───────────────────────────
+    tests\e2e\chart-spacing.spec.ts:63:67 › B chart spacing 380px dark ─────────────────────────────
+    tests\e2e\chart-spacing.spec.ts:63:67 › B chart spacing 380px light ────────────────────────────

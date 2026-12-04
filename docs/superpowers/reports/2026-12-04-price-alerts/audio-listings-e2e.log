@@ -1,0 +1,12 @@
+
+Running 5 tests using 1 worker
+
+
+(node:3064) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[1/5] tests\e2e\listings.spec.ts:13:1 › shows Moscow trading days and selects upcoming announcements within the active filters
+[2/5] tests\e2e\signal-alerts.spec.ts:11:1 › previews alert choices and restarts the fading highlight on fresh signals
+[3/5] tests\e2e\signal-alerts.spec.ts:101:74 › respects silence off/1 on every other tab and opens the whole toast
+[4/5] tests\e2e\signal-alerts.spec.ts:101:74 › respects silence bell/0 on every other tab and opens the whole toast
+[5/5] tests\e2e\signal-alerts.spec.ts:163:1 › background alerts respect rules and exchange without replaying old or duplicate signals
+  5 passed (59.9s)

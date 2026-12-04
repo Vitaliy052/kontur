@@ -1,0 +1,6 @@
+apps/server/src/price-alerts/service.ts(22,14): error TS1294: This syntax is not allowed when 'erasableSyntaxOnly' is enabled.
+apps/server/src/price-alerts/service.ts(22,32): error TS1294: This syntax is not allowed when 'erasableSyntaxOnly' is enabled.
+apps/server/src/price-alerts/service.ts(22,124): error TS1294: This syntax is not allowed when 'erasableSyntaxOnly' is enabled.
+apps/server/src/telegram/service.ts(9,15): error TS1294: This syntax is not allowed when 'erasableSyntaxOnly' is enabled.
+apps/server/src/telegram/service.ts(9,36): error TS1294: This syntax is not allowed when 'erasableSyntaxOnly' is enabled.
+apps/server/src/telegram/service.ts(31,15): error TS1294: This syntax is not allowed when 'erasableSyntaxOnly' is enabled.

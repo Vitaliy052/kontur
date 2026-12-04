@@ -1,0 +1,24 @@
+
+ RUN  v4.1.12 C:/Users/Программист/Desktop/scriner
+
+ ❯ tests/integration/price-alerts.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/price-alerts.test.ts [ tests/integration/price-alerts.test.ts ]
+Error: Cannot find module '../../apps/server/src/price-alerts/service.ts' imported from C:/Users/Программист/Desktop/scriner/tests/integration/price-alerts.test.ts
+ ❯ tests/integration/price-alerts.test.ts:2:1
+      1| import {expect,it} from 'vitest';
+      2| import {PriceAlertService} from '../../apps/server/src/price-alerts/se…
+       | ^
+      3| import {testDatabase} from '../../tools/replay/test-database.ts';
+      4| import type {Trade} from '../../packages/contracts/src/market.ts';
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  10:18:38
+   Duration  2.16s (transform 335ms, setup 0ms, import 0ms, tests 0ms, environment 0ms)
+

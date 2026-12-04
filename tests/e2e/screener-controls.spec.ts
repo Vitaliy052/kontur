@@ -132,7 +132,7 @@ test('signal cards show 250 candles on an older profile and use the saved depth 
   const depth=page.getByRole('spinbutton',{name:'В скринере'});
   await expect(depth).toHaveCount(0);
   await sections.getByRole('button',{name:'Биржи',exact:true}).click();
-  const exchanges=page.getByRole('group',{name:'Биржи на карточках скринера'});
+  const exchanges=page.getByRole('group',{name:'Биржи скринера'});
   await exchanges.getByRole('button',{name:'Bybit',exact:true}).click();
   await expect(exchanges.getByRole('button',{name:'Bybit',exact:true})).toHaveAttribute('aria-pressed','true');
   expect(workspace.value.exchanges).toEqual(['bybit']);
@@ -194,7 +194,7 @@ test('native timeframe candles render live, screener rules stay local, and cards
     const chart={instrumentId:id,bars:[],signals:[signal,alternative],oi:[],liq:[],status:'Наблюдение'};
     switch(url.pathname) {
       case '/api/session': return route.fulfill({json:{csrf:'test'}});
-      case '/api/bootstrap': return route.fulfill({json:{cursor:2,settings:{version:1,effectiveAt:at,value:profile},
+      case '/api/bootstrap': return route.fulfill({json:{cursor:2,settings:{version:1,effectiveAt:at,value:{...profile,watchlistChartDepth:recentChartDepth}},
         workspace:{version:1,value:{pins:[],size:9,exchanges:['binance','bybit']}},sources:{},
         signals:[signal],signalAlternatives:[alternative]}});
       case '/api/instrument-metrics': return route.fulfill({json:{turnover24h:'5320000',priceChange24h:-2.5,natr5m:1.14,
@@ -380,7 +380,7 @@ test('native timeframe candles render live, screener rules stay local, and cards
   await expect(watch.getByRole('heading',{name:'BTCUSDT'})).toBeVisible();
   const table=watch.getByRole('table');
   await expect(table.locator('tbody tr')).toHaveCount(60);
-  await expect(table.getByRole('button',{name:'BTC',exact:true})).toBeVisible();
+  await expect(table.getByRole('button',{name:'Копировать BTCUSDT',exact:true})).toBeVisible();
   await page.context().grantPermissions(['clipboard-read','clipboard-write']);
   await watch.getByRole('heading',{name:'BTCUSDT'}).getByRole('button').click();
   await expect.poll(()=>page.evaluate(()=>navigator.clipboard.readText())).toBe('BTCUSDT');
@@ -438,15 +438,15 @@ test('native timeframe candles render live, screener rules stay local, and cards
   await watch.getByText('Фильтры по показателям').click();
   await watch.getByLabel('Объём 24 ч от, USDT').fill('5000000');
   await expect(table.locator('tbody tr')).toHaveCount(1);
-  await expect(table.getByRole('button',{name:'BTC',exact:true})).toBeVisible();
+  await expect(table.getByRole('button',{name:'Копировать BTCUSDT',exact:true})).toBeVisible();
   await watch.getByLabel('Объём 24 ч от, USDT').clear();
   await watch.getByLabel('NATR от, %').fill('1');
-  await expect(table.getByRole('button',{name:'ETH',exact:true})).toHaveCount(0);
+  await expect(table.getByRole('button',{name:'Копировать ETHUSDT',exact:true})).toHaveCount(0);
   await watch.getByLabel('NATR от, %').clear();
   await watch.getByLabel('Поиск монеты').fill('FILL64USDT');
-  await expect(table.getByRole('button',{name:'FILL64',exact:true})).toBeVisible();
+  await expect(table.getByRole('button',{name:'Копировать FILL64USDT',exact:true})).toBeVisible();
   await watch.getByLabel('Поиск монеты').fill('ETH');
-  await table.getByRole('button',{name:'ETH',exact:true}).click();
+  await table.locator('tbody tr').filter({hasText:'ETH'}).locator('td').nth(2).click();
   await expect(watch.getByRole('heading',{name:'ETHUSDT'})).toBeVisible();
   await watch.getByRole('button',{name:'Развернуть 1 час'}).click();
   await expect(inspectorFrames.getByRole('button',{name:'1 час',exact:true})).toHaveAttribute('aria-pressed','true');

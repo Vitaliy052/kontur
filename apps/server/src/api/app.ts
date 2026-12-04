@@ -11,6 +11,8 @@ import type {Bar,Exchange,SourceState} from '../../../../packages/contracts/src/
 import type {Bootstrap,Chart,LiqPoint,OiPoint,ServerMessage,Signal} from '../../../../packages/contracts/src/wire.ts';
 import {checkPassword, hashFormat} from '../auth/hash.ts';
 
+import type {PriceAlertEvent} from '../../../../packages/contracts/src/price-alerts.ts';
+
 export type Session = {expiresAt:number; csrf:string};
 export type SessionStore = {
   saveSession(hash:string, session:Session):Promise<void>;
@@ -40,6 +42,7 @@ export function createApp(options:{origin:string;ownerHash:string;secureCookie:b
   const app=Fastify({bodyLimit:128*1024});
   const wss=new WebSocketServer({noServer:true,maxPayload:8192});
   const peers=new Map<WebSocket,Peer>();
+  const upgrades=new Map<string,Set<import('node:stream').Duplex>>();
   const attempts=new Map<string,{at:number;count:number}>();
   let verifying=0;
   void app.register(cookie);
@@ -110,6 +113,7 @@ export function createApp(options:{origin:string;ownerHash:string;secureCookie:b
   app.post('/api/logout',async (request,reply) => {
     const token=request.cookies[sessionKey]!;
     await options.sessions?.deleteSession(cookieDigest(token));
+    for(const socket of upgrades.get(token)??[])socket.destroy();
     for (const [ws,peer] of peers) if (peer.token===token) ws.close(1008,'Session revoked');
     return reply.clearCookie(sessionKey,{path:'/'}).send({ok:true});
   });
@@ -146,7 +150,14 @@ export function createApp(options:{origin:string;ownerHash:string;secureCookie:b
     if (req.url!=='/ws') return reject('404 Not Found');
     if (req.headers.origin!==options.origin) return reject('403 Forbidden');
     const token=(req.headers.cookie??'').split(';').map(x=>x.trim()).find(x=>x.startsWith(sessionKey+'='))?.slice(sessionKey.length+1);
+    if(!token||!/^[0-9a-f]{64}$/.test(token))return reject('401 Unauthorized');
+    const pending=upgrades.get(token)??new Set<import('node:stream').Duplex>();
+    upgrades.set(token,pending);pending.add(socket);
+    const cleanup=()=>{pending.delete(socket);if(!pending.size&&upgrades.get(token)===pending)upgrades.delete(token);};
+    socket.once('close',cleanup);
     void getSession(token).then(session => {
+      cleanup();socket.off('close',cleanup);
+      if(socket.destroyed)return;
       if (!session || !token) return reject('401 Unauthorized');
       if (peers.size>=16) return reject('503 Service Unavailable');
       wss.handleUpgrade(req,socket,head,ws => {
@@ -197,7 +208,7 @@ export function createApp(options:{origin:string;ownerHash:string;secureCookie:b
           })().catch(()=>ws.close(1011,'Subscription unavailable'));
         });
       });
-    }).catch(()=>reject('503 Service Unavailable'));
+    }).catch(()=>{cleanup();if(!socket.destroyed)reject('503 Service Unavailable');});
   });
   const heartbeat=setInterval(()=>{
     for(const [ws,peer] of peers) {
@@ -208,11 +219,18 @@ export function createApp(options:{origin:string;ownerHash:string;secureCookie:b
   },30_000).unref();
   app.addHook('preClose',async () => {
     clearInterval(heartbeat);
+    for(const pending of upgrades.values())for(const socket of pending)socket.destroy();
     for(const ws of peers.keys()) ws.terminate();
     wss.close();
   });
 
   return Object.assign(app,{
+    publishPriceAlert(event:PriceAlertEvent) {
+      for(const [ws,peer] of peers) if(peer.subscribed) send(ws,{type:'price-alert.created',event});
+    },
+    publishPriceAlertChange(alertId?:string) {
+      for(const [ws,peer] of peers) if(peer.subscribed) send(ws,{type:'price-alert.changed',...(alertId?{alertId}:{})});
+    },
     publishSignal(signal:Signal) {
       for(const [ws,peer] of peers) {
         if(peer.catchingUp) {

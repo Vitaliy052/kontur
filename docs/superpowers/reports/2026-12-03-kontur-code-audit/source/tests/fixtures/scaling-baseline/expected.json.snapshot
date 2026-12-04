@@ -1,0 +1,162 @@
+{
+  "volume": [
+    {
+      "ruleId": "volume",
+      "marketAt": 1796256002000,
+      "episodeKey": "1796256000000",
+      "evidence": {
+        "bars": 20,
+        "base": "20000",
+        "unit": "USDT",
+        "barAt": 1796256000000,
+        "method": "median",
+        "minimum": "100000",
+        "multiple": "20",
+        "turnover": "400000",
+        "intervalMs": 180000,
+        "multiplier": "20"
+      },
+      "settingsVersion": 2,
+      "previousAt": null,
+      "count24h": 1
+    }
+  ],
+  "price_fast": [
+    {
+      "ruleId": "price_fast",
+      "marketAt": 1796256060000,
+      "episodeKey": "1796256060000:60000",
+      "evidence": {
+        "price": "103",
+        "percent": "3",
+        "windowMs": 60000,
+        "reference": "100",
+        "threshold": "3",
+        "referenceAt": 1796256000000
+      },
+      "settingsVersion": 2,
+      "previousAt": null,
+      "count24h": 1
+    }
+  ],
+  "price_slow": [
+    {
+      "ruleId": "price_slow",
+      "marketAt": 1796257200000,
+      "episodeKey": "1796257200000:1200000",
+      "evidence": {
+        "price": "110",
+        "percent": "10",
+        "windowMs": 1200000,
+        "reference": "100",
+        "threshold": "10",
+        "referenceAt": 1796256000000
+      },
+      "settingsVersion": 2,
+      "previousAt": null,
+      "count24h": 1
+    }
+  ],
+  "drop_fast": [
+    {
+      "ruleId": "drop_fast",
+      "marketAt": 1796256060000,
+      "episodeKey": "1796256060000:60000",
+      "evidence": {
+        "price": "97",
+        "percent": "-3",
+        "windowMs": 60000,
+        "reference": "100",
+        "threshold": "3",
+        "referenceAt": 1796256000000
+      },
+      "settingsVersion": 2,
+      "previousAt": null,
+      "count24h": 1
+    }
+  ],
+  "drop_slow": [
+    {
+      "ruleId": "drop_slow",
+      "marketAt": 1796257200000,
+      "episodeKey": "1796257200000:1200000",
+      "evidence": {
+        "price": "90",
+        "percent": "-10",
+        "windowMs": 1200000,
+        "reference": "100",
+        "threshold": "10",
+        "referenceAt": 1796256000000
+      },
+      "settingsVersion": 2,
+      "previousAt": null,
+      "count24h": 1
+    }
+  ],
+  "oi": [
+    {
+      "ruleId": "oi",
+      "marketAt": 1796256900000,
+      "episodeKey": "1796256900000:oi",
+      "evidence": {
+        "mark": "20",
+        "value": "130000",
+        "markAt": 1796256900000,
+        "minimum": "100000",
+        "normPct": null,
+        "percent": "4",
+        "windowMs": 900000,
+        "deltaUsdt": "100000",
+        "reference": "125000",
+        "multiplier": "0",
+        "referenceAt": 1796256000000,
+        "measurementAt": 1796256900000
+      },
+      "settingsVersion": 2,
+      "previousAt": null,
+      "count24h": 1
+    }
+  ],
+  "liq": [
+    {
+      "ruleId": "liq",
+      "marketAt": 1796256300000,
+      "episodeKey": "1796256300000:liquidation",
+      "evidence": {
+        "long": "9000",
+        "short": "6000",
+        "total": "15000",
+        "coverage": "largest-snapshot-per-second",
+        "windowMs": 180000,
+        "oiPercent": "0.2",
+        "oiNotional": "7500000",
+        "rangePercent": "2"
+      },
+      "settingsVersion": 2,
+      "previousAt": null,
+      "count24h": 1
+    }
+  ],
+  "pump": [
+    {
+      "ruleId": "pump",
+      "marketAt": 1796259600000,
+      "episodeKey": "1796259600000",
+      "evidence": {
+        "price": "130",
+        "method": "candle-median",
+        "percent": "30",
+        "baseline": "400000",
+        "turnover": "1200000",
+        "windowMs": 3600000,
+        "deltaUsdt": "300000",
+        "oiPercent": "3",
+        "reference": "100",
+        "volumeMultiple": "3"
+      },
+      "settingsVersion": 2,
+      "previousAt": null,
+      "count24h": 1
+    }
+  ]
+}

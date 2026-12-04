@@ -1,0 +1,67 @@
+{
+  "at": "2026-12-04T07:54:36.335Z",
+  "privateBefore": {
+    "settings_versions": {
+      "count": 18,
+      "digest": "e66db2c83e56440c4bc21656417de058"
+    },
+    "workspace": {
+      "count": 1,
+      "digest": "951dbdcbc0199790792adbfe7c7e4f56"
+    },
+    "drawings": {
+      "count": 41,
+      "digest": "d9297fd395105f68af81e7cbec9832b4"
+    }
+  },
+  "privateAfter": {
+    "settings_versions": {
+      "count": 18,
+      "digest": "e66db2c83e56440c4bc21656417de058"
+    },
+    "workspace": {
+      "count": 1,
+      "digest": "951dbdcbc0199790792adbfe7c7e4f56"
+    },
+    "drawings": {
+      "count": 41,
+      "digest": "d9297fd395105f68af81e7cbec9832b4"
+    }
+  },
+  "unchanged": true,
+  "migrations": [
+    {
+      "name": "001_initial.sql"
+    },
+    {
+      "name": "002_owner.sql"
+    },
+    {
+      "name": "003_market_context.sql"
+    },
+    {
+      "name": "004_listings.sql"
+    },
+    {
+      "name": "005_coverage_scope.sql"
+    },
+    {
+      "name": "006_binance_listings.sql"
+    },
+    {
+      "name": "007_signal_retention.sql"
+    },
+    {
+      "name": "008_formations.sql"
+    },
+    {
+      "name": "008_price_alerts.sql"
+    },
+    {
+      "name": "009_telegram.sql"
+    }
+  ],
+  "priceAlerts": {
+    "count": 0
+  }
+}

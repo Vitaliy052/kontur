@@ -1,0 +1,158 @@
+import {expect,it} from 'vitest';
+import {PriceAlertService} from '../../apps/server/src/price-alerts/service.ts';
+import {testDatabase} from '../../tools/replay/test-database.ts';
+import type {Trade} from '../../packages/contracts/src/market.ts';
+const instrumentId='binance:usdt-perp:BTCUSDT';
+const trade=(price:string,eventAt:number,tradeId=String(eventAt)):Trade=>({kind:'trade',instrumentId,price,eventAt,receivedAt:eventAt,tradeId,source:'aggTrade',quality:'complete',qtyBase:'1',quoteTurnover:price});
+it('persists exact one-shot crossings, baselines, gaps, rearm, concurrency and versions',async()=>{
+ const {pool}=await testDatabase('price_alerts');
+ const events:any[]=[]; const service=new PriceAlertService(pool,{event:e=>events.push(e)});
+ try {
+ await service.recover();
+ const alert=await service.create({instrumentId,price:'100.000000000000000000000001'});
+ await service.observe(trade('99',1));
+ await service.observe(trade('100.000000000000000000000000',2));
+ expect(events).toHaveLength(0);
+ await Promise.all([service.observe(trade(alert.price,3)),service.observe(trade(alert.price,3))]);
+ expect(events).toHaveLength(1);expect(events[0].direction).toBe('up');
+ expect((await service.snapshot()).alerts[0]).toMatchObject({enabled:false,version:2});
+ await expect(service.update(alert.id,1,{enabled:true})).rejects.toMatchObject({statusCode:409});
+ const rearmed=await service.update(alert.id,2,{enabled:true});
+ await service.observe(trade('110',4));service.reset([instrumentId]);
+ await service.observe(trade('90',5));expect(events).toHaveLength(1);
+ await service.observe(trade('110',4));await service.observe(trade('90',5));
+ expect(events).toHaveLength(1);
+ await service.observe(trade('110',6));expect(events).toHaveLength(2);
+ const current=(await service.snapshot()).alerts[0];
+ await service.update(alert.id,current.version,{enabled:true});
+ const restarted=new PriceAlertService(pool,{event:e=>events.push(e)});await restarted.recover();
+ await restarted.observe(trade('110',7));expect(events).toHaveLength(2);
+ await restarted.observe(trade(alert.price,8));expect(events).toHaveLength(3);expect(events[2].direction).toBe('down');
+ await expect(restarted.create({instrumentId,price:'1',telegram:true})).rejects.toMatchObject({statusCode:400});
+ expect(rearmed.enabled).toBe(true);
+ const snapshot=await restarted.snapshot();expect(snapshot.cursor).toBe(3);expect(snapshot.events).toHaveLength(3);
+ expect(snapshot.events[0]).not.toHaveProperty('telegram_chat_id');
+ await restarted.remove(alert.id,snapshot.alerts[0].version);expect((await restarted.snapshot()).alerts).toHaveLength(0);
+ } finally {await pool.end();}
+},20000);
+it('never replays an evicted duplicate at a busy timestamp and stores no ordinary trades',async()=>{
+ const {pool}=await testDatabase('price_dedup');const service=new PriceAlertService(pool);
+ try{
+ const alert=await service.create({instrumentId,price:'200'});await service.observe(trade('101',1,'original'));
+ await service.update(alert.id,1,{price:'100'});
+ for(let i=0;i<600;i++)await service.observe(trade('99',1,String(i)));
+ await service.observe(trade('101',1,'original'));
+ expect((await service.snapshot()).events).toHaveLength(0);
+ await service.observe(trade('101',2));expect((await service.snapshot()).events).toHaveLength(1);
+ }finally{await pool.end();}
+},20000);
+it('commits once across service instances and freezes the Telegram destination',async()=>{
+ const {pool}=await testDatabase('price_race');let destination='chat-before';const delivered:any[]=[];
+ const a=new PriceAlertService(pool,{event:e=>delivered.push(e)},()=>destination);
+ const b=new PriceAlertService(pool,{event:e=>delivered.push(e)},()=>destination);
+ try{
+ const alert=await a.create({instrumentId,price:'100',telegram:true});await b.recover();
+ await Promise.all([a.observe(trade('99',1)),b.observe(trade('99',1))]);
+ await Promise.all([a.observe(trade('101',2)),b.observe(trade('101',2))]);destination='chat-after';
+ expect(delivered).toHaveLength(1);
+ const rows=await pool.query('SELECT * FROM price_alert_events');expect(rows.rows).toHaveLength(1);
+ expect(rows.rows[0]).toMatchObject({alert_id:alert.id,telegram_chat_id:'chat-before',telegram_status:'pending',telegram_attempts:0});
+ expect((await a.snapshot()).alerts[0]).toMatchObject({enabled:false,version:2});
+ }finally{await pool.end();}
+},20000);
+it('rolls back both level and event when persistence fails, then rebaselines',async()=>{
+ const {pool}=await testDatabase('price_atomic');const service=new PriceAlertService(pool);
+ try{
+ const alert=await service.create({instrumentId,price:'100'});await service.observe(trade('99',1));
+ await pool.query(`CREATE FUNCTION reject_alert_event() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected'; END $$`);
+ await pool.query('CREATE TRIGGER reject_alert_event BEFORE INSERT ON price_alert_events FOR EACH ROW EXECUTE FUNCTION reject_alert_event()');
+ await expect(service.observe(trade('101',2))).rejects.toThrow('injected');
+ expect((await pool.query('SELECT enabled,version FROM price_alerts WHERE id=$1',[alert.id])).rows[0]).toEqual({enabled:true,version:1});
+ expect((await service.snapshot()).events).toHaveLength(0);
+ await pool.query('DROP TRIGGER reject_alert_event ON price_alert_events');
+ await service.observe(trade('101',3));expect((await service.snapshot()).events).toHaveLength(0);
+ await service.observe(trade('99',4));expect((await service.snapshot()).events).toHaveLength(1);
+ }finally{await pool.end();}
+},20000);
+it('bounds active and stored levels and enforces the active limit when rearming',async()=>{
+ const {pool}=await testDatabase('price_limits');const service=new PriceAlertService(pool);
+ try{
+ await pool.query(`INSERT INTO price_alerts(id,instrument_id,price,enabled,created_at) SELECT md5(i::text)::uuid,$1,'100',i<=200,0 FROM generate_series(1,201) i`,[instrumentId]);await service.recover();
+ await expect(service.create({instrumentId,price:'100'})).rejects.toMatchObject({statusCode:409});
+ const disabled=(await service.snapshot()).alerts.find(a=>!a.enabled)!;
+ await expect(service.update(disabled.id,1,{enabled:true})).rejects.toMatchObject({statusCode:409});
+ const active=(await service.snapshot()).alerts.find(a=>a.enabled)!;await service.update(active.id,1,{enabled:false});await service.update(disabled.id,1,{enabled:true});
+ await pool.query(`INSERT INTO price_alerts(id,instrument_id,price,enabled,created_at) SELECT md5(i::text)::uuid,$1,'100',false,0 FROM generate_series(202,1000) i` ,[instrumentId]);
+ await expect(service.create({instrumentId,price:'100'})).rejects.toMatchObject({statusCode:409});
+ }finally{await pool.end();}
+},20000);
+it('ignores stale input and clears coverage until the next fresh baseline',async()=>{
+ const {pool}=await testDatabase('price_stale');const service=new PriceAlertService(pool);
+ try{
+ await service.create({instrumentId,price:'100'});await service.observe(trade('99',1));
+ await service.observe({...trade('101',2),receivedAt:30000});expect((await service.snapshot()).events).toHaveLength(0);
+ await service.observe(trade('101',30001));expect((await service.snapshot()).events).toHaveLength(0);
+ await service.observe(trade('99',30002));expect((await service.snapshot()).events).toHaveLength(1);
+ }finally{await pool.end();}
+},20000);
+it('never queues a captured binding after same-chat disconnect/rebind changes its generation',async()=>{
+ const {pool}=await testDatabase('price_binding');
+ const staleBinding={chatId:'same-chat',generation:1};
+ const service=new PriceAlertService(pool,{},()=>staleBinding);
+ try{
+ await pool.query("UPDATE telegram_integration SET chat_id='same-chat',generation=2 WHERE singleton=true");
+ await service.create({instrumentId,price:'100',telegram:true});await service.observe(trade('99',1));await service.observe(trade('101',2));
+ const {rows}=await pool.query('SELECT telegram_chat_id,telegram_generation,telegram_status FROM price_alert_events');
+ expect(rows).toEqual([{telegram_chat_id:null,telegram_generation:'0',telegram_status:'skipped'}]);
+ }finally{await pool.end();}
+},20000);
+it('freezes and locks the valid binding generation while committing an event',async()=>{
+ const {pool}=await testDatabase('price_binding_valid');
+ const service=new PriceAlertService(pool,{},()=>({chatId:'same-chat',generation:2}));
+ try{
+ await pool.query("UPDATE telegram_integration SET chat_id='same-chat',generation=2 WHERE singleton=true");
+ await service.create({instrumentId,price:'100',telegram:true});await service.observe(trade('99',1));await service.observe(trade('101',2));
+ const {rows}=await pool.query('SELECT telegram_chat_id,telegram_generation,telegram_status FROM price_alert_events');
+ expect(rows).toEqual([{telegram_chat_id:'same-chat',telegram_generation:'2',telegram_status:'pending'}]);
+ }finally{await pool.end();}
+},20000);
+it('waits for a concurrent disconnect before deciding whether the captured binding can receive the event',async()=>{
+ const {pool}=await testDatabase('price_binding_lock');let captured:(()=>void)|undefined;
+ const service=new PriceAlertService(pool,{},()=>{captured?.();return {chatId:'same-chat',generation:1};});
+ const blocker=await pool.connect();let pending:Promise<void>|undefined;
+ try{
+ await pool.query("UPDATE telegram_integration SET chat_id='same-chat',generation=1 WHERE singleton=true");
+ await service.create({instrumentId,price:'100',telegram:true});await service.observe(trade('99',1));
+ await blocker.query('BEGIN');await blocker.query('UPDATE telegram_integration SET generation=2 WHERE singleton=true');
+ const {rows:[{pid}]}=await blocker.query('SELECT pg_backend_pid() AS pid');
+ const started=new Promise<void>(resolve=>{captured=resolve;});pending=service.observe(trade('101',2));await started;
+ let blocked=false;
+ for(let attempt=0;attempt<100&&!blocked;attempt++){
+  const result=await pool.query('SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE $1=ANY(pg_blocking_pids(pid))) AS blocked',[pid]);blocked=result.rows[0].blocked;
+  if(!blocked)await new Promise(resolve=>setTimeout(resolve,10));
+ }
+ expect(blocked).toBe(true);await blocker.query('COMMIT');await pending;
+ const {rows}=await pool.query('SELECT telegram_chat_id,telegram_generation,telegram_status FROM price_alert_events');
+ expect(rows).toEqual([{telegram_chat_id:null,telegram_generation:'0',telegram_status:'skipped'}]);
+ }finally{await blocker.query('ROLLBACK');await pending;blocker.release();await pool.end();}
+},20000);
+it('editing a fired price rearms with a new fresh baseline and respects explicit disable',async()=>{
+ const {pool}=await testDatabase('price_edit_rearm');const service=new PriceAlertService(pool);
+ try{
+ const alert=await service.create({instrumentId,price:'100'});await service.observe(trade('99',1));await service.observe(trade('101',2));
+ const edited=await service.update(alert.id,2,{price:'102'});expect(edited).toMatchObject({enabled:true,triggeredAt:null,version:3});
+ await service.observe(trade('103',3));expect((await service.snapshot()).events).toHaveLength(1);
+ await service.observe(trade('101',4));expect((await service.snapshot()).events).toHaveLength(2);
+ const disabled=await service.update(alert.id,4,{price:'104',enabled:false});expect(disabled.enabled).toBe(false);
+ await service.observe(trade('105',5));await service.observe(trade('103',6));expect((await service.snapshot()).events).toHaveLength(2);
+ }finally{await pool.end();}
+},20000);
+it('enforces active capacity when editing an inactive price implicitly rearms it',async()=>{
+ const {pool}=await testDatabase('price_edit_capacity');const service=new PriceAlertService(pool);
+ try{
+ await pool.query(`INSERT INTO price_alerts(id,instrument_id,price,enabled,created_at) SELECT md5(i::text)::uuid,$1,'100',i<=200,0 FROM generate_series(1,201) i`,[instrumentId]);await service.recover();
+ const inactive=(await service.snapshot()).alerts.find(a=>!a.enabled)!;
+ await expect(service.update(inactive.id,1,{price:'101'})).rejects.toMatchObject({statusCode:409});
+ const edited=await service.update(inactive.id,1,{price:'101',enabled:false});expect(edited.enabled).toBe(false);
+ }finally{await pool.end();}
+},20000);

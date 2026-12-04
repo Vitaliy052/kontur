@@ -21,6 +21,7 @@ export async function loadChartPage(local:Bar[],options:{now:number;before?:numb
   for(const bar of bars.values()) if(bar.final&&bar.quality!=='partial'&&bar.openAt<closedBefore) known++;
 
   const history:ChartHistory={nextBefore:null};
+  if(known<expected&&!options.page) history.unavailable=true;
   if(known<expected&&options.page) {
     try {
       const upstream=await options.page(closedBefore,expected);
@@ -53,7 +54,7 @@ export async function loadNativeChartPage(options:{now:number;before?:number;lim
   const from=Math.max(floor,before-options.limit*step);
   const bars:Bar[]=[];
   const history:ChartHistory={nextBefore:null};
-  if(!options.page) return {bars,history};
+  if(!options.page) return {bars,history:{...history,unavailable:true}};
   let cursor=before;
   while(cursor>from) {
     const count=Math.min(500,(cursor-from)/step);

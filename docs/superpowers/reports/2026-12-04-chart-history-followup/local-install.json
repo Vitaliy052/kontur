@@ -1,0 +1,10 @@
+{
+  "at": "2026-12-04T16:34:32.002Z",
+  "source": "C:\\Users\\Программист\\Desktop\\scriner\\.pg\\chart-history-repair-web",
+  "target": "C:\\Users\\Программист\\Desktop\\scriner\\apps\\web\\dist",
+  "rollback": "C:\\Users\\Программист\\Desktop\\scriner\\.pg\\chart-history-followup-before-1796402071982",
+  "indexSha256": "5eb2dfa4d251f9eee69cda19386747d3cb0af6cf1ef21ee5fc8f60fbe765f76e",
+  "oldAssetsRetained": true,
+  "serverRestarted": false,
+  "databaseWrites": 0
+}

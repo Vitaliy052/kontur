@@ -1,3 +1,3 @@
 \getenv app_password KONTUR_DB_PASSWORD
 CREATE ROLE kontur LOGIN PASSWORD :'app_password';
-ALTER DATABASE kontur OWNER TO kontur;
+SELECT format('ALTER DATABASE %I OWNER TO kontur', current_database()) \gexec
