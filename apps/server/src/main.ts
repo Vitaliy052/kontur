@@ -91,6 +91,7 @@ const app=createApp({origin,ownerHash,secureCookie,sessions:store,ready:async()=
   feed:(...args)=>store.feed(...args),feedCursor:()=>store.feedCursor(),
 }});
 engine=new Engine(store,await store.currentSettings(),app);
+app.get('/api/btc-guard',async()=>engine.btcGuardStatus());
 const {telegram}=await installPriceAlertServices(app,engine,pool,process.env.TELEGRAM_BOT_TOKEN);
 if(mode==='live') await store.pruneSignals(Date.now());
 await engine.recover();

@@ -1,0 +1,27 @@
+{
+  "at": "2026-12-07T08:02:41.412Z",
+  "source": "C:\\Users\\Программист\\Desktop\\scriner\\.pg\\interface-density-web",
+  "target": "C:\\Users\\Программист\\Desktop\\scriner\\apps\\web\\dist",
+  "rollback": "C:\\Users\\Программист\\Desktop\\scriner\\.pg\\interface-density-before-1796630560810",
+  "page": 200,
+  "health": 200,
+  "checks": [
+    {
+      "path": "/assets/index-aHilyX-7.js",
+      "status": 200,
+      "sha256": "95004ea8ce03a6f69e2731cf8be3c5af9414f761f406143941b1bba500a62339"
+    },
+    {
+      "path": "/assets/index-B8fDf5KS.css",
+      "status": 200,
+      "sha256": "44c262198d8955923f8317435ba7a109a7ce3aee50337be3678eba014f7992f0"
+    }
+  ],
+  "process": {
+    "id": 10572,
+    "started": "639322218748570375"
+  },
+  "oldAssetsRetained": true,
+  "serverRestarted": false,
+  "databaseWrites": 0
+}

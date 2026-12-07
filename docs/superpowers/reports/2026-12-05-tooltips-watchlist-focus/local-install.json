@@ -1,0 +1,27 @@
+{
+  "at": "2026-12-05T14:50:15.595Z",
+  "source": "C:\\Users\\Программист\\Desktop\\scriner\\.pg\\tooltips-web",
+  "target": "C:\\Users\\Программист\\Desktop\\scriner\\apps\\web\\dist",
+  "rollback": "C:\\Users\\Программист\\Desktop\\scriner\\.pg\\tooltips-before-1796482214956",
+  "page": 200,
+  "health": 200,
+  "checks": [
+    {
+      "path": "/assets/index-DCrMsZrn.js",
+      "status": 200,
+      "sha256": "d73da422e3fd71eda6b2a306e7119a39e2c7dcda57a45013ff4919403f408009"
+    },
+    {
+      "path": "/assets/index-BicuqOci.css",
+      "status": 200,
+      "sha256": "a0dc2d1589cc93d4f084cc87c351af41c120c8eaa6640a53e5f15a572ffa797d"
+    }
+  ],
+  "process": {
+    "id": 20008,
+    "started": "639320876801328372"
+  },
+  "oldAssetsRetained": true,
+  "serverRestarted": false,
+  "databaseWrites": 0
+}

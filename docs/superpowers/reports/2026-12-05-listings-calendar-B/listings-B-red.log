@@ -1,0 +1,35 @@
+
+Running 1 test using 1 worker
+
+
+(node:6508) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[1/1] tests\e2e\listings-agenda.spec.ts:44:1 › B shows the whole month with inline events and persistent selected details
+  1) tests\e2e\listings-agenda.spec.ts:44:1 › B shows the whole month with inline events and persistent selected details 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('heading', { name: 'Календарь листингов', exact: true })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('heading', { name: 'Календарь листингов', exact: true }) with timeout 5000ms
+      - waiting for getByRole('heading', { name: 'Календарь листингов', exact: true })
+
+
+      44 | test('B shows the whole month with inline events and persistent selected details',async({page})=>{
+      45 |   await fixture(page);
+    > 46 |   await expect(page.getByRole('heading',{name:'Календарь листингов',exact:true})).toBeVisible();
+         |                                                                                   ^
+      47 |   await expect(page.locator('.listing-day-cell')).toHaveCount(35);
+      48 |   await expect(page.locator('.listing-month-event')).toHaveCount(3);
+      49 |   const details=page.getByRole('region',{name:'Подробности листинга'});
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\listings-agenda.spec.ts:46:83
+
+    Error Context: test-results\listings-agenda-B-shows-th-6af1e-persistent-selected-details\error-context.md
+
+
+  1 failed
+    tests\e2e\listings-agenda.spec.ts:44:1 › B shows the whole month with inline events and persistent selected details 

@@ -15,6 +15,20 @@ $appMarker = Join-Path $local 'kontur-app.json'
 $dbPort = 55439
 $origin = 'http://127.0.0.1:4178'
 
+function Resolve-LocalNode {
+    $command = Get-Command node.exe -CommandType Application -ErrorAction SilentlyContinue
+    if ($command) { return $command.Source }
+
+    $candidates = @(
+        (Join-Path $env:ProgramFiles 'nodejs/node.exe')
+        (Join-Path ([Environment]::GetFolderPath('UserProfile')) '.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node.exe')
+    )
+    foreach ($candidate in $candidates) {
+        if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $candidate }
+    }
+    throw 'Node.js 24.11+ is required. Install Node.js and reopen PowerShell.'
+}
+
 function Get-LocalApp {
     if (-not (Test-Path -LiteralPath $appMarker)) { return $null }
     try { $saved = Get-Content -LiteralPath $appMarker -Raw | ConvertFrom-Json }
@@ -55,7 +69,7 @@ try {
     $pgBin = Join-Path $bundledServer.FullName 'node_modules/@embedded-postgres/windows-x64/native/bin'
     $pgCtl = Join-Path $pgBin 'pg_ctl.exe'
     $postgres = Join-Path $pgBin 'postgres.exe'
-    $node = (Get-Command node.exe -ErrorAction Stop).Source
+    $node = Resolve-LocalNode
 
     & $pgCtl status -D '.pg/kontur-local-data' | Out-Null
     $dbRunning = $LASTEXITCODE -eq 0
@@ -123,13 +137,14 @@ try {
         if ($db.HasExited) { throw 'PostgreSQL завершилась при запуске. См. .pg/kontur-db.err.log.' }
     }
 
+    Write-Output 'Ожидаем готовности базы данных. После перезагрузки это может занять до двух минут.'
     @'
 import {Pool} from 'pg';
 import {setTimeout} from 'node:timers/promises';
 const pool = new Pool({connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 1000});
 const retryable = ['ECONNREFUSED', 'ECONNRESET', '57P03'];
 try {
-    const deadline = Date.now() + 30000;
+    const deadline = Date.now() + 120000;
     for (;;) {
         try {
             await pool.query('SELECT 1');

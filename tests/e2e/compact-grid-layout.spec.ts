@@ -52,14 +52,8 @@ for(const width of [1500,1280,380])test(`compact grid gives the chart space and 
   await expect(grid.getByRole('heading',{name:'Сетка',exact:true})).toHaveCount(0);
   await expect(grid.getByRole('group',{name:'Биржа сетки'})).toHaveCount(0);
   const cards=grid.getByTestId('market-grid-card');
-  await expect(cards).toHaveCount(9);
+  await expect(cards).toHaveCount(width>1050?9:2);
   await expect(cards.first().locator('.chart canvas').first()).toBeVisible();
-  let originalChartHeight:number|undefined;
-  if(width>=1280){
-    const previousSizing=await page.addStyleTag({content:'.market-grid-card .chart{height:clamp(180px,calc((100dvh - 440px)/3),276px)}'});
-    originalChartHeight=(await cards.first().locator('.chart').boundingBox())!.height;
-    await previousSizing.evaluate(element=>element.parentNode?.removeChild(element));
-  }
   const bounds=await cards.evaluateAll(cards=>cards.map(card=>{
     const box=(selector:string)=>{const r=(selector===':scope'?card:card.querySelector(selector)!).getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,right:r.right,bottom:r.bottom};};
     return {card:box(':scope'),header:box('header'),identity:box('.market-grid-symbol'),metrics:box('.market-grid-metrics'),actions:box('.chart-open-actions'),chart:box('.chart')};
@@ -72,13 +66,13 @@ for(const width of [1500,1280,380])test(`compact grid gives the chart space and 
       expect(b.actions.y).toBeLessThan(b.identity.bottom);
       expect(b.header.height).toBeLessThanOrEqual(38);
       expect(b.chart.height).toBeGreaterThan(205);
-      expect(b.chart.height-originalChartHeight!).toBeGreaterThan(40);
+
     }
   }
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   await page.screenshot({path:`output/chart-grid-refinement/grid-${width}.png`,fullPage:true});
-  await writeFile(`output/chart-grid-refinement/grid-${width}-bounds.json`,JSON.stringify({width,originalChartHeight,bounds},null,2));
-  console.log(JSON.stringify({width,originalChartHeight,bounds:bounds[0]}));
+  await writeFile(`output/chart-grid-refinement/grid-${width}-bounds.json`,JSON.stringify({width,bounds},null,2));
+  console.log(JSON.stringify({width,bounds:bounds[0]}));
 });
 for(const width of [1280,380])test(`watchlist exchange selector and bright values at ${width}px`,async({page})=>{
   await page.setViewportSize({width,height:1000});
@@ -89,10 +83,12 @@ for(const width of [1280,380])test(`watchlist exchange selector and bright value
   await expect(venues.getByRole('button',{name:'Binance',exact:true})).toHaveAttribute('aria-pressed','true');
   await expect(list.locator('tbody')).toContainText('DROP');
   const cell=list.locator('tbody tr').first().locator('td').nth(2);
-  await expect(cell).toHaveCSS('color','rgb(243, 246, 250)');
+  await expect(list.locator('td.positive')).toHaveCSS('color','rgb(65, 213, 167)');
+  await expect(list.locator('td.negative')).toHaveCSS('color','rgb(240, 110, 120)');
   await expect(cell).toHaveCSS('font-weight','650');
   await page.evaluate(()=>document.documentElement.dataset.theme='light');
-  await expect(cell).toHaveCSS('color','rgb(23, 40, 61)');
+  await expect(list.locator('td.positive')).toHaveCSS('color','rgb(19, 119, 87)');
+  await expect(list.locator('td.negative')).toHaveCSS('color','rgb(181, 63, 83)');
   await page.evaluate(()=>document.documentElement.dataset.theme='dark');
   await venues.getByRole('button',{name:'Bybit',exact:true}).click();
   await expect(venues.getByRole('button',{name:'Bybit',exact:true})).toHaveAttribute('aria-pressed','true');

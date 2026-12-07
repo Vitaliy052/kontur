@@ -1,0 +1,29 @@
+{
+  "checks": [
+    {
+      "theme": "dark",
+      "device": "desktop",
+      "width": 1440,
+      "scrollWidth": 1440
+    },
+    {
+      "theme": "dark",
+      "device": "mobile",
+      "width": 390,
+      "scrollWidth": 390
+    },
+    {
+      "theme": "light",
+      "device": "desktop",
+      "width": 1440,
+      "scrollWidth": 1440
+    },
+    {
+      "theme": "light",
+      "device": "mobile",
+      "width": 390,
+      "scrollWidth": 390
+    }
+  ],
+  "errors": []
+}

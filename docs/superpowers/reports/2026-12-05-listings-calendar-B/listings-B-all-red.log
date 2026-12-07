@@ -1,0 +1,35 @@
+
+Running 1 test using 1 worker
+
+
+(node:8272) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[1/1] tests\e2e\listings-agenda.spec.ts:44:1 › B shows the whole month with inline events and persistent selected details
+  1) tests\e2e\listings-agenda.spec.ts:44:1 › B shows the whole month with inline events and persistent selected details 
+
+    Error: expect(locator).toHaveAttribute(expected) failed
+
+    Locator: getByRole('button', { name: 'Все события', exact: true })
+    Expected: "true"
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toHaveAttribute" getByRole('button', { name: 'Все события', exact: true }) with timeout 5000ms
+      - waiting for getByRole('button', { name: 'Все события', exact: true })
+
+
+      46 |   await expect(page.getByRole('heading',{name:'Календарь листингов',exact:true})).toBeVisible();
+      47 |   await expect(page.locator('.listing-day-cell')).toHaveCount(35);
+    > 48 |   await expect(page.getByRole('button',{name:'Все события',exact:true})).toHaveAttribute('aria-pressed','true');
+         |                                                                          ^
+      49 |   await expect(page.locator('.listing-month-event')).toHaveCount(4);
+      50 |   await expect(page.locator('.listing-month-event[data-status=cancelled]')).toHaveClass(/is-past/);
+      51 |   await page.getByRole('button',{name:'Предстоящие',exact:true}).click();
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\listings-agenda.spec.ts:48:74
+
+    Error Context: test-results\listings-agenda-B-shows-th-6af1e-persistent-selected-details\error-context.md
+
+
+  1 failed
+    tests\e2e\listings-agenda.spec.ts:44:1 › B shows the whole month with inline events and persistent selected details 

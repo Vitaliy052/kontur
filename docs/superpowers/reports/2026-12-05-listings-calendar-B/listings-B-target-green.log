@@ -1,0 +1,17 @@
+
+Running 10 tests using 1 worker
+
+
+(node:6028) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[1/10] tests\e2e\listings-agenda.spec.ts:44:1 › B shows the whole month with inline events and persistent selected details
+[2/10] tests\e2e\listings-agenda.spec.ts:59:1 › overflow reveals every event of the selected day in the right column
+[3/10] tests\e2e\listings-agenda.spec.ts:68:1 › search, venue, market and empty calendar days keep selection consistent
+[4/10] tests\e2e\listings-agenda.spec.ts:90:1 › undated postponed listing retains status, copy, history and editing
+[5/10] tests\e2e\listings-agenda.spec.ts:108:1 › archive cancellation and pagination update month and details
+[6/10] tests\e2e\listings-agenda.spec.ts:122:37 › B mobile month, selected day list and bottom dialog fit the screen (dark)
+[7/10] tests\e2e\listings-agenda.spec.ts:122:37 › B mobile month, selected day list and bottom dialog fit the screen (light)
+[8/10] tests\e2e\listings-agenda.spec.ts:139:1 › poll refresh moves a selected event to its new date and failure preserves that revision
+[9/10] tests\e2e\listings-agenda.spec.ts:150:1 › long ticker fits both a month cell and mobile event row without covering time
+[10/10] tests\e2e\listings.spec.ts:13:1 › shows Moscow trading days and selects upcoming announcements within the active filters
+  10 passed (16.7s)

@@ -1,0 +1,27 @@
+{
+  "at": "2026-12-05T14:15:01.466Z",
+  "source": "C:\\Users\\Программист\\Desktop\\scriner\\.pg\\controls-guard-web",
+  "target": "C:\\Users\\Программист\\Desktop\\scriner\\apps\\web\\dist",
+  "rollback": "C:\\Users\\Программист\\Desktop\\scriner\\.pg\\controls-guard-before-1796480101026",
+  "page": 200,
+  "health": 200,
+  "checks": [
+    {
+      "path": "/assets/index-DmptkCGh.js",
+      "status": 200,
+      "sha256": "05af51f3b622f894c16485c0a42a4680047bcbe0ac4db1524cacc4325d44dc7c"
+    },
+    {
+      "path": "/assets/index-BTIZIa70.css",
+      "status": 200,
+      "sha256": "943187d0fa3167fcd22e7ca00f3851f2d0ac603357ca7512fcdcc13466523db1"
+    }
+  ],
+  "process": {
+    "id": 20008,
+    "started": "639320876801328372"
+  },
+  "oldAssetsRetained": true,
+  "serverRestarted": true,
+  "databaseWrites": 0
+}

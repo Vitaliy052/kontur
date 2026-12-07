@@ -1,0 +1,9 @@
+
+Running 2 tests using 1 worker
+
+
+(node:20568) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[1/2] tests\e2e\screener-controls.spec.ts:31:1 › signal cards show 250 candles on an older profile and use the saved depth on new cards
+[2/2] tests\e2e\screener-controls.spec.ts:181:1 › native timeframe candles render live, screener rules stay local, and cards show market metrics
+  2 passed (26.5s)

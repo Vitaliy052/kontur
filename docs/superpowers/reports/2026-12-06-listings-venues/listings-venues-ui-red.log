@@ -1,0 +1,93 @@
+
+Running 3 tests using 1 worker
+
+(node:9792) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[1/3] tests\e2e\listings-agenda.spec.ts:103:1 › rounded day rows keep text inset in the sidebar and full-day modal
+  1) tests\e2e\listings-agenda.spec.ts:103:1 › rounded day rows keep text inset in the sidebar and full-day modal 
+
+    Error: expect(received).toBeGreaterThanOrEqual(expected)
+
+    Expected: >= 8
+    Received:    0
+
+      103 | test('rounded day rows keep text inset in the sidebar and full-day modal',async({page})=>{
+      104 |  await fixture(page,true);const rows=page.locator('.listing-day-events').first();const row=rows.getByRole('button').first();
+    > 105 |  expect(await row.evaluate(node=>parseFloat(getComputedStyle(node).borderRadius))).toBeGreaterThanOrEqual(8);
+          |                                                                                    ^
+      106 |  expect(await row.evaluate(node=>parseFloat(getComputedStyle(node).paddingLeft))).toBeGreaterThanOrEqual(10);
+      107 |  await page.getByRole('button',{name:/Ещё 1 событий/}).click();const modal=page.getByRole('dialog',{name:/Листинги за/});expect(await modal.locator('.listing-day-events>button').first().evaluate(node=>parseFloat(getComputedStyle(node).borderRadius))).toBeGreaterThanOrEqual(8);
+      108 | });
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\listings-agenda.spec.ts:105:84
+
+    Error Context: test-results\listings-agenda-rounded-da-7037d--sidebar-and-full-day-modal\error-context.md
+
+
+(node:20896) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[2/3] tests\e2e\listings-agenda.spec.ts:109:1 › listing details expose single and four-chart formats without source link or static legend
+  2) tests\e2e\listings-agenda.spec.ts:109:1 › listing details expose single and four-chart formats without source link or static legend 
+
+    Error: expect(locator).toHaveCount(expected) failed
+
+    Locator:  getByRole('region', { name: 'Подробности листинга' }).getByRole('link')
+    Expected: 0
+    Received: 1
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveCount" getByRole('region', { name: 'Подробности листинга' }).getByRole('link') with timeout 5000ms
+      - waiting for getByRole('region', { name: 'Подробности листинга' }).getByRole('link')
+        13 × locator resolved to 1 element
+           - unexpected value "1"
+
+
+      109 | test('listing details expose single and four-chart formats without source link or static legend',async({page})=>{
+      110 |  await fixture(page);const panel=page.getByRole('region',{name:'Подробности листинга'});
+    > 111 |  await expect(panel.getByRole('link')).toHaveCount(0);await expect(page.locator('.listing-calendar-legend')).toHaveCount(0);
+          |                                        ^
+      112 |  await panel.getByRole('button',{name:'Четыре графика',exact:true}).click();await expect(page.getByRole('dialog',{name:'Расширенный график инструмента'})).toBeVisible();
+      113 | });
+      114 | test('an elapsed announced listing consistently displays started trading',async({page})=>{
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\listings-agenda.spec.ts:111:40
+
+    Error Context: test-results\listings-agenda-listing-de-29d06-ource-link-or-static-legend\error-context.md
+
+
+
+(node:6904) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[3/3] tests\e2e\listings-agenda.spec.ts:114:1 › an elapsed announced listing consistently displays started trading
+  3) tests\e2e\listings-agenda.spec.ts:114:1 › an elapsed announced listing consistently displays started trading 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('region', { name: 'Подробности листинга' }).locator('header')
+    Expected substring: "Торги открыты"
+    Received string:    "BybitVELAUSDTФьючерсы · Запланирован"
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toContainText" getByRole('region', { name: 'Подробности листинга' }).locator('header') with timeout 5000ms
+      - waiting for getByRole('region', { name: 'Подробности листинга' }).locator('header')
+        14 × locator resolved to <header>…</header>
+           - unexpected value "BybitVELAUSDTФьючерсы · Запланирован"
+
+
+      115 |  await fixture(page);await page.clock.setFixedTime(new Date(now+3*3600000));await page.getByRole('button',{name:'Обновить',exact:true}).click();
+      116 |  await page.getByRole('button',{name:'Открыть листинг VELAUSDT',exact:true}).locator('time').click();const panel=page.getByRole('region',{name:'Подробности листинга'});
+    > 117 |  await expect(panel.locator('header')).toContainText('Торги открыты');await expect(panel.locator('header')).not.toContainText('Запланирован');
+          |                                        ^
+      118 | });
+      119 |
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\listings-agenda.spec.ts:117:40
+
+    Error Context: test-results\listings-agenda-an-elapsed-0477b-ly-displays-started-trading\error-context.md
+
+
+  3 failed
+    tests\e2e\listings-agenda.spec.ts:103:1 › rounded day rows keep text inset in the sidebar and full-day modal 
+    tests\e2e\listings-agenda.spec.ts:109:1 › listing details expose single and four-chart formats without source link or static legend 
+    tests\e2e\listings-agenda.spec.ts:114:1 › an elapsed announced listing consistently displays started trading 

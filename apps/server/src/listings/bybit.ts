@@ -1,6 +1,6 @@
 import {z} from 'zod';
 import {isBybitListingTitle,normalizeBybit,normalizeBybitIndex,officialAnnouncementUrl} from './normalize.ts';
-import type {ImportResult,ListingTerms} from './normalize.ts';
+import type {ImportResult} from './normalize.ts';
 
 const indexSchema=z.object({
   retCode:z.literal(0),
@@ -15,9 +15,6 @@ const indexSchema=z.object({
 });
 const pageSize=20;
 const articleConcurrency=4;
-const instrumentSchema=z.object({retCode:z.literal(0),result:z.object({list:z.array(z.object({
-  symbol:z.string(),status:z.string(),isPreListing:z.boolean().optional(),launchTime:z.string().optional(),
-}))})});
 export const bybitPages=4;
 export type BybitImport=ImportResult&{articleUnavailable?:boolean};
 type IndexItem=z.infer<typeof indexSchema>['result']['list'][number];
@@ -44,34 +41,6 @@ async function request(url:URL|string,signal:AbortSignal,fetcher:typeof fetch,li
       text+=decoder.decode(value,{stream:true});
     }
   } finally {reader.releaseLock();}
-}
-
-async function confirmStartedListings(results:BybitImport[],signal:AbortSignal,fetcher:typeof fetch) {
-  const byInstrument=new Map<string,ListingTerms[]>();
-  for(const event of results.flatMap(row=>row.events)) {
-    if(event.status!=='announced'||event.startsAt!==null) continue;
-    const key=event.market+'|'+event.symbol;
-    const group=byInstrument.get(key);
-    if(group) group.push(event);
-    else byInstrument.set(key,[event]);
-  }
-  const marketSignal=AbortSignal.any([signal,AbortSignal.timeout(4500)]);
-  await Promise.all([...byInstrument.values()].slice(0,8).map(async group=>{
-    const {market,symbol}=group[0];
-    const url=new URL('https://api.bybit.com/v5/market/instruments-info');
-    url.search=new URLSearchParams({category:market==='spot'?'spot':'linear',symbol}).toString();
-    try {
-      const data=instrumentSchema.parse(JSON.parse(await request(url,marketSignal,fetcher,32_000)));
-      const live=data.result.list.find(item=>item.symbol===symbol&&item.status==='Trading'&&!item.isPreListing);
-      if(!live) return;
-      const launch=Number(live.launchTime);
-      if(launch>Date.now()) return;
-      for(const event of group) {
-        event.status='launched';
-        if(Number.isSafeInteger(launch)&&launch>0) event.startsAt=launch;
-      }
-    } catch { signal.throwIfAborted(); }
-  }));
 }
 
 export async function readBybitListings(signal:AbortSignal,fetcher:typeof fetch=fetch):Promise<BybitImport[]> {
@@ -110,6 +79,5 @@ export async function readBybitListings(signal:AbortSignal,fetcher:typeof fetch=
       break;
     }
   }
-  await confirmStartedListings(result,signal,fetcher);
   return result;
 }

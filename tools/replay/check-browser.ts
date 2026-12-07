@@ -23,6 +23,7 @@ const app=createApp({origin,ownerHash:await hashPassword(password),secureCookie:
     feed:(...args)=>store.feed(...args),feedCursor:()=>store.feedCursor()}});
 try {
   engine=new Engine(store,await store.currentSettings(),app);
+  app.get('/api/btc-guard',async()=>engine!.btcGuardStatus());
   await installPriceAlertServices(app,engine,pool);
   registerOwnerRoutes(app,store,engine,createInstrumentMetrics(store));
   // Test-only injection route on this isolated server, behind normal auth/CSRF.
@@ -39,11 +40,14 @@ try {
   await runReplay(engine,{startAt:replayAt,speed:Infinity});
   await app.listen({host:'127.0.0.1',port:4196});
   console.log(JSON.stringify({origin,schema,synthetic:true,externalExchangeRequests:0}));
-  const child=spawn(process.execPath,['node_modules/@playwright/test/cli.js','test',
-    'tests/e2e/crosshair.spec.ts','tests/e2e/vertical.spec.ts','tests/e2e/price-alerts-replay.spec.ts','--reporter=line'],{
-    env:{...process.env,TEST_ORIGIN:origin,TEST_OWNER_PASSWORD:password,TEST_LIVE:'',TEST_PRICE_REPLAY:'1',
-      PLAYWRIGHT_CHANNEL:process.env.PLAYWRIGHT_CHANNEL??'msedge'},stdio:'inherit'});
-  process.exitCode=await new Promise<number>((resolve,reject)=>{
-    child.once('error',reject);child.once('exit',code=>resolve(code??1));
-  });
+  // Price crossings deliberately change the market; run them after the fixed replay chart assertions.
+  for(const files of [['tests/e2e/crosshair.spec.ts','tests/e2e/vertical.spec.ts'],['tests/e2e/price-alerts-replay.spec.ts']]) {
+    const child=spawn(process.execPath,['node_modules/@playwright/test/cli.js','test',...files,'--reporter=line'],{
+      env:{...process.env,TEST_ORIGIN:origin,TEST_OWNER_PASSWORD:password,TEST_LIVE:'',TEST_PRICE_REPLAY:'1',TEST_REPLAY:'1',
+        PLAYWRIGHT_CHANNEL:process.env.PLAYWRIGHT_CHANNEL??'msedge'},stdio:'inherit'});
+    process.exitCode=await new Promise<number>((resolve,reject)=>{
+      child.once('error',reject);child.once('exit',code=>resolve(code??1));
+    });
+    if(process.exitCode)break;
+  }
 } finally {engine?.clearOutput();await app.close();await pool.end();}

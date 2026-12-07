@@ -30,27 +30,24 @@ test('shows Moscow trading days and selects upcoming announcements within the ac
   await page.routeWebSocket('**/ws',()=>{});
   await page.goto('/');
   await page.getByRole('button',{name:'Листинги',exact:true}).click();
-  const calendar=page.getByRole('region',{name:'Календарь листингов'});
-  const details=page.getByRole('complementary',{name:'Выбранный листинг'});
-  await expect(calendar.getByRole('heading',{name:'Вторник, 1 декабря'})).toBeVisible();
-  await expect(calendar.getByRole('heading',{name:'Без точного времени'})).toBeVisible();
+
+  const calendar=page.getByRole('region',{name:'Календарь листингов',exact:true});
+  const details=page.getByRole('region',{name:'Подробности листинга'});
+  const sources=page.getByRole('complementary',{name:'Календарь и источники'});
+  await expect(calendar.getByRole('button',{name:/^1 декабря 2026/})).toBeVisible();
+  await calendar.getByRole('button',{name:/^1 декабря 2026/}).click();
   await expect(details).toContainText('01:30 МСК');
-  await expect(details.getByRole('link',{name:'Анонс Binance'})).toHaveAttribute('href',binanceAnnouncement);
-
-  await calendar.getByRole('button',{name:'Копировать OTHERUSDT',exact:true}).click();
-  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'copiedTicker'))).toBe('OTHERUSDT');
-  await expect(details.getByRole('heading',{name:/EXAMPLE/})).toBeVisible();
-  await calendar.getByRole('button',{name:'Открыть листинг OTHERUSDT',exact:true}).click();
-  await expect(details.getByRole('heading',{name:'OTHERUSDT'})).toBeVisible();
+  await expect(details.getByRole('link')).toHaveCount(0);
+  await page.getByRole('button',{name:'Без точного времени',exact:true}).click();
   await details.getByRole('button',{name:'Копировать OTHERUSDT',exact:true}).click();
-  await expect(details.getByRole('link',{name:'Анонс Bybit'})).toHaveAttribute('href',announcement);
-
-  await calendar.getByRole('button',{name:'Binance',exact:true}).click();
-  await expect(details.getByRole('heading',{name:/EXAMPLE/})).toBeVisible();
-  await expect(calendar.getByRole('button',{name:'Открыть листинг OTHERUSDT',exact:true})).toHaveCount(0);
-  await calendar.getByRole('combobox',{name:'Рынок'}).selectOption('perpetual');
-  await expect(calendar.getByText('Листингов по этим фильтрам пока нет.')).toBeVisible();
-  await expect(details.getByRole('heading',{name:/EXAMPLE/})).toHaveCount(0);
-  await details.getByText('Как попадают анонсы').click();
-  await expect(details.getByText('Публичные анонсы · проверка каждые 2 минуты')).toBeVisible();
+  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'copiedTicker'))).toBe('OTHERUSDT');
+  await expect(details.getByRole('heading',{name:'OTHERUSDT'})).toBeVisible();
+  await expect(details.getByRole('link')).toHaveCount(0);
+  await page.getByRole('combobox',{name:'Биржа',exact:true}).click();await page.getByRole('option',{name:'Binance',exact:true}).click();
+  await calendar.getByRole('button',{name:/^1 декабря 2026/}).click();
+  await expect(details.getByRole('heading',{name:'EXAMPLEUSDT'})).toBeVisible();
+  await page.getByRole('combobox',{name:'Рынок',exact:true}).click();await page.getByRole('option',{name:'Фьючерсы',exact:true}).click();
+  await expect(page.getByText('Листингов по этим фильтрам пока нет.')).toBeVisible();
+  await expect(details.getByRole('heading')).toHaveCount(0);
+  await expect(sources.getByText('Как попадают анонсы')).toHaveCount(0);
 });

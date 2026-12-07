@@ -1,0 +1,10 @@
+.metric-hint.app-tooltip{position:fixed;z-index:100;transform:none;width:max-content;max-width:min(280px,calc(100vw - 16px));
+  padding:8px 11px;border:1px solid var(--line-strong,#3a4d5f);border-radius:8px;
+  background:var(--surface-raised,#1a2530);color:var(--text,#edf4fc);box-shadow:0 6px 22px #0005;
+  font-size:12px;font-weight:400;line-height:1.45;white-space:normal;overflow-wrap:anywhere;pointer-events:none;animation:tooltip-appear .1s ease-out}
+.app-tooltip::after{content:"";position:absolute;left:var(--tooltip-arrow);width:6px;height:6px;
+  background:inherit;transform:translateX(-50%) rotate(45deg)}
+.app-tooltip[data-placement=above]::after{bottom:-4px;border-right:1px solid var(--line-strong,#3a4d5f);border-bottom:1px solid var(--line-strong,#3a4d5f)}
+.app-tooltip[data-placement=below]::after{top:-4px;border-left:1px solid var(--line-strong,#3a4d5f);border-top:1px solid var(--line-strong,#3a4d5f)}
+@keyframes tooltip-appear{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.metric-hint.app-tooltip{animation:none}}

@@ -1,0 +1,30 @@
+
+Running 2 tests using 1 worker
+
+
+(node:4884) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[1/2] tests\e2e\listings-agenda.spec.ts:42:1 › agenda sorts upcoming events, keeps unknown time separate and counts down to the actual start
+[2/2] tests\e2e\listings-agenda.spec.ts:132:1 › long ticker copy target stays inside its column on a narrow phone
+  1) tests\e2e\listings-agenda.spec.ts:132:1 › long ticker copy target stays inside its column on a narrow phone 
+
+    Error: expect(received).toBeLessThanOrEqual(expected)
+
+    Expected: <= 220
+    Received:    238
+
+      141 |   const ticker=await row.locator('.listing-row-copy .ticker').boundingBox();
+      142 |   const pair=await row.locator('.listing-pair').boundingBox();
+    > 143 |   expect(ticker!.x).toBeGreaterThanOrEqual(pair!.x-1);expect(ticker!.x+ticker!.width).toBeLessThanOrEqual(pair!.x+pair!.width+1);
+          |                                                                                       ^
+      144 |   await row.getByRole('button',{name:'Копировать '+symbol,exact:true}).click();
+      145 |   await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'copiedTicker'))).toBe(symbol);
+      146 | });
+        at C:\Users\Программист\Desktop\scriner\tests\e2e\listings-agenda.spec.ts:143:87
+
+    Error Context: test-results\listings-agenda-long-ticke-46d0d-ts-column-on-a-narrow-phone\error-context.md
+
+
+  1 failed
+    tests\e2e\listings-agenda.spec.ts:132:1 › long ticker copy target stays inside its column on a narrow phone 
+  1 passed (7.2s)

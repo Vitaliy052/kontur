@@ -1,0 +1,223 @@
+{
+  "traffic": {
+    "one wave": {
+      "current": {
+        "calls": 4,
+        "rows": 1000,
+        "errors": 0
+      },
+      "pageTTL": {
+        "calls": 4,
+        "rows": 1000,
+        "errors": 0
+      },
+      "split": {
+        "calls": 4,
+        "rows": 1000,
+        "errors": 0
+      },
+      "range": {
+        "calls": 4,
+        "rows": 1000,
+        "errors": 0
+      }
+    },
+    "one minute": {
+      "current": {
+        "calls": 400,
+        "rows": 100000,
+        "errors": 0
+      },
+      "pageTTL": {
+        "calls": 100,
+        "rows": 25000,
+        "errors": 0
+      },
+      "split": {
+        "calls": 100,
+        "rows": 1288,
+        "errors": 0
+      },
+      "range": {
+        "calls": 100,
+        "rows": 1288,
+        "errors": 0
+      }
+    },
+    "fixed signal time": {
+      "current": {
+        "calls": 80,
+        "rows": 20000,
+        "errors": 0
+      },
+      "pageTTL": {
+        "calls": 4,
+        "rows": 1000,
+        "errors": 0
+      },
+      "split": {
+        "calls": 4,
+        "rows": 1000,
+        "errors": 0
+      },
+      "range": {
+        "calls": 4,
+        "rows": 1000,
+        "errors": 0
+      }
+    },
+    "100 different symbols": {
+      "current": {
+        "calls": 400,
+        "rows": 100000,
+        "errors": 0
+      },
+      "pageTTL": {
+        "calls": 400,
+        "rows": 100000,
+        "errors": 0
+      },
+      "split": {
+        "calls": 400,
+        "rows": 100000,
+        "errors": 0
+      },
+      "range": {
+        "calls": 400,
+        "rows": 100000,
+        "errors": 0
+      }
+    },
+    "concentrated watchlist": {
+      "current": {
+        "calls": 400,
+        "rows": 100000,
+        "errors": 0
+      },
+      "pageTTL": {
+        "calls": 240,
+        "rows": 60000,
+        "errors": 0
+      },
+      "split": {
+        "calls": 240,
+        "rows": 22456,
+        "errors": 0
+      },
+      "range": {
+        "calls": 240,
+        "rows": 22456,
+        "errors": 0
+      }
+    },
+    "10 different symbols together": {
+      "current": {
+        "calls": 32,
+        "rows": 8000,
+        "errors": 8
+      },
+      "pageTTL": {
+        "calls": 32,
+        "rows": 8000,
+        "errors": 8
+      },
+      "split": {
+        "calls": 32,
+        "rows": 8000,
+        "errors": 8
+      },
+      "range": {
+        "calls": 32,
+        "rows": 8000,
+        "errors": 8
+      }
+    },
+    "different depths": {
+      "current": {
+        "calls": 400,
+        "rows": 120000,
+        "errors": 0
+      },
+      "pageTTL": {
+        "calls": 200,
+        "rows": 60000,
+        "errors": 0
+      },
+      "split": {
+        "calls": 200,
+        "rows": 50300,
+        "errors": 0
+      },
+      "range": {
+        "calls": 100,
+        "rows": 2288,
+        "errors": 0
+      }
+    }
+  },
+  "bytes": {
+    "HYPEUSDT": {
+      "1m": {
+        "raw": 43062,
+        "gzip": 6332
+      },
+      "3m": {
+        "raw": 43178,
+        "gzip": 6578
+      },
+      "5m": {
+        "raw": 43265,
+        "gzip": 6675
+      },
+      "15m": {
+        "raw": 43332,
+        "gzip": 6914
+      }
+    },
+    "ZECUSDT": {
+      "1m": {
+        "raw": 40714,
+        "gzip": 6679
+      },
+      "3m": {
+        "raw": 40793,
+        "gzip": 6875
+      },
+      "5m": {
+        "raw": 40890,
+        "gzip": 7023
+      },
+      "15m": {
+        "raw": 40945,
+        "gzip": 7161
+      }
+    }
+  },
+  "dbRuns": [
+    {
+      "shared": false,
+      "builds": 64,
+      "queries": 257,
+      "ms": 379
+    },
+    {
+      "shared": true,
+      "builds": 4,
+      "queries": 17,
+      "ms": 37
+    },
+    {
+      "shared": true,
+      "builds": 4,
+      "queries": 17,
+      "ms": 22
+    },
+    {
+      "shared": false,
+      "builds": 64,
+      "queries": 257,
+      "ms": 146
+    }
+  ],
+  "schema": "stage1_chart_cache_probe_caccedba8265"
+}

@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 import type {Locator,Page} from '@playwright/test';
 import {profile} from '../../packages/contracts/src/profile.ts';
 import {frameBucket,frameMs} from '../../packages/contracts/src/time.ts';
-test.skip(Boolean(process.env.TEST_LIVE),'Requires a separate replay instance');
+test.skip(process.env.TEST_REPLAY!=='1','Requires tools/replay/check-browser.ts isolated server');
 
 async function checkPriceRuler(page:Page,chart:Locator) {
   const area=await chart.boundingBox();
@@ -89,6 +89,8 @@ test('ruler includes selected contiguous candles and leaves missing history and 
 });
 
 test('private dashboard renders the replayed Binance signal and candlestick chart',async({page})=>{
+  // Keep the drawing gesture points clear of compact chart controls.
+  await page.setViewportSize({width:1440,height:1150});
   let earlierPages=0;
   page.on('response',response=>{
     const url=new URL(response.url());
@@ -196,7 +198,7 @@ test('private dashboard renders the replayed Binance signal and candlestick char
   await expect(panel.locator('.drawings')).toHaveCount(0);
   await panel.getByRole('button',{name:'Закрыть'}).click();
   await page.getByRole('button',{name:'Листинги',exact:true}).click();
-  await expect(page.getByRole('heading',{name:'Листинги',exact:true})).toHaveCount(1);
+  await expect(page.getByRole('heading',{name:'Календарь листингов',exact:true})).toHaveCount(1);
   await page.getByRole('button',{name:'Скринер',exact:true}).click();
   const loadedDrawings=page.waitForResponse(res=>{
     const url=new URL(res.url());

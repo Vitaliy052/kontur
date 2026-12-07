@@ -1,0 +1,27 @@
+{
+  "at": "2026-12-05T15:52:35.067Z",
+  "source": "C:\\Users\\Программист\\Desktop\\scriner\\.pg\\listings-agenda-final-web",
+  "target": "C:\\Users\\Программист\\Desktop\\scriner\\apps\\web\\dist",
+  "rollback": "C:\\Users\\Программист\\Desktop\\scriner\\.pg\\listings-agenda-before-1796485954535",
+  "page": 200,
+  "health": 200,
+  "checks": [
+    {
+      "path": "/assets/index-BxnOdw0L.js",
+      "status": 200,
+      "sha256": "3f0c642401d93000b0eda44a40365acf0b80f80d53420bda39aaaf2fd766181e"
+    },
+    {
+      "path": "/assets/index-Cn5y4-UU.css",
+      "status": 200,
+      "sha256": "5bc203ed18a632a743dd58aeaa0bc7434dbea5559e41e80a236a84cd447b71db"
+    }
+  ],
+  "process": {
+    "id": 20008,
+    "started": "639320876801328372"
+  },
+  "oldAssetsRetained": true,
+  "serverRestarted": false,
+  "databaseWrites": 0
+}

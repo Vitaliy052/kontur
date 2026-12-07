@@ -1,15 +1,23 @@
 import type {FastifyInstance} from 'fastify';
 import type {Pool} from 'pg';
 import {z} from 'zod';
+import {readGateListings} from './gate.ts';
+import {readOkxListings} from './okx.ts';
+import {readBitgetListings} from './bitget.ts';
+import {readMexcListings} from './mexc.ts';
+import {readBingxListings} from './bingx.ts';
+import type {ImportResult} from './normalize.ts';
 import {readBybitListings} from './bybit.ts';
 import {readBinanceListings} from './binance.ts';
 import {listingSymbol,officialAnnouncementUrl} from './normalize.ts';
 import type {ListingExchange} from './normalize.ts';
 import {ListingStore} from './store.ts';
+import {listingExchanges} from './venues.ts';
+import {reconcileTradingListings} from './trading.ts';
 
 const timestamp=z.number().int().positive().max(253402300799999).nullable();
 const manualInput=z.strictObject({
-  exchange:z.enum(['binance','bybit']),
+  exchange:z.enum(listingExchanges),
   market:z.enum(['spot','perpetual']),
   symbol:z.string().trim().min(2).max(43),
   status:z.enum(['announced','postponed','cancelled','launched']),
@@ -19,15 +27,21 @@ const manualInput=z.strictObject({
   version:z.number().int().positive().optional(),
 });
 const eventId=z.object({id:z.uuid()});
-const reviewId=z.object({id:z.string().regex(/^(?:(?:art|blt)[a-f0-9]+|[a-f0-9]{32})$/).max(80)});
+const reviewId=z.object({id:z.string().regex(/^(?:(?:art|blt)[a-f0-9]+|[a-f0-9]{32}|(?:gate|bingx|okx|bitget|mexc):[a-z0-9-]+)$/).max(120)});
 const calendarQuery=z.strictObject({
+  month:z.string().regex(/^(?!0000)\d{4}-(?:0[1-9]|1[0-2])$/).optional(),
   archiveOffset:z.coerce.number().int().min(0).max(10_000).default(0),
-  exchange:z.enum(['binance','bybit']).optional(),
+  exchange:z.enum(listingExchanges).optional(),
   market:z.enum(['spot','perpetual']).optional(),
 });
-const sources={
+const sources:Record<ListingExchange,{load:(signal:AbortSignal)=>Promise<(ImportResult&{articleUnavailable?:boolean})[]>;interval:number}>={
   binance:{load:readBinanceListings,interval:2*60_000},
   bybit:{load:readBybitListings,interval:15*60_000},
+  gate:{load:readGateListings,interval:15*60_000},
+  bingx:{load:readBingxListings,interval:15*60_000},
+  okx:{load:readOkxListings,interval:15*60_000},
+  bitget:{load:readBitgetListings,interval:15*60_000},
+  mexc:{load:readMexcListings,interval:15*60_000},
 };
 
 export function registerListings(app:FastifyInstance,pool:Pool) {
@@ -88,13 +102,21 @@ export function registerListings(app:FastifyInstance,pool:Pool) {
         try {await store.sourceFailure(exchange,Date.now());}
         catch(storageError) {app.log.error({err:storageError},'Сбой сохранения статуса календаря');}
       }
+      if(!signal.aborted) {
+        try {
+          const result=await reconcileTradingListings(store,exchange,signal);
+          if(result.unavailableMarkets.length) app.log.warn({exchange,markets:result.unavailableMarkets},'Не удалось сверить торгуемые листинги');
+        } catch(error) {
+          if(!signal.aborted) app.log.warn({err:error,exchange},'Сбой сверки торгуемых листингов');
+        }
+      }
     })().finally(()=>{
       if(!signal.aborted) timers.set(exchange,setTimeout(()=>poll(exchange),interval).unref());
     });
     work.set(exchange,task);
   }
   const lifecycle={
-    start(){if(!work.size) {poll('binance');poll('bybit');}},
+    start(){if(!work.size) listingExchanges.forEach((exchange,index)=>{if(index===0)poll(exchange);else timers.set(exchange,setTimeout(()=>poll(exchange),index*1500).unref());});},
     async stop(){controller.abort();for(const timer of timers.values()) clearTimeout(timer);await Promise.allSettled(work.values());},
   };
   app.addHook('preClose',()=>lifecycle.stop());

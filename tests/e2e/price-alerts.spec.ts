@@ -58,146 +58,134 @@ test('buffers a live event beyond a delayed recovery snapshot without replaying 
   await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'priceNotesPlayed'))).toBe(2);
 });
 
-test('disconnected Telegram can be disabled on an existing price level before saving a new price',async({page})=>{
+for(const connected of [false,true])test(`price level places immediately, dims on trigger and deletes with right click (Telegram ${connected})`,async({page})=>{
   const instrumentId='binance:usdt-perp:BTCUSDT',at=Date.now();
-  let alert:PriceAlert={id:'telegram-level',instrumentId,version:4,price:'103',telegram:true,enabled:true,createdAt:at,triggeredAt:null};
-  let saved:unknown;
-  const bars=Array.from({length:80},(_,i)=>({openAt:Math.floor(at/180000)*180000-(79-i)*180000,
-    open:'100',high:'104',low:'99',close:'102',turnover:'2000',final:i<79,quality:'complete',revision:0}));
-  const chart={instrumentId,signals:[],bars,oi:[],liq:[],status:'Наблюдение',history:{asOf:at,nextBefore:null}};
-  await page.routeWebSocket('**/ws',socket=>socket.onMessage(raw=>{
-    const message=JSON.parse(String(raw));
-    if(message.type==='feed.subscribe')socket.send(JSON.stringify({type:'feed.ready'}));
-    if(message.type==='chart.subscribe')socket.send(JSON.stringify({type:'chart.snapshot',generation:message.generation,chart}));
-  }));
-  await page.route('**/api/**',route=>{
-    const request=route.request(),url=new URL(request.url());
-    switch(url.pathname){
-      case '/api/session':return route.fulfill({json:{csrf:'test'}});
-      case '/api/bootstrap':return route.fulfill({json:{cursor:0,settings:{version:1,effectiveAt:at,value:profile},workspace:{version:1,value:{pins:[instrumentId],size:9,exchanges:['binance','bybit']}},sources:{},signals:[]}});
-      case '/api/chart':return route.fulfill({json:chart});
-      case '/api/chart-current':return route.fulfill({json:{bars,asOf:at}});
-      case '/api/telegram':return route.fulfill({json:{configured:true,connected:false,pending:0,failed:0}});
-      case '/api/price-alerts':return route.fulfill({json:{alerts:[alert],events:[],cursor:0}});
-      case '/api/price-alerts/telegram-level':{
-        const body=request.postDataJSON();saved=body;
-        if(body.telegram)return route.fulfill({status:400,json:{error:'Telegram не подключён'}});
-        alert={...alert,...body,version:alert.version+1};return route.fulfill({json:alert});
-      }
-      default:return route.fulfill({json:[]});
-    }
-  });
-  await page.goto('/');
-  await page.getByTestId('signal-card').getByRole('button',{name:'Ценовые уровни',exact:true}).click();
-  const list=page.getByRole('dialog',{name:'Ценовые уровни'});
-  await list.getByRole('button',{name:'Изменить',exact:true}).click();
-  const editor=page.getByRole('dialog',{name:'Сигнальный уровень'}),telegram=editor.getByLabel('Telegram',{exact:true});
-  await expect(telegram).toBeChecked();
-  await expect(telegram).toBeEnabled();
-  await telegram.uncheck();
-  await expect(telegram).toBeDisabled();
-  await editor.getByLabel('Цена уровня').fill('101.25');
-  await editor.getByRole('button',{name:'Сохранить уровень'}).click();
-  await expect(editor).toHaveCount(0);
-  expect(saved).toEqual({expectedVersion:4,price:'101.25',telegram:false});
-  await expect(list.getByText('101.25',{exact:true})).toBeVisible();
-  expect(alert.telegram).toBe(false);
-});
-
-test('price tool confirms precise level separately from drawings and supports edit, rearm and delete',async({page})=>{
-  const instrumentId='binance:usdt-perp:BTCUSDT',at=Date.now();
+  await page.setViewportSize({width:1280,height:900});
   await page.addInitScript(()=>{
-    localStorage.setItem('kontur.drawingKeys',JSON.stringify({ray:'KeyA'}));
-    const stroke=CanvasRenderingContext2D.prototype.stroke;
-    const rendered=new Set<HTMLCanvasElement>();
-    CanvasRenderingContext2D.prototype.stroke=function(this:CanvasRenderingContext2D,path?:Path2D){
-      if(this.strokeStyle==='#f59e0b'&&this.getLineDash().length>0)rendered.add(this.canvas);
-      if(path)stroke.call(this,path);else (stroke as ()=>void).call(this);
-    };
-    Object.defineProperty(window,'orangeDashedCanvases',{get:()=>[...rendered].filter(canvas=>canvas.isConnected).length});
+    localStorage.setItem('kontur.drawingKeys',JSON.stringify({priceAlert:'KeyB'}));
+    const stroke=CanvasRenderingContext2D.prototype.stroke,fillText=CanvasRenderingContext2D.prototype.fillText;
+    const styles=new Set<string>(),labels=new Set<string>();
+    CanvasRenderingContext2D.prototype.stroke=function(this:CanvasRenderingContext2D,path?:Path2D){styles.add(String(this.strokeStyle));return Reflect.apply(stroke,this,path?[path]:[]);};
+    CanvasRenderingContext2D.prototype.fillText=function(this:CanvasRenderingContext2D,...args:Parameters<typeof fillText>){labels.add(args[0]);return Reflect.apply(fillText,this,args);};
+    Object.defineProperty(window,'levelStyles',{get:()=>[...styles]});
+    Object.defineProperty(window,'levelLabels',{get:()=>[...labels]});
   });
-  const signal={id:'historical',seq:1,instrumentId,ruleId:'volume',episodeKey:'t',settingsVersion:1,marketAt:at-120000,createdAt:at,receivedAt:at,count24h:1,previousAt:null,evidence:{turnover:'100000',multiple:'4'}};
-  let alerts:PriceAlert[]=[];
+  let alerts:PriceAlert[]=[],attempts=0,patches=0,fail=false,hold=false,release:()=>void=()=>{};
+  let socket:WebSocketRoute;
+  const delivery=new Promise<void>(resolve=>{release=resolve;});
   const bars=Array.from({length:80},(_,i)=>({openAt:Math.floor(at/180000)*180000-(79-i)*180000,
     open:'100',high:'104',low:'99',close:'102',turnover:'2000',final:i<79,quality:'complete',revision:0}));
   const chart={instrumentId,signals:[],bars,oi:[],liq:[],status:'Наблюдение',history:{asOf:at,nextBefore:null}};
-  await page.routeWebSocket('**/ws',socket=>socket.onMessage(raw=>{
-    const message=JSON.parse(String(raw));
-    if(message.type==='feed.subscribe')socket.send(JSON.stringify({type:'feed.ready'}));
-    if(message.type==='chart.subscribe')socket.send(JSON.stringify({type:'chart.snapshot',generation:message.generation,chart}));
-  }));
+  await page.routeWebSocket('**/ws',ws=>{socket=ws;ws.onMessage(raw=>{
+    const m=JSON.parse(String(raw));if(m.type==='feed.subscribe')ws.send(JSON.stringify({type:'feed.ready',cursor:0}));
+    if(m.type==='chart.subscribe')ws.send(JSON.stringify({type:'chart.snapshot',generation:m.generation,chart}));
+  });});
   await page.route('**/api/**',async route=>{
-    const request=route.request(),url=new URL(request.url()),body=request.postData()?request.postDataJSON():undefined;
-    switch(url.pathname){
+    const request=route.request(),u=new URL(request.url());
+    switch(u.pathname){
       case '/api/session':return route.fulfill({json:{csrf:'test'}});
-      case '/api/bootstrap':return route.fulfill({json:{cursor:0,settings:{version:1,effectiveAt:at,value:profile},workspace:{version:1,value:{pins:[instrumentId],size:9,exchanges:['binance','bybit']}},sources:{},signals:[signal]}});
-      case '/api/signals/historical':return route.fulfill({json:{context:bars,panels:{oi:[],liq:[]},episode:null}});
+      case '/api/bootstrap':return route.fulfill({json:{cursor:0,settings:{version:1,effectiveAt:at,value:profile},workspace:{version:1,value:{pins:[instrumentId],size:9,exchanges:['binance']}},sources:{},signals:[]}});
       case '/api/chart':return route.fulfill({json:chart});
       case '/api/chart-current':return route.fulfill({json:{bars,asOf:at}});
+      case '/api/telegram':return route.fulfill({json:{configured:connected,connected,pending:0,failed:0}});
       case '/api/drawings':expect(request.method()).toBe('GET');return route.fulfill({json:[]});
-      case '/api/telegram':return route.fulfill({json:{configured:false,connected:false,pending:0,failed:0}});
-      case '/api/price-alerts':
+      case '/api/price-alerts':{
         if(request.method()==='GET')return route.fulfill({json:{alerts,events:[],cursor:0}});
-        alerts=[{id:'p1',version:1,instrumentId,price:body.price,telegram:body.telegram,enabled:true,createdAt:at,triggeredAt:null}];
-        return route.fulfill({status:201,json:alerts[0]});
-      case '/api/price-alerts/p1':
-        expect(body.expectedVersion).toBe(alerts[0].version);
-        if(request.method()==='DELETE'){alerts=[];return route.fulfill({status:204});}
-        alerts=[{...alerts[0],...body,version:alerts[0].version+1}];return route.fulfill({json:alerts[0]});
+        attempts++;if(hold)await delivery;
+        if(fail)return route.fulfill({status:503,json:{error:'Не удалось сохранить уровень'}});
+        const body=request.postDataJSON();expect(body.telegram).toBe(connected);
+        alerts=[...alerts,{id:'p'+attempts,version:1,instrumentId,price:body.price,telegram:body.telegram,enabled:true,createdAt:at,triggeredAt:null}];
+        return route.fulfill({status:201,json:alerts.at(-1)});
+      }
+      default:if(u.pathname.startsWith('/api/price-alerts/')){
+        const id=u.pathname.split('/').at(-1)!;
+        if(request.method()==='PATCH'){
+          patches++;const body=request.postDataJSON();expect(body.enabled).toBe(alerts.find(a=>a.id===id)!.enabled);expect(body.expectedVersion).toBe(alerts.find(a=>a.id===id)!.version);
+          if(fail)return route.fulfill({status:503,json:{error:'Не удалось переместить уровень'}});
+          alerts=alerts.map(a=>a.id===id?{...a,price:body.price,version:a.version+1}:a);
+          return route.fulfill({json:alerts.find(a=>a.id===id)});
+        }
+        expect(request.method()).toBe('DELETE');
+        expect(request.postDataJSON().expectedVersion).toBe(alerts.find(a=>a.id===id)!.version);
+        if(fail)return route.fulfill({status:503,json:{error:'Не удалось удалить уровень'}});
+        alerts=alerts.filter(a=>a.id!==id);return route.fulfill({status:204});
+      }
+      return route.fulfill({json:[]});
     }
-    return route.fulfill({json:[]});
   });
   await page.goto('/');
-  const chartNode=page.getByTestId('signal-card').locator('.chart');
-  await page.getByRole('button',{name:'Настройки',exact:true}).click();
-  await page.getByRole('button',{name:'Горячие клавиши',exact:true}).click();
-  await expect(page.getByRole('textbox',{name:'Горизонтальный луч',exact:true})).toHaveValue('A');
-  await expect(page.getByRole('textbox',{name:'Сигнальный уровень',exact:true})).toHaveValue('');
-  await page.getByRole('textbox',{name:'Сигнальный уровень',exact:true}).press('KeyB');
-  await page.keyboard.press('Escape');
-  await chartNode.hover();
-  await page.keyboard.press('KeyB');
-  await expect(chartNode.getByRole('button',{name:'Сигнальный уровень',exact:true})).toHaveAttribute('aria-pressed','true');
-  const plot=chartNode.locator('.chart-surface canvas').first(),box=(await plot.boundingBox())!;
-  await page.mouse.click(box.x+box.width*.5,box.y+box.height*.4);
-  const editor=page.getByRole('dialog',{name:'Сигнальный уровень'});
-  await expect(editor).toBeVisible();
-  await expect(editor.getByLabel('Telegram')).toBeDisabled();
-  await editor.getByLabel('Цена уровня').fill('103.000000000001');
-  await editor.getByRole('button',{name:'Создать уровень'}).click();
-  await expect(editor).toHaveCount(0);
-  expect(alerts[0].price).toBe('103.000000000001');
-  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'orangeDashedCanvases'))).toBeGreaterThan(0);
-  await chartNode.getByRole('button',{name:'Ценовые уровни'}).click();
-  const list=page.getByRole('dialog',{name:'Ценовые уровни'});
-  await list.getByRole('button',{name:'Изменить'}).click();
-  await editor.getByLabel('Цена уровня').fill('101.25');
-  await editor.getByRole('button',{name:'Сохранить уровень'}).click();
-  await expect(list.getByText('101.25',{exact:true})).toBeVisible();
-  await list.getByRole('button',{name:'Закрыть',exact:true}).click();
+  const node=page.getByTestId('signal-card').locator('.chart'),tool=node.getByRole('button',{name:'Сигнальный уровень',exact:true});
+  await expect(node.locator('canvas').first()).toBeVisible();
+  const compactTools=node.getByRole('group',{name:'Инструменты рисования'});
+  await compactTools.getByRole('button',{name:'Скрыть инструменты'}).click();
+  expect((await compactTools.boundingBox())!.width).toBeLessThanOrEqual(30);
+  await compactTools.getByRole('button',{name:'Показать инструменты'}).click();
+  await expect(node.getByRole('button',{name:'Ценовые уровни',exact:true})).toHaveCount(0);
+  const plot=node.locator('.chart-surface canvas').first(),box=(await plot.boundingBox())!;
+  await node.hover();await page.keyboard.press('KeyB');
+  await expect(tool).toHaveAttribute('aria-pressed','true');
+  hold=true;
+  const click=()=>page.mouse.click(box.x+box.width*.5,box.y+box.height*.4);
+  await click();await click();await expect.poll(()=>attempts).toBe(1);
+  hold=false;release();
+  await expect.poll(()=>alerts.length).toBe(1);
+  await expect(tool).toHaveAttribute('aria-pressed','false');
+  await expect(page.getByRole('dialog',{name:'Сигнальный уровень'})).toHaveCount(0);
+  await page.mouse.move(box.x+box.width*.8,box.y+box.height*.8);
+  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'levelStyles'))).toContain('#f59e0b');
+  expect(await page.evaluate(()=>Reflect.get(window,'levelLabels'))).not.toEqual(expect.arrayContaining([expect.stringMatching(/Уровень|Сработал/)]));
+  const price=alerts[0].price;expect(Number(price)).toBeGreaterThan(99);expect(Number(price)).toBeLessThan(104);
+  const x=box.x+box.width*.72;
+  await page.mouse.move(x,box.y+box.height*.4);
+  await expect(node.locator('.chart-surface')).toHaveAttribute('data-drawing-cursor','grab');
+  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'levelStyles'))).toContain('#ffc45c');
+  await page.mouse.down();await page.mouse.move(x,box.y+box.height*.55,{steps:5});
+  expect(patches).toBe(0);expect(alerts[0].price).toBe(price);
+  const previewVisible=()=>plot.evaluate(canvas=>{
+    const c=canvas as HTMLCanvasElement,ctx=c.getContext('2d')!;
+    const x=Math.floor(c.width*.82),y=Math.floor(c.height*.55);
+    const strip=ctx.getImageData(x-6,y-4,13,9).data;
+    for(let i=0;i<strip.length;i+=4)if(strip[i]>230&&strip[i+1]>110&&strip[i+1]<220&&strip[i+2]<130)return true;
+    return false;
+  });
+  await expect.poll(previewVisible).toBe(true);
+  const refreshed=page.waitForResponse(response=>response.url().endsWith('/api/price-alerts')&&response.request().method()==='GET');
+  socket!.send(JSON.stringify({type:'price-alert.changed',alertId:alerts[0].id}));await refreshed;
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  expect(await previewVisible()).toBe(true);
+  await page.mouse.up();await expect.poll(()=>patches).toBe(1);
+  await expect.poll(()=>Number(alerts[0].price)).toBeLessThan(Number(price));
+  expect(alerts[0]).toMatchObject({enabled:true,telegram:connected});
+  const moved=alerts[0].price;
+  await page.mouse.move(x,box.y+box.height*.55);await page.mouse.down();
+  await page.mouse.move(x,box.y+box.height*.65,{steps:4});await page.keyboard.press('Escape');await page.mouse.up();
+  expect(patches).toBe(1);expect(alerts[0].price).toBe(moved);
+  fail=true;await page.mouse.move(x,box.y+box.height*.55);await page.mouse.down();
+  await page.mouse.move(x,box.y+box.height*.62,{steps:3});await page.mouse.up();
+  await expect(node.getByRole('alert')).toContainText('Не удалось переместить');expect(alerts[0].price).toBe(moved);fail=false;
+  alerts=[{...alerts[0],enabled:false,triggeredAt:at,version:alerts[0].version+1}];
+  socket!.send(JSON.stringify({type:'price-alert.changed',alertId:alerts[0].id}));
+  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'levelStyles'))).toContain('rgba(184, 121, 36, 0.6)');
+  await page.mouse.move(x,box.y+box.height*.55);await page.mouse.down();
+  await page.mouse.move(x,box.y+box.height*.58,{steps:3});await page.mouse.up();
+  await expect.poll(()=>alerts[0].version).toBe(4);expect(alerts[0].enabled).toBe(false);
+  // Clicking away must not delete the line. A failure at the line keeps it available for retry.
+  await page.mouse.click(box.x+box.width*.7,box.y+box.height*.7,{button:'right'});expect(alerts).toHaveLength(1);
+  fail=true;await page.mouse.click(box.x+box.width*.7,box.y+box.height*.58,{button:'right'});
+  await expect(node.getByRole('alert')).toContainText('Не удалось удалить');expect(alerts).toHaveLength(1);
+  fail=false;await page.mouse.click(box.x+box.width*.7,box.y+box.height*.58,{button:'right'});
+  await expect.poll(()=>alerts.length).toBe(0);
+  fail=true;await tool.click();await click();await expect(node.getByRole('alert')).toContainText('Не удалось сохранить');
+  fail=false;await click();await expect.poll(()=>alerts.length).toBe(1);
   await page.getByTestId('signal-card').getByRole('button',{name:'Расширенный график',exact:true}).click();
   const expanded=page.getByRole('dialog',{name:'Расширенный график инструмента'});
-  await expect(expanded.getByRole('button',{name:'Ценовые уровни',exact:true})).toHaveCount(4);
-  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'orangeDashedCanvases'))).toBeGreaterThanOrEqual(4);
-  await expanded.screenshot({path:'output/price-alerts/four-timeframes.png'});
-  await expanded.getByRole('button',{name:'Ценовые уровни',exact:true}).nth(2).click();
-  await expect(list.getByText('101.25',{exact:true})).toBeVisible();
-  await list.getByRole('button',{name:'Приостановить'}).click();
-  await list.getByRole('button',{name:'Включить заново'}).click();
-  expect(alerts[0].enabled).toBe(true);
-  await list.getByRole('button',{name:'Удалить'}).click();
-  await expect(list.getByText('Уровней пока нет')).toBeVisible();
-  await list.getByRole('button',{name:'Закрыть',exact:true}).click();
-  await expanded.getByRole('button',{name:'Закрыть',exact:true}).click();
-  await page.getByTestId('signal-card').locator('.evidence').click();
-  const historical=page.getByRole('complementary',{name:'График инструмента'});
-  await historical.getByRole('button',{name:'Сигнальный уровень',exact:true}).click();
-  const historicalPlot=historical.locator('.chart-surface canvas').first(),historicalBox=(await historicalPlot.boundingBox())!;
-  await page.mouse.click(historicalBox.x+historicalBox.width*.5,historicalBox.y+historicalBox.height*.4);
-  await expect(editor).toContainText('Прошлые пересечения на историческом графике не учитываются');
-  await expect(editor).toContainText('Последняя рыночная цена: 102');
-  await editor.screenshot({path:'output/price-alerts/historical-confirmation.png'});
-  await editor.getByRole('button',{name:'Закрыть',exact:true}).click();
+  await expect(expanded.getByRole('button',{name:'Сигнальный уровень',exact:true})).toHaveCount(4);
+  await expect(expanded.getByRole('button',{name:'Ценовые уровни',exact:true})).toHaveCount(0);
+  await expanded.screenshot({path:`output/viewport-level-tools/level-${connected}.png`});
+  const controls=expanded.getByRole('group',{name:'Инструменты рисования'}).first();
+  await controls.getByRole('button',{name:'Скрыть инструменты'}).click();
+  expect((await controls.boundingBox())!.width).toBeLessThanOrEqual(30);
+  await expect(controls.getByRole('button',{name:'Показать инструменты'})).toBeVisible();
 });
 
 test('live price events notify on settings, respect independent mute and restore silently after reconnect',async({page})=>{

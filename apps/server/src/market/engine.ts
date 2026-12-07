@@ -18,10 +18,12 @@ import type {ChartFrame} from '../../../../packages/contracts/src/time.ts';
 
 import type {PriceAlertService} from '../price-alerts/service.ts';
 import {preferChartBar} from '../../../../packages/contracts/src/chart-bars.ts';
+import {ruleSchema} from '../../../../packages/contracts/src/settings.ts';
+import {BtcGuard} from './btc-guard.ts';
 
 type InstrumentState = {
   candles:CandleSeries; episode:number|null; baseline:ReturnType<typeof volumeBaseline>; baselineAt:number;
-  rules:RuleState; scanning:boolean; pumpBlocked:boolean;
+  rules:RuleState; scanning:boolean; pumpBlocked:boolean; guardPumpBlocked:boolean;
 };
 type Output = {
   publishBar(id:string,bar:Bar):void;
@@ -48,12 +50,15 @@ export class Engine {
   private pendingOi=new Map<string,OiPoint>();
   private pendingLiq=new Map<string,LiqPoint>();
   private published=0;
+  private btcGuard:BtcGuard;
   trace?:Trace;
   constructor(store:Store,settings:SettingsVersion,output:Output) {
     this.store=store;
     this.settings=settings;
     this.output=output;
+    this.btcGuard=new BtcGuard(settings.value.btcGuard);
   }
+  btcGuardStatus() {return this.btcGuard.status(Date.now(),this.sources);}
   status(exchange:Exchange,status:SourceState) {
     this.sources[exchange]=status;
     this.output.publishStatus(exchange,status);
@@ -65,7 +70,7 @@ export class Engine {
   }
   seed(id:string,history:Bar[],observedAt:number,oi:OiPoint[]=[],active:RuleId[]=[]) {
     const candles=new CandleSeries(history,observedAt);
-    this.states.set(id,{candles,episode:null,baseline:null,baselineAt:-1,rules:new RuleState(observedAt,oi,active),scanning:true,pumpBlocked:false});
+    this.states.set(id,{candles,episode:null,baseline:null,baselineAt:-1,rules:new RuleState(observedAt,oi,active),scanning:true,pumpBlocked:false,guardPumpBlocked:false});
   }
   async seedLive(id:string,history:Bar[],observedAt:number,oi:OiPoint[]=[]) {
     const [active,panels]=await Promise.all([this.store.activeRules(id),this.store.loadPanels(id,observedAt-7*3600_000,observedAt)]);
@@ -95,7 +100,7 @@ export class Engine {
   }
   readiness(exchange:Exchange) {
     const counts:Partial<Record<RuleId,number>>={};
-    const rules=(Object.keys(this.settings.value) as RuleId[]).filter(rule=>rule!=='volume'&&typeof this.settings.value[rule]==='object'&&
+    const rules=ruleSchema.options.filter(rule=>rule!=='volume'&&
       this.settings.value[rule]?.enabled) as Exclude<RuleId,'volume'>[];
     if(this.settings.value.volume.enabled) counts.volume=0;
     for(const rule of rules) counts[rule]=0;
@@ -123,6 +128,8 @@ export class Engine {
     });
   }
   drop(id:string) {
+    const [exchange,,symbol]=id.split(':');
+    if(symbol==='BTCUSDT'&&(exchange==='binance'||exchange==='bybit')) this.btcGuard.reset(exchange);
     this.priceAlerts?.reset([id]);
     this.states.delete(id);
     const pending=this.barOutput.get(id);
@@ -130,6 +137,7 @@ export class Engine {
     this.barOutput.delete(id);
   }
   reset(exchange:Exchange,at:number,ids?:string[]) {
+    if(!ids||ids.includes(exchange+':usdt-perp:BTCUSDT')) this.btcGuard.reset(exchange,at);
     this.priceAlerts?.reset(ids??exchange);
     this.trace?.write({kind:'gap',at,exchange,ids});
     const affected=ids?new Set(ids):undefined;
@@ -233,7 +241,10 @@ export class Engine {
     });
   }
   private async process(input:MarketObservation) {
-    if(input.kind==='trade') await this.priceAlerts?.observe(input);
+    if(input.kind==='trade') {
+      this.btcGuard.observe(input);
+      await this.priceAlerts?.observe(input);
+    }
     const state=this.states.get(input.instrumentId);
     if(!state) return;
     if(input.kind==='trade') {
@@ -294,6 +305,10 @@ export class Engine {
     return true;
   }
   private async commit(candidate:Candidate,state:InstrumentState,cooldown:number,receivedMono?:number,pump?:{p0:string;price:string;config:Settings['pump']}) {
+    if(this.btcGuard.blocked(candidate.instrumentId,candidate.receivedAt)) {
+      this.btcGuard.suppress(candidate.instrumentId);
+      return null;
+    }
     const bars=state.candles.chart(this.settings.value.chartDepth);
     const signal=await this.store.commit(candidate,bars,cooldown,state.rules.panels(bars[0]?.openAt??candidate.marketAt,candidate.marketAt+1),pump);
     if(signal) {
@@ -352,8 +367,16 @@ export class Engine {
     if(!reference) return;
     if((Number(price)/Number(reference.price)-1)*100+1e-8<Number(settings.pump.percent)) {
       state.pumpBlocked=false;
+      state.guardPumpBlocked=false;
       return;
     }
+    // Consume this rising episode once, before allocating chart evidence or querying storage.
+    if(this.btcGuard.blocked(id,receivedAt)) {
+      if(!state.guardPumpBlocked) this.btcGuard.suppress(id);
+      state.guardPumpBlocked=true;
+      return;
+    }
+    if(state.guardPumpBlocked) return;
     const evidence=state.rules.pump(eventAt,settings,state.candles.chart(needed));
     if(state.pumpBlocked) {
       if(evidence===null) state.pumpBlocked=false;
@@ -406,6 +429,7 @@ export class Engine {
   private changeSettings(settings:SettingsVersion) {
     const previous=this.settings;
     this.settings=settings;
+    this.btcGuard.configure(settings.value.btcGuard);
     for(const state of this.states.values()) {
       state.baselineAt=-1;
       if(JSON.stringify(previous.value.pump)!==JSON.stringify(settings.value.pump)) {

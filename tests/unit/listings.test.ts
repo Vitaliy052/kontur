@@ -162,7 +162,7 @@ it('uses the index for the rest of a poll when an article batch is unavailable',
   expect(output.every(item=>item.articleUnavailable&&item.events[0]?.symbol==='ABCUSDT')).toBe(true);
 });
 
-it('checks untimed announcements against the live Bybit catalogue before showing them as upcoming',async()=>{
+it('keeps announcement reading separate from saved-instrument trading reconciliation',async()=>{
   const list=[{...meta,title:'New listing: ABCUSDT Perpetual Contract'},
     {...meta,title:'New listing: DEFUSDT Perpetual Contract',url:meta.url.replace('123456abcd','123456abce')}];
   const launchTime=Date.UTC(2026,0,1);
@@ -177,7 +177,7 @@ it('checks untimed announcements against the live Bybit catalogue before showing
   };
   const rows=await readBybitListings(new AbortController().signal,fetcher);
   expect(rows.flatMap(row=>row.events).map(({symbol,status,startsAt})=>({symbol,status,startsAt}))).toEqual([
-    {symbol:'ABCUSDT',status:'launched',startsAt:launchTime},
+    {symbol:'ABCUSDT',status:'announced',startsAt:null},
     {symbol:'DEFUSDT',status:'announced',startsAt:null},
   ]);
 });

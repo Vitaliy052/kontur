@@ -1,0 +1,27 @@
+{
+  "at": "2026-12-04T22:37:56.381Z",
+  "source": "C:\\Users\\Программист\\Desktop\\scriner\\.pg\\viewport-level-web",
+  "target": "C:\\Users\\Программист\\Desktop\\scriner\\apps\\web\\dist",
+  "rollback": "C:\\Users\\Программист\\Desktop\\scriner\\.pg\\viewport-level-before-1796423875956",
+  "page": 200,
+  "health": 200,
+  "checks": [
+    {
+      "path": "/assets/index-Cx7ztazj.js",
+      "status": 200,
+      "sha256": "b94e08c01c0e31215dc8c3d26c614c273db2dffde0fbf65c1dade2545755f302"
+    },
+    {
+      "path": "/assets/index-6UV1N2hl.css",
+      "status": 200,
+      "sha256": "aada6aef4b1d5531635d828b9e426013eaae7ed48bcd43c46e93e66c4ce1b187"
+    }
+  ],
+  "process": {
+    "started": "639320296237572441",
+    "id": 19924
+  },
+  "oldAssetsRetained": true,
+  "serverRestarted": false,
+  "databaseWrites": 0
+}

@@ -1,0 +1,28 @@
+{
+  "at": "2026-12-06T20:15:50.111Z",
+  "source": "C:\\Users\\Программист\\Desktop\\scriner\\.pg\\listings-venues-final-web",
+  "target": "C:\\Users\\Программист\\Desktop\\scriner\\apps\\web\\dist",
+  "rollback": "C:\\Users\\Программист\\Desktop\\scriner\\.pg\\listings-venues-before-1796588086372",
+  "page": 200,
+  "health": 200,
+  "checks": [
+    {
+      "path": "/assets/index-DbkNukEG.js",
+      "status": 200,
+      "sha256": "afb95f7944e3eac06dc88d541f95f8dc808f5b174492c5a539286588681c397d"
+    },
+    {
+      "path": "/assets/index-Le8Si_yd.css",
+      "status": 200,
+      "sha256": "220dbdb181914ba15a199b1daf2670a2f58fe3a105ec281b0fbec6360afdb502"
+    }
+  ],
+  "process": {
+    "id": 8332,
+    "started": "639321956839775151"
+  },
+  "backendRestarted": true,
+  "oldAssetsRetained": true,
+  "migration": "010_listing_venues.sql",
+  "databaseReset": false
+}

@@ -17,7 +17,7 @@ export function CopyTicker({symbol,children,className='ticker',...props}:{symbol
     timer.current=setTimeout(()=>setStatus(''),2000);
   }
   return <span className="copy-ticker-control">
-    <button {...props} type="button" className={className} title="Копировать тикер" aria-label={'Копировать '+symbol}
+    <button {...props} type="button" className={className} data-tooltip="Копировать тикер" aria-label={'Копировать '+symbol}
       onClick={event=>{event.stopPropagation();void copy();}}>{children??symbol}</button>
     {status&&<span className="copy-ticker-feedback" role="status">{status}</span>}
   </span>;

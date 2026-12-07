@@ -1,5 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import type {Pool,PoolClient} from 'pg';
+import {listingExchanges} from './venues.ts';
 import type {Announcement,ImportResult,ListingExchange,ListingMarket,ListingTerms} from './normalize.ts';
 
 export type ListingInput=ListingTerms&{
@@ -14,6 +15,7 @@ export type ListingCalendar={
   reviews:(Announcement&{exchange:ListingExchange;reason:string;events:Listing[]})[];
   bybit:SourceStatus;
   binance:SourceStatus;
+  sources?:Partial<Record<ListingExchange,SourceStatus>>;
 };
 
 const announced=(event:Listing,now:number)=>
@@ -22,7 +24,7 @@ const undatedNoticeHorizon=30*86_400_000;
 const publicStatus=`value->>'status' IN ('announced','postponed')
   AND CASE WHEN value->>'startsAt' IS NOT NULL THEN (value->>'startsAt')::bigint >= $1
     ELSE NOT (
-      exchange='binance' AND value->>'source'='official'
+      value->>'source'='official'
       AND COALESCE((value->>'publishTime')::bigint,(value->>'updatedAt')::bigint) < $1::bigint-${undatedNoticeHorizon}
     )
   END`;
@@ -45,15 +47,28 @@ export class ListingStore {
     } finally {client.release();}
   }
 
-  async calendar(now:number,archiveOffset:number,filters:{exchange?:ListingExchange;market?:ListingMarket}={}):Promise<ListingCalendar> {
+  async calendar(now:number,archiveOffset:number,filters:{exchange?:ListingExchange;market?:ListingMarket;month?:string}={}):Promise<ListingCalendar> {
     const filtered=' AND ($2::text IS NULL OR exchange=$2) AND ($3::text IS NULL OR market=$3)';
     const args=[now,filters.exchange??null,filters.market??null];
+    // Calendar days use Moscow time (UTC+3), with an exclusive next-month bound.
+    const monthly=filters.month!==undefined;
+    let monthArgs:(number|string|null)[]=[];
+    if(filters.month) {
+      const [year,month]=filters.month.split('-').map(Number);
+      const next=new Date(0);
+      next.setUTCFullYear(year!,month!,1);next.setUTCHours(-3,0,0,0);
+      monthArgs=[Date.parse(`${filters.month}-01T00:00:00+03:00`),next.getTime()];
+    }
+    const inMonth="(value->>'startsAt')::bigint >= $4 AND (value->>'startsAt')::bigint < $5";
     const [upcoming,archive,reviews,sync]=await Promise.all([
       this.pool.query<{value:Listing}>(`SELECT value FROM listing_events WHERE (${publicStatus})${filtered}
-        ORDER BY (value->>'startsAt')::bigint NULLS LAST,(value->>'publishTime')::bigint DESC NULLS LAST,id LIMIT 100`,args),
+        ${monthly?`AND (value->>'startsAt' IS NULL OR (${inMonth}))`:''}
+        ORDER BY (value->>'startsAt')::bigint NULLS LAST,(value->>'publishTime')::bigint DESC NULLS LAST,id ${monthly?'':'LIMIT 100'}`,
+      [...args,...monthArgs]),
       this.pool.query<{value:Listing}>(`SELECT value FROM listing_events WHERE NOT (${publicStatus})${filtered}
-        ORDER BY COALESCE((value->>'startsAt')::bigint,(value->>'publishTime')::bigint,(value->>'updatedAt')::bigint) DESC,id LIMIT 31 OFFSET $4`,
-      [...args,archiveOffset]),
+        ${monthly?`AND (${inMonth})`:''}
+        ORDER BY COALESCE((value->>'startsAt')::bigint,(value->>'publishTime')::bigint,(value->>'updatedAt')::bigint) DESC,id ${monthly?'':'LIMIT 31 OFFSET $4'}`,
+      [...args,...(monthly?monthArgs:[archiveOffset])]),
       this.pool.query<ListingCalendar['reviews'][number]>(`SELECT article.id,article.url,article.title,article.exchange,
         article.publish_time::float8 AS "publishTime",article.review AS reason,
         COALESCE((SELECT jsonb_agg(event.value ORDER BY event.market,event.symbol) FROM listing_events event WHERE event.exchange=article.exchange
@@ -71,8 +86,8 @@ export class ListingStore {
       const staleAfter=exchange==='binance'?10*60_000:3*60*60_000;
       return {state:lastAttemptAt!==null&&now-lastAttemptAt>staleAfter?'unavailable':state,lastSuccessAt,lastAttemptAt};
     }
-    return {upcoming:upcoming.rows.map(row=>row.value),archive:archive.rows.slice(0,30).map(row=>row.value),
-      hasMoreArchive:archive.rows.length>30,reviews:reviews.rows,bybit:source('bybit'),binance:source('binance')};
+    return {sources:Object.fromEntries(listingExchanges.map(exchange=>[exchange,source(exchange)])),upcoming:upcoming.rows.map(row=>row.value),archive:(monthly?archive.rows:archive.rows.slice(0,30)).map(row=>row.value),
+      hasMoreArchive:!monthly&&archive.rows.length>30,reviews:reviews.rows,bybit:source('bybit'),binance:source('binance')};
   }
 
   async history(id:string) {
@@ -80,6 +95,25 @@ export class ListingStore {
       UNION ALL SELECT value,false AS current FROM listing_history WHERE event_id=$1 ORDER BY current DESC`,[id]);
     const current=rows.find(row=>row.current)?.value;
     return current ? {current,previous:rows.filter(row=>!row.current).map(row=>row.value).sort((a,b)=>b.version-a.version)} : null;
+  }
+
+  async pendingTrading(exchange:ListingExchange) {
+    const {rows}=await this.pool.query<{market:ListingMarket;symbol:string}>(`SELECT DISTINCT market,symbol FROM listing_events
+      WHERE exchange=$1 AND value->>'source'='official' AND value->>'status'='announced' AND value->>'startsAt' IS NULL`,[exchange]);
+    return rows;
+  }
+
+  async reconcileTrading(exchange:ListingExchange,trading:{market:ListingMarket;symbol:string}[],now:number) {
+    const live=new Set(trading.map(row=>row.market+'|'+row.symbol));
+    if(!live.size) return;
+    await this.transaction(async client=>{
+      // Re-read under the same advisory lock as manual edits and article revisions.
+      const {rows}=await client.query<{value:Listing}>(`SELECT value FROM listing_events WHERE exchange=$1
+        AND value->>'source'='official' AND value->>'status'='announced' AND value->>'startsAt' IS NULL`,[exchange]);
+      for(const {value} of rows) if(live.has(value.market+'|'+value.symbol)) {
+        await this.save(client,{...value,status:'launched'},'official',now,value);
+      }
+    });
   }
 
   private async matches(client:PoolClient,input:ListingInput) {
@@ -154,7 +188,7 @@ export class ListingStore {
     else if(previous.source==='official') {
       const currentArticle=previous.announcementId===input.announcementId;
       const newer=input.publishTime!==null&&(previous.publishTime===null||input.publishTime>previous.publishTime);
-      const weakerStatus=indexOnly&&((input.status==='announced'&&previous.status!=='announced')||
+      const weakerStatus=(previous.status==='launched'&&input.status==='announced'&&!newer)||indexOnly&&((input.status==='announced'&&previous.status!=='announced')||
         (input.status==='launched'&&!newer&&(previous.status==='postponed'||previous.status==='cancelled')));
       const canRevise=!weakerStatus&&(currentArticle||(newer&&(changedStatus||input.status==='launched'||
         (previous.status==='announced'&&previous.startsAt===null&&input.startsAt!==null))));

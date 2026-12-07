@@ -1,6 +1,7 @@
 import {z} from 'zod';
 import {decimalText, exchangeSchema, instrumentSchema, symbolSchema} from './market.ts';
 import {screenerChartDepth,watchlistChartDepth} from './profile.ts';
+import {btcGuardConfigSchema} from './btc-guard.ts';
 
 const seconds = z.number().int().min(1).max(86400);
 const cooldown = z.number().int().min(0).max(86400);
@@ -15,6 +16,7 @@ const marketFiltersSchema=z.strictObject({
 export type MarketFilters=z.infer<typeof marketFiltersSchema>;
 
 export const settingsSchema = z.strictObject({
+  btcGuard:btcGuardConfigSchema.optional(),
   exchanges:z.array(exchangeSchema).max(2).refine(a => new Set(a).size===a.length),
   ...marketFiltersSchema.shape,
   marketFilters:z.strictObject({binance:marketFiltersSchema,bybit:marketFiltersSchema}).partial().optional(),

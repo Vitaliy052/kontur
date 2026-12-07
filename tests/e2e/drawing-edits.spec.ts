@@ -7,6 +7,8 @@ import type {ChartFrame} from '../../packages/contracts/src/time.ts';
 import type {Signal} from '../../packages/contracts/src/wire.ts';
 
 test('drag edits the ray stroke, trend endpoints and body, and rectangle in place',async({page})=>{
+  // Leave room between the drawings: this scenario tests dragging, not overlapping hit targets.
+  await page.setViewportSize({width:1440,height:1150});
   const instrumentId='binance:usdt-perp:BTCUSDT';
   const at=Date.UTC(2026,10,26,12);
   const signal:Signal={instrumentId,ruleId:'volume',id:'volume-1',seq:1,marketAt:at,

@@ -6,6 +6,7 @@ import {manageStream} from '../exchanges/handover.ts';
 import {TemporaryRestError} from '../exchanges/rest.ts';
 import {eligible} from './universe.ts';
 import type {Engine} from './engine.ts';
+import {defaultBtcGuard} from '../../../../packages/contracts/src/btc-guard.ts';
 
 const refreshMs=300_000;
 const limit=30_000;
@@ -118,7 +119,8 @@ export async function supervise(adapter:Adapter,engine:Engine,outer:AbortSignal,
           const chartOnly=diagnostic||!settings.exchanges.includes(exchange)?[]:universe.filter(item=>workspace.value.pins.includes(item.id));
           const alertIds=new Set(engine.priceAlerts?.instrumentIds()??[]);
           const alertOnly=diagnostic?[]:universe.filter(item=>alertIds.has(item.id));
-          const desired=[...new Map([...scanned,...chartOnly,...alertOnly].map(item=>[item.id,item])).values()];
+          const guardOnly=diagnostic||!(settings.btcGuard??defaultBtcGuard).enabled?[]:universe.filter(item=>item.symbol==='BTCUSDT');
+          const desired=[...new Map([...scanned,...chartOnly,...alertOnly,...guardOnly].map(item=>[item.id,item])).values()];
           reconcile(desired,new Set(scanned.map(item=>item.id)));
           idle=settings.exchanges.includes(exchange)?'warming':'off';
           catalogueIssue=undefined;

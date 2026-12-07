@@ -1,0 +1,18 @@
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 93 modules transformed.
+
+(!) outDir C:\Users\Программист\Desktop\scriner\.pg\listings-polish-web is not inside project root and will not be emptied.
+Use --emptyOutDir to override.
+
+rendering chunks...
+computing gzip size...
+../../.pg/listings-polish-web/index.html                   0.52 kB │ gzip:   0.32 kB
+../../.pg/listings-polish-web/assets/index-GN-ZwxoL.css   63.84 kB │ gzip:  12.98 kB
+../../.pg/listings-polish-web/assets/index-D6lm5J9b.js   561.73 kB │ gzip: 180.13 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 4.41s

@@ -1,4 +1,6 @@
-export type ListingExchange = 'binance'|'bybit';
+import {extraAnnouncementUrl} from './venues.ts';
+import type {ListingExchange} from './venues.ts';
+export type {ListingExchange} from './venues.ts';
 export type ListingMarket = 'spot'|'perpetual';
 export type ListingStatus = 'announced'|'postponed'|'cancelled'|'launched';
 export type ListingTerms = {
@@ -10,6 +12,7 @@ export type ImportResult = {announcement:Announcement; events:ListingTerms[]; re
 export function officialAnnouncementUrl(exchange:ListingExchange,value:string) {
   const url=URL.parse(value);
   if(!url || url.protocol!=='https:' || url.username || url.password || url.port) return null;
+  if(exchange!=='binance'&&exchange!=='bybit')return extraAnnouncementUrl(exchange,url);
   const bybit=exchange==='bybit';
   const trustedHost=bybit ? url.hostname==='announcements.bybit.com' : ['www.binance.com','binance.com'].includes(url.hostname);
   if(!trustedHost) return null;

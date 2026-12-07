@@ -84,9 +84,11 @@ test('signal cards show 250 candles on an older profile and use the saved depth 
   await expect(page.getByRole('group',{name:'Таймфрейм скринера'})).toBeVisible();
   await expect(page.getByRole('button',{name:/Масштаб графиков/})).toBeVisible();
   await expect(page.getByRole('button',{name:'3×3'})).toHaveAttribute('aria-pressed','true');
-  await expect.poll(async()=> (await card.locator('.chart').boundingBox())?.height).toBeGreaterThanOrEqual(195);
+  await expect.poll(async()=> (await card.locator('.chart').boundingBox())?.height).toBeGreaterThan(70);
+  const nineChartHeight=(await card.locator('.chart').boundingBox())!.height;
   expect((await card.boundingBox())!.y).toBeLessThan(160);
   await page.getByRole('button',{name:'2×2'}).click();
+  await expect.poll(async()=> (await card.locator('.chart').boundingBox())?.height).toBeGreaterThan(nineChartHeight);
   const visibleCandles=()=>plot.evaluate(el=>{
     const canvas=el as HTMLCanvasElement;
     const {width,height}=canvas;
@@ -435,7 +437,7 @@ test('native timeframe candles render live, screener rules stay local, and cards
   await watch.getByRole('button',{name:'Избранное',exact:true}).click();
   await watch.getByRole('button',{name:'Сделки',exact:false}).click();
   await expect(watch.locator('tbody tr').first()).toContainText('BTC');
-  await watch.getByText('Фильтры по показателям').click();
+  await watch.getByRole('button',{name:'Настройки списка наблюдения',exact:true}).click();
   await watch.getByLabel('Объём 24 ч от, USDT').fill('5000000');
   await expect(table.locator('tbody tr')).toHaveCount(1);
   await expect(table.getByRole('button',{name:'Копировать BTCUSDT',exact:true})).toBeVisible();
@@ -443,6 +445,7 @@ test('native timeframe candles render live, screener rules stay local, and cards
   await watch.getByLabel('NATR от, %').fill('1');
   await expect(table.getByRole('button',{name:'Копировать ETHUSDT',exact:true})).toHaveCount(0);
   await watch.getByLabel('NATR от, %').clear();
+  await page.keyboard.press('Escape');
   await watch.getByLabel('Поиск монеты').fill('FILL64USDT');
   await expect(table.getByRole('button',{name:'Копировать FILL64USDT',exact:true})).toBeVisible();
   await watch.getByLabel('Поиск монеты').fill('ETH');

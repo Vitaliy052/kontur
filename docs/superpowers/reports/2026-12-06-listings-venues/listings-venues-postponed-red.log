@@ -1,0 +1,31 @@
+{"schema":"stage1_suite_11d2849153c9","isolated":true}
+
+ RUN  v4.1.12 C:/Users/Программист/Desktop/scriner
+
+ ❯ tests/unit/listing-agenda.test.ts (4 tests | 1 failed) 23ms
+     × does not show a countdown for cancelled, undated or already started events 15ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/listing-agenda.test.ts > listing agenda dates in Moscow > does not show a countdown for cancelled, undated or already started events
+AssertionError: expected 'Торги начались' to be 'Перенесён' // Object.is equality
+
+Expected: "Перенесён"
+Received: "Торги начались"
+
+ ❯ tests/unit/listing-agenda.test.ts:29:71
+     27|     expect(listingCountdown({startsAt:null,status:'postponed'},now)).t…
+     28|     expect(listingCountdown({startsAt:now,status:'announced'},now)).to…
+     29|     expect(listingCountdown({startsAt:now-1,status:'postponed'},now)).…
+       |                                                                       ^
+     30|     expect(listingCountdown({startsAt:now+60_000,status:'launched'},no…
+     31|     expect(listingCountdown({startsAt:now+2000,status:'announced'},now…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 3 passed (4)
+   Start at  23:04:47
+   Duration  1.34s (transform 210ms, setup 0ms, import 393ms, tests 23ms, environment 0ms)
+

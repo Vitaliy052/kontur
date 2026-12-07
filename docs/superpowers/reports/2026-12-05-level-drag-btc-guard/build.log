@@ -1,0 +1,18 @@
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 87 modules transformed.
+
+(!) outDir C:\Users\Программист\Desktop\scriner\.pg\controls-guard-final-web is not inside project root and will not be emptied.
+Use --emptyOutDir to override.
+
+rendering chunks...
+computing gzip size...
+../../.pg/controls-guard-final-web/index.html                   0.52 kB │ gzip:   0.31 kB
+../../.pg/controls-guard-final-web/assets/index-BTIZIa70.css   45.96 kB │ gzip:   9.98 kB
+../../.pg/controls-guard-final-web/assets/index-DmptkCGh.js   548.65 kB │ gzip: 176.57 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 9.70s

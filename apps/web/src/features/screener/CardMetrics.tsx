@@ -1,6 +1,5 @@
-import {useEffect,useId,useState} from 'react';
+import {useEffect,useState} from 'react';
 import type {ReactNode} from 'react';
-import {createPortal} from 'react-dom';
 import type {InstrumentMetrics} from '../../../../../packages/contracts/src/market.ts';
 import {api} from '../../api.ts';
 
@@ -12,30 +11,7 @@ const fundingTime=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:
 const timePart=(part:number)=>String(part).padStart(2,'0');
 
 export function MetricHint({description,className,children}:{description:string;className?:string;children:ReactNode}) {
-  const id=useId();
-  const [position,setPosition]=useState<{left:number;top:number;below:boolean;container:HTMLElement}>();
-  function show(element:HTMLElement) {
-    const rect=element.getBoundingClientRect();
-    const edge=Math.min(132,window.innerWidth/2);
-    const left=Math.max(edge,Math.min(window.innerWidth-edge,rect.left+rect.width/2));
-    const below=rect.top<64;
-    setPosition({left,top:below?rect.bottom+7:rect.top-7,below,container:element.closest('dialog')??document.body});
-  }
-  const hide=()=>setPosition(undefined);
-  const shown=Boolean(position);
-  useEffect(()=>{
-    if(!shown) return;
-    window.addEventListener('scroll',hide,true);
-    window.addEventListener('resize',hide);
-    return ()=>{window.removeEventListener('scroll',hide,true);window.removeEventListener('resize',hide);};
-  },[shown]);
-  return <span className={className} tabIndex={0} aria-describedby={id}
-    onPointerEnter={event=>show(event.currentTarget)} onPointerLeave={hide}
-    onFocus={event=>show(event.currentTarget)} onBlur={hide}
-    onKeyDown={event=>{if(event.key==='Escape') hide();}}>
-    {children}{position&&createPortal(<div id={id} role="tooltip" className={'metric-hint'+(position.below?' below':'')}
-      style={{left:position.left,top:position.top}}>{description}</div>,position.container)}
-  </span>;
+  return <span className={className} tabIndex={0} data-tooltip={description}>{children}</span>;
 }
 
 export function CardMetrics({id,count,status,placement='footer'}:{id:string;count?:number;status?:string;placement?:'footer'|'header'}) {

@@ -2,8 +2,8 @@ export function ChartOpenButtons({onOpen,onOpenExpanded,label='Разверну�
   onOpen:()=>void;onOpenExpanded:()=>void;label?:string;
 }){
   return <span className="chart-open-actions">
-    <button type="button" aria-label={label} title="Один график" onClick={onOpen}>↗</button>
-    <button type="button" aria-label="Расширенный график" title="Расширенный график · четыре таймфрейма"
+    <button type="button" aria-label={label} data-tooltip="Один график" onClick={onOpen}>↗</button>
+    <button type="button" aria-label="Расширенный график" data-tooltip="Расширенный график · четыре таймфрейма"
       onClick={onOpenExpanded}>⤢</button>
   </span>;
 }

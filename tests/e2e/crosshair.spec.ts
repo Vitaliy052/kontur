@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 import type {Locator,Page} from '@playwright/test';
 
-test.skip(Boolean(process.env.TEST_LIVE),'Requires a separate replay instance');
+test.skip(process.env.TEST_REPLAY!=='1','Requires tools/replay/check-browser.ts isolated server');
 
 async function checkPointer(page:Page,chart:Locator,plot:Locator) {
   await expect(plot).toBeVisible();

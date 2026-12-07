@@ -34,14 +34,15 @@ const emptyOi:ChartOiPoint[]=[];
 type DrawingDrag={id:number;x:number;y:number;target:NonNullable<ReturnType<ChartHandles['drawingLayer']['hitTarget']>>;value:Annotation|null};
 export type SharedChartZoom={span?:number;onChange:(span:number)=>void};
 export type MarketChartProps={bars:Bar[];signals:Signal[];expanded?:boolean;oi?:ChartOiPoint[];drawings?:Drawing[];draft?:DrawingDraft;
-  priceAlerts?:PriceAlert[];sharedZoom?:SharedChartZoom;
+  priceAlerts?:PriceAlert[];onRemovePriceAlert?:(alert:PriceAlert)=>void;
+  onEditPriceAlert?:(alert:PriceAlert,price:string)=>Promise<void>;sharedZoom?:SharedChartZoom;
   historyUnavailable?:boolean;
   tickSize?:string;frame?:ChartFrame;eventAt?:number;windowBars?:number;windowRevision?:number;fitInitialWindow?:boolean;
   onEarlier?:()=>void;onZoomOut?:()=>void;onPoint?:(p:Coordinate)=>void;onRemove?:(drawing:Drawing)=>void;
   onEdit?:(drawing:Drawing,value:Annotation)=>Promise<void>;tools?:ReactNode};
 
 export function MarketChart({bars,signals,expanded=false,oi=emptyOi,sharedZoom,drawings=emptyDrawings,draft,
-  priceAlerts,historyUnavailable,tickSize,frame='3m',eventAt,windowBars=60,windowRevision=0,fitInitialWindow=false,onPoint,onRemove,onEdit,onEarlier,onZoomOut,tools}:MarketChartProps) {
+  priceAlerts,onRemovePriceAlert,onEditPriceAlert,historyUnavailable,tickSize,frame='3m',eventAt,windowBars=60,windowRevision=0,fitInitialWindow=false,onPoint,onRemove,onEdit,onEarlier,onZoomOut,tools}:MarketChartProps) {
   const [measurement,setMeasurement]=useState<PriceMeasurement|null>(null);
   const {theme}=useTheme();
   const palette=chartPalettes[theme];
@@ -55,6 +56,10 @@ export function MarketChart({bars,signals,expanded=false,oi=emptyOi,sharedZoom,d
   const action=useRef(onPoint);
   const pendingDraft=useRef(draft);
   const remove=useRef(onRemove);
+  const levelLines=useRef(new Map<string,IPriceLine>());
+  const levelPreview=useRef(new Map<string,string>());
+  const levelActions=useRef({alerts:priceAlerts,remove:onRemovePriceAlert,edit:onEditPriceAlert});
+  levelActions.current={alerts:priceAlerts,remove:onRemovePriceAlert,edit:onEditPriceAlert};
   const edit=useRef(onEdit);
   const cutoff=useRef(eventAt);
   const earlier=useRef(onEarlier);
@@ -128,11 +133,31 @@ export function MarketChart({bars,signals,expanded=false,oi=emptyOi,sharedZoom,d
     candles.attachPrimitive(layer.primitive);
     let cursor:{x:number;y:number}|null=null;
     let drag:DrawingDrag|null=null;
+    let levelDrag:{id:number;alert:PriceAlert;y:number;priceY:number;price:string|null}|null=null;
+    let hoveredLevel:string|undefined;
+    const editingLevels=new Set<string>();
     let disposed=false;
     const editing=new Set<string>();
+    function hitLevel(point:{x:number;y:number}|null) {
+      let closest:PriceAlert|undefined,distance=7;
+      if(point)for(const alert of levelActions.current.alerts??[]) {
+        const y=candles.priceToCoordinate(Number(alert.price));
+        if(y!==null&&Math.abs(y-point.y)<distance){closest=alert;distance=Math.abs(y-point.y);}
+      }
+      return closest;
+    }
     const refreshDrawingPointer=()=>{
       const target=layer.pointer(pendingDraft.current,cursor);
-      if(drag) surface.dataset.drawingCursor='grabbing';
+      const level=!action.current&&levelActions.current.edit?levelDrag?.alert??hitLevel(cursor):undefined;
+      const next=level?.id;
+      if(hoveredLevel!==next) {
+        const old=levelActions.current.alerts?.find(alert=>alert.id===hoveredLevel);
+        if(old)levelLines.current.get(old.id)?.applyOptions({color:old.enabled?'#f59e0b':'#b8792499',lineWidth:1});
+        hoveredLevel=next;
+      }
+      if(level)levelLines.current.get(level.id)?.applyOptions({color:level.enabled?'#ffc45c':'#d29a5999',lineWidth:2});
+      if(drag||levelDrag) surface.dataset.drawingCursor='grabbing';
+      else if(level&&!editingLevels.has(level.id))surface.dataset.drawingCursor='grab';
       else if(edit.current&&target&&!editing.has(target.drawing.id)) {
         surface.dataset.drawingCursor=target.part==='body'?'grab':'move';
       } else delete surface.dataset.drawingCursor;
@@ -195,6 +220,34 @@ export function MarketChart({bars,signals,expanded=false,oi=emptyOi,sharedZoom,d
       } else layer.preview(drawing,null);
       refreshDrawingPointer();
     }
+    function moveLevel(event:PointerEvent) {
+      if(!levelDrag)return;
+      const dy=event.clientY-levelDrag.y;
+      if(!levelDrag.price&&Math.abs(dy)<3)return;
+      const price=drawingPrice(levelDrag.priceY+dy);
+      if(price===null)return;
+      levelDrag.price=price;
+      levelPreview.current.set(levelDrag.alert.id,price);
+      levelLines.current.get(levelDrag.alert.id)?.applyOptions({price:Number(price)});
+    }
+    function finishLevel(save=false) {
+      if(!levelDrag)return;
+      const {id,alert,price}=levelDrag;levelDrag=null;
+      if(surface.hasPointerCapture(id))surface.releasePointerCapture(id);
+      const clear=(saved=false)=>{
+        editingLevels.delete(alert.id);
+        levelPreview.current.delete(alert.id);
+        const current=levelActions.current.alerts?.find(item=>item.id===alert.id);
+        // A newer server revision may already include an edit from another chart/window.
+        if(current)levelLines.current.get(alert.id)?.applyOptions({price:Number(saved&&price&&current.version<=alert.version?price:current.price)});
+        if(disposed)return;
+        refreshDrawingPointer();
+      };
+      if(save&&price&&Number(price)!==Number(alert.price)&&levelActions.current.edit){
+        editingLevels.add(alert.id);
+        void levelActions.current.edit(alert,price).then(()=>clear(true),()=>clear());
+      }else clear();
+    }
     function reportZoomAfterInput() {
       if(!zoom.current||pendingZoom!==undefined) return;
       const before=scale.getVisibleLogicalRange();
@@ -210,6 +263,15 @@ export function MarketChart({bars,signals,expanded=false,oi=emptyOi,sharedZoom,d
     const onPointerDown=(event:PointerEvent)=>{
       const point=event.button===0?plotPoint(event):null;
       pressed=action.current?point:null;
+      const level=!action.current&&levelActions.current.edit?hitLevel(point):undefined;
+      if(level&&!drag&&!levelDrag&&!editingLevels.has(level.id)){
+        const priceY=candles.priceToCoordinate(Number(level.price));
+        if(priceY!==null){
+          event.preventDefault();event.stopPropagation();pressed=null;panStart=null;
+          levelDrag={id:event.pointerId,alert:level,y:event.clientY,priceY,price:null};
+          surface.setPointerCapture(event.pointerId);refreshDrawingPointer();return;
+        }
+      }
       const target=!action.current&&edit.current&&point&&layer.hitTarget(point.x,point.y);
       if(target&&!drag&&!editing.has(target.drawing.id)) {
         event.preventDefault();
@@ -235,6 +297,14 @@ export function MarketChart({bars,signals,expanded=false,oi=emptyOi,sharedZoom,d
     };
     const onContextMenu=(event:MouseEvent)=>{
       const point=plotPoint(event);
+      if(point&&levelActions.current.remove) {
+        const closest=hitLevel(point);
+        if(closest) {
+          event.preventDefault();
+          if(!drag&&!levelDrag&&!editingLevels.has(closest.id))levelActions.current.remove(closest);
+          return;
+        }
+      }
       const drawing=point&&layer.hit(point.x,point.y);
       if(drawing&&remove.current) {
         event.preventDefault();
@@ -243,6 +313,9 @@ export function MarketChart({bars,signals,expanded=false,oi=emptyOi,sharedZoom,d
     };
     surface.addEventListener('pointerdown',onPointerDown,true);
     const onPointerMove=(event:PointerEvent)=>{
+      if(levelDrag?.id===event.pointerId){
+        event.stopPropagation();cursor=plotPoint(event);moveLevel(event);return;
+      }
       if(drag?.id===event.pointerId) {
         event.stopPropagation();
         cursor=plotPoint(event);
@@ -254,6 +327,10 @@ export function MarketChart({bars,signals,expanded=false,oi=emptyOi,sharedZoom,d
       cursor=plotPoint(event);refreshDrawingPointer();
     };
     const onPointerEnd=(event:PointerEvent)=>{
+      if(levelDrag?.id===event.pointerId){
+        event.stopPropagation();if(event.type==='pointerup')moveLevel(event);
+        finishLevel(event.type==='pointerup');return;
+      }
       if(drag?.id===event.pointerId) {
         event.stopPropagation();
         if(event.type==='pointerup') moveDrawing(event);
@@ -263,15 +340,16 @@ export function MarketChart({bars,signals,expanded=false,oi=emptyOi,sharedZoom,d
       if(axisPointer===event.pointerId) axisPointer=undefined;
     };
     const onPointerLeave=(event:PointerEvent)=>{
-      if(drag?.id===event.pointerId) return;
+      if(drag?.id===event.pointerId||levelDrag?.id===event.pointerId) return;
       onPointerEnd(event);cursor=null;refreshDrawingPointer();
     };
     const onTouchStart=(event:TouchEvent)=>{
-      if(!drag) return;
+      if(!drag&&!levelDrag) return;
       event.preventDefault();
       event.stopPropagation();
     };
-    const onBlur=()=>finishDrawing();
+    const onBlur=()=>{finishDrawing();finishLevel();};
+    const onEscape=(event:KeyboardEvent)=>{if(event.key==='Escape'&&levelDrag){event.preventDefault();finishLevel();}};
     surface.addEventListener('pointermove',onPointerMove,true);
     for(const type of ['pointerup','pointercancel','lostpointercapture'] as const) surface.addEventListener(type,onPointerEnd,true);
     surface.addEventListener('pointerleave',onPointerLeave);
@@ -279,6 +357,7 @@ export function MarketChart({bars,signals,expanded=false,oi=emptyOi,sharedZoom,d
     surface.addEventListener('click',onClick);
     surface.addEventListener('contextmenu',onContextMenu);
     window.addEventListener('blur',onBlur);
+    window.addEventListener('keydown',onEscape);
     let historyTimer:ReturnType<typeof setTimeout>|undefined;
     api.timeScale().subscribeVisibleLogicalRangeChange(range=>{
       clearTimeout(historyTimer);
@@ -287,7 +366,7 @@ export function MarketChart({bars,signals,expanded=false,oi=emptyOi,sharedZoom,d
       }
     });
     const onWheel=(event:WheelEvent)=>{
-      if(drag) {
+      if(drag||levelDrag) {
         event.preventDefault();
         event.stopPropagation();
         return;
@@ -323,7 +402,9 @@ export function MarketChart({bars,signals,expanded=false,oi=emptyOi,sharedZoom,d
       surface.removeEventListener('click',onClick);
       surface.removeEventListener('contextmenu',onContextMenu);
       window.removeEventListener('blur',onBlur);
+      window.removeEventListener('keydown',onEscape);
       finishDrawing();
+      finishLevel();
       disposed=true;
       delete surface.dataset.drawingCursor;
       detachRuler();
@@ -467,9 +548,10 @@ export function MarketChart({bars,signals,expanded=false,oi=emptyOi,sharedZoom,d
   useEffect(()=>{
     const h=handles.current;
     if(!h)return;
-    const lines=(priceAlerts??[]).map(alert=>h.candles.createPriceLine({price:Number(alert.price),color:alert.enabled?'#f59e0b':'#b8792499',
-      lineStyle:LineStyle.Dashed,lineWidth:1,axisLabelVisible:true,title:(alert.enabled?'Уровень':alert.triggeredAt?'Сработал':'Пауза')+' '+alert.price}));
-    return ()=>{if(handles.current===h)for(const line of lines)h.candles.removePriceLine(line);};
+    const lines=new Map((priceAlerts??[]).map(alert=>[alert.id,h.candles.createPriceLine({price:Number(levelPreview.current.get(alert.id)??alert.price),color:alert.enabled?'#f59e0b':'#b8792499',
+      lineStyle:LineStyle.Dashed,lineWidth:1,axisLabelVisible:false,title:''})]));
+    levelLines.current=lines;h.refreshDrawingPointer();
+    return ()=>{if(handles.current===h)for(const line of lines.values())h.candles.removePriceLine(line);if(levelLines.current===lines)levelLines.current=new Map();};
   },[priceAlerts,expanded,frame,fitInitialWindow]);
   useEffect(()=>{handles.current?.refreshDrawingPointer();},[draft,expanded,frame]);
   return <div className={'chart'+(expanded?' expanded':'')} aria-label="Свечи и оборот, МСК" data-drawing-chart={tools?true:undefined}>

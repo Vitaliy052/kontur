@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
+import {BtcGuardSettings} from '../screener/BtcGuard.tsx';
 import type {ReactNode} from 'react';
 import {profile,screenerChartDepth,watchlistChartDepth} from '../../../../../packages/contracts/src/profile.ts';
 import type {Exchange} from '../../../../../packages/contracts/src/market.ts';
@@ -177,7 +178,7 @@ function SettingsForm({initial,csrf,onSaved,signalAlerts,hiddenRules,onToggleRul
     </section>}
     {category==='alerts'&&<><SignalAlertSettings alerts={signalAlerts}/><PriceAlertSettings/></>}
     {category==='hotkeys'&&<ChartHotkeySettings/>}
-    {category==='signals'&&<><section className="settings-block">
+    {category==='signals'&&<><BtcGuardSettings value={value.btcGuard} onChange={next=>update('btcGuard',next)}/><section className="settings-block">
       <h2>Показывать в скринере</h2>
       <div className="signal-filters" role="group" aria-label="Сигналы скринера">
         {(Object.keys(ruleLabels) as RuleId[]).map(rule=><button key={rule} type="button" aria-pressed={!hiddenRules.has(rule)}

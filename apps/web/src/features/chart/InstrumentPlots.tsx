@@ -21,7 +21,7 @@ export function InstrumentPlots({id,chart,onOpen,signal,at,initialDepth,frames=e
     <header>
       {onFrameChange?<ChartOptionPicker label={'Таймфрейм графика '+(index+1)} value={frame}
         options={frameOptions} onChange={next=>onFrameChange(index,next)}/>:<h2>{frameLabels[frame]}</h2>}
-      {onOpen&&<button type="button" title="Развернуть график" aria-label={'Развернуть '+frameLabels[frame]} onClick={()=>onOpen(id,frame)}>↗</button>}
+      {onOpen&&<button type="button" data-tooltip="Развернуть график" aria-label={'Развернуть '+frameLabels[frame]} onClick={()=>onOpen(id,frame)}>↗</button>}
     </header>
     <ScreenerChart key={frame+'|'+(at??'now')} id={id} chart={chart} frame={frame} withOi cardDepth={initialDepth}
       archiveDays={watchlistArchiveDays(frame,initialDepth)}

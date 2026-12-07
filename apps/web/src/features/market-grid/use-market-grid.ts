@@ -4,6 +4,7 @@ import {chartFrames} from '../../../../../packages/contracts/src/time.ts';
 import type {ChartFrame} from '../../../../../packages/contracts/src/time.ts';
 import {api} from '../../api.ts';
 import {useSharedChartZoom} from '../chart/SharedZoom.tsx';
+import {useChartGridLayout} from '../chart/use-chart-grid-layout.ts';
 
 const exchanges=['binance','bybit'] as const;
 const exchangeNames={binance:'Binance',bybit:'Bybit'};
@@ -22,6 +23,8 @@ type Snapshot={rows?:WatchlistRow[];at?:number;failed?:boolean};
 export function useMarketGrid(active:boolean,venue:Venue) {
   const [ranking,setRanking]=useState<Ranking>('gain');
   const [page,setPage]=useState(1);
+  const layout=useChartGridLayout(9);
+  useEffect(()=>setPage(1),[layout.capacity]);
   useEffect(()=>setPage(1),[venue]);
   const chartZoom=useSharedChartZoom();
   const [frame,setFrame]=useState<ChartFrame>(()=>chartFrames.find(frame=>frame===localStorage.getItem('kontur.marketGrid.frame'))??'5m');
@@ -65,16 +68,16 @@ export function useMarketGrid(active:boolean,venue:Venue) {
     }
     return unique;
   },[roster,ranking]);
-  const pageCount=Math.max(1,Math.ceil(ranked.length/pageSize));
+  const pageCount=Math.max(1,Math.ceil(ranked.length/layout.capacity));
   const currentPage=Math.min(page,pageCount);
-  const leaders=ranked.slice((currentPage-1)*pageSize,currentPage*pageSize);
+  const leaders=ranked.slice((currentPage-1)*layout.capacity,currentPage*layout.capacity);
   useEffect(()=>setPage(previous=>Math.min(previous,pageCount)),[pageCount]);
   const dates=selected.flatMap(exchange=>snapshots[exchange]?.at??[]);
   const updatedAt=dates.length>0?Math.min(...dates):undefined;
   const pending=selected.some(exchange=>!snapshots[exchange]);
   const failed=selected.filter(exchange=>snapshots[exchange]?.failed).map(exchange=>exchangeNames[exchange]);
   return {venue,ranking,frame,page:currentPage,pageCount,leaders,pending,failed,updatedAt,natrCount,total:roster.length,
-    chartZoom,
+    chartZoom,layout,
     changeRanking:(next:Ranking)=>{
       if(next===ranking) return;
       setRanking(next);

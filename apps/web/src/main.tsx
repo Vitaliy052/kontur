@@ -23,14 +23,19 @@ import {ChartFeedContext} from './features/chart/use-chart-fallback.tsx';
 import {ruleLabels as labels,Settings} from './features/settings/Settings.tsx';
 import {visibleOrder,visibleSignals} from './features/screener/order.ts';
 import {CardMetrics} from './features/screener/CardMetrics.tsx';
+import {SignalCardHeader} from './features/screener/SignalCardHeader.tsx';
 import {SignalAlertRing,SignalNotifications,useSignalAlerts} from './features/screener/SignalAlerts.tsx';
 import {Listings} from './features/listings/Listings.tsx';
 import {MarketGrid} from './features/market-grid/MarketGrid.tsx';
 import {useMarketGrid} from './features/market-grid/use-market-grid.ts';
+import {useChartGridLayout} from './features/chart/use-chart-grid-layout.ts';
+import {ChartPages} from './features/chart/ChartPages.tsx';
+import {BtcGuardIndicator} from './features/screener/BtcGuard.tsx';
 import {api,mutation} from './api.ts';
 import './style.css';
 import {PriceAlertsProvider,PriceAlertNotifications,usePriceAlerts} from './features/price-alerts/PriceAlerts.tsx';
 import {CopyTicker} from './components/CopyTicker.tsx';
+import {TooltipProvider} from './components/Tooltip.tsx';
 import {ThemeProvider} from './theme.tsx';
 import './theme.css';
 
@@ -126,8 +131,15 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
   const signalsByInstrument=useMemo(()=>visibleSignals(screenerSignals,hiddenRules),[screenerSignals,hiddenRules]);
   const ranked=[...signalsByInstrument.keys()];
   const visible=visibleOrder(pins,ranked,filter,grid,paused?frozen.filter(id=>pins.includes(id)||signalsByInstrument.has(id)):null);
+  const screenerLayout=useChartGridLayout(grid);
+  const [screenerPage,setScreenerPage]=useState(1);
+  useEffect(()=>setScreenerPage(1),[screenerLayout.capacity,grid,filter]);
+  const screenerPages=Math.max(1,Math.ceil(visible.length/screenerLayout.capacity));
+  const currentScreenerPage=Math.min(screenerPage,screenerPages);
+  const visiblePage=visible.slice((currentScreenerPage-1)*screenerLayout.capacity,currentScreenerPage*screenerLayout.capacity);
   const backgroundAlerts=settingsOpen||tab!=='screener';
   const signalAlerts=useSignalAlerts(visible,!backgroundAlerts&&!paused,hiddenRules,backgroundAlerts,filter);
+  const screenerMuted=signalAlerts.preferences.muted||signalAlerts.preferences.sound==='off'||signalAlerts.preferences.volume===0;
   const receiveAlert=signalAlerts.receive;
   const first=visible[0];
   const cardDepth=data?.settings.value.screenerChartDepth??screenerChartDepth.initial;
@@ -136,7 +148,7 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
   const marketIds=market.leaders.map(row=>row.id);
   const subscribed=tab==='market'?(detail?[detail.id,...marketIds.filter(id=>id!==detail.id)].slice(0,9):marketIds).sort():
     tab==='watchlist'?[detail?.id??watchId].filter(Boolean):
-    detail?[detail.id,...visible.filter(id=>id!==detail.id)].slice(0,9):visible;
+    detail?[detail.id,...visiblePage.filter(id=>id!==detail.id)].slice(0,9):visiblePage;
   const idsKey=subscribed.join(',');
   activeIds.current=subscribed;
 
@@ -352,13 +364,13 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
   }}/>:null}<PriceAlertNotifications onOpen={id=>{setTab('watchlist');setWatchId(id);setDetail({id,frame:'3m',startLive:true});closeSettings();}}/></>;
   return <DrawingProvider csrf={csrf}>{tab==='screener'&&!settingsOpen&&<ScreenerMarkerShortcut onToggle={toggleSignalMarkers}/>}
     <ChartFeedContext.Provider value={{sources:data?.sources??{},
-    socketInterrupted:connection==='Связь прервана'}}><div className="shell">
+    socketInterrupted:connection==='Связь прервана'}}><div className={'shell'+(tab==='screener'||tab==='market'?' shell-chart-tabs':'')}>
     <header className="top"><Brand/><nav aria-label="Разделы">{([
       ['screener','Скринер'],['market','Сетка'],['watchlist','Список наблюдения'],['listings','Листинги'],
     ] as const).map(([key,label])=><button key={key} className={tab===key?'active':''} aria-current={tab===key?'page':undefined}
       onClick={()=>{setTab(key);setDetail(undefined);}}>{label}</button>)}</nav>
       <div className="top-end"><span className={'live '+(connection==='В эфире'?'connected':'')}>{connection}</span>
-        <button type="button" className="settings-toggle" title="Настройки" aria-label="Настройки" aria-haspopup="dialog"
+        <button type="button" className="settings-toggle" data-tooltip="Настройки" aria-label="Настройки" aria-haspopup="dialog"
           onClick={()=>setSettingsOpen(true)}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"
             strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -372,18 +384,31 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
       {tab==='screener'&&<div className="screener-toolbar" role="group" aria-label="Управление графиками скринера">
         <Timeframes value={frame} label="Таймфрейм скринера" onChange={next=>{setFrame(next);localStorage.setItem('kontur.chartFrame',next);}}/>
         <ChartZoomButton enabled={screenerZoom.enabled} onToggle={screenerZoom.toggle} shortcutsEnabled={!detail&&!settingsOpen}/>
+        <div className="screener-end">
+        <BtcGuardIndicator revision={data?.settings.version}/>
+        <button type="button" className="screener-mute" aria-pressed={screenerMuted}
+          aria-label={screenerMuted?'Включить звук скринера':'Выключить звук скринера'}
+          data-tooltip={screenerMuted?'Звук скринера выключен · нажмите для включения':'Выключить звук скринера'}
+          onClick={()=>signalAlerts.setPreferences(previous=>screenerMuted?{...previous,muted:false,
+            sound:previous.sound==='off'?'double':previous.sound,volume:previous.volume===0?1:previous.volume}:{...previous,muted:true})}>
+          <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+            <path d="M3 7h3l4-3v12l-4-3H3Z"/>
+            {screenerMuted?<path d="m14 7 4 6m0-6-4 6"/>:<path d="M13 6c3 2 3 6 0 8m3-10c5 3 5 9 0 12"/>}
+          </svg><span>{screenerMuted?'Без звука':'Звук'}</span>
+        </button>
         <div className="segment" role="group" aria-label="Сетка">
           {([4,9] as const).map(size=><button key={size} aria-pressed={grid===size}
             onClick={()=>void saveWorkspace({size}).then(next=>{if(next)setGrid(size);})}>{size===4?'2×2':'3×3'}</button>)}</div>
+        </div>
       </div>}
       {error&&<p className="error" role="alert">{error}</p>}
       {tab==='watchlist'&&<Watchlist selected={watchId} onSelect={setWatchId} chart={charts[watchId]} initialDepth={watchlistDepth}
         onOpen={(id,frame)=>setDetail({id,frame})}/>}
       {tab==='market'&&<MarketGrid market={market} charts={charts} shortcutsEnabled={!detail&&!settingsOpen}
         onOpen={(id,frame)=>setDetail({id,frame})} onOpenExpanded={(id,frame)=>setDetail({id,frame,expanded:true})}/>}
-      {tab==='listings'&&<Listings csrf={csrf}/>}
+      {tab==='listings'&&<Listings/>}
       {tab==='screener'&&(
-        visible.length?<section className={'tiles grid-'+grid} aria-label="Графики инструментов">{visible.map(id=>{
+        visible.length?<section className={'tiles grid-'+grid} aria-label="Графики инструментов" ref={screenerLayout.ref} style={screenerLayout.style}>{visiblePage.map(id=>{
           const s=signalsByInstrument.get(id);
           const chart=charts[id];
           const markers=[...(chart?.signals??[]),...recent.filter(x=>x.instrumentId===id)];
@@ -392,16 +417,17 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
           const alertColor=highlight&&signalAlerts.preferences.color;
           return <article className="signal-card" data-testid="signal-card" data-signal-color={alertColor}
             aria-label={alertColor?'Новый сигнал '+symbol(id):undefined} key={id}>
-            <div className="card-head"><div className="identity"><CopyTicker className="ticker" symbol={symbol(id)}/>
-              <span className="exchange">{exchangeName(id)}</span></div>
-              <div className="card-actions">{s&&<time>{timestamp.format(s.marketAt)}</time>}
-                <button onClick={()=>pin(id)} title={pins.includes(id)?'Открепить':'Закрепить'} aria-label={pins.includes(id)?'Открепить '+symbol(id):'Закрепить '+symbol(id)}>
+            <SignalCardHeader identity={<><CopyTicker className="ticker" symbol={symbol(id)}/>
+              <span className="exchange">{exchangeName(id)}</span></>}
+              label={s?labels[s.ruleId]+(s.ruleId==='volume'?' ×'+number(s.evidence.multiple)+' · '+number(s.evidence.turnover)+' USDT':
+                s.ruleId==='liq'?' · '+number(s.evidence.total)+' USDT':' · '+number(s.evidence.percent)+'%'):undefined}
+              onOpen={()=>{if(s)setDetail({id,signal:s,frame});}}
+              actions={<>{s&&<time>{timestamp.format(s.marketAt)}</time>}
+                <button onClick={()=>pin(id)} data-tooltip={pins.includes(id)?'Открепить':'Закрепить'} aria-label={pins.includes(id)?'Открепить '+symbol(id):'Закрепить '+symbol(id)}>
                   {pins.includes(id)?'◆':'◇'}</button>
                 <ChartOpenButtons label={'Развернуть график '+symbol(id)} onOpen={()=>setDetail({id,frame})}
                   onOpenExpanded={()=>setDetail({id,frame,expanded:true})}/>
-              </div></div>
-            {s&&<button className="evidence" onClick={()=>setDetail({id,signal:s,frame})}>{labels[s.ruleId]}{s.ruleId==='volume'?' ×'+number(s.evidence.multiple)+' · '+number(s.evidence.turnover)+' USDT':
-              s.ruleId==='liq'?' · '+number(s.evidence.total)+' USDT':' · '+number(s.evidence.percent)+'%'}</button>}
+              </>}/>
             <ScreenerChart key={frame} id={id} chart={chart} signals={unique} hiddenRules={hiddenRules} frame={frame}
               cardDepth={cardDepth} showSignalMarkers={signalMarkers} sharedZoom={screenerZoom.forChart(id)}/>
             <CardMetrics id={id} count={s?.count24h} status={chart?.status}/>
@@ -410,6 +436,7 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
         })}</section>:<section className="empty"><div className="waiting-icon" aria-hidden="true">⌁</div>
           <h2>{data?(hiddenRules.size?'Нет сигналов по выбранным правилам':'Сигналов пока нет'):'Загружаю скринер'}</h2>
           <p>{data?(hiddenRules.size?'Включите нужные сигналы в разделе «Настройки → Сигналы».':'Карточки появятся, когда инструмент пересечёт порог.'):'Получаю последние события и состояние источников.'}</p></section>)}
+      {tab==='screener'&&visible.length>0&&screenerLayout.compact&&<ChartPages label="Страницы скринера" page={currentScreenerPage} pageCount={screenerPages} onChange={setScreenerPage}/>}
     </main>
     {detail&&(detail.expanded?<ExpandedInstrument key={detail.id+'|'+(detail.signal?.id??'live')}
       id={detail.id} signal={detail.signal} chart={charts[detail.id]} initialDepth={watchlistDepth}
@@ -462,4 +489,4 @@ function App() {
   if(session===undefined) return <main className="login-page"><Brand/></main>;
   return session?<PriceAlertsProvider csrf={session}><Dashboard csrf={session} onLogout={logout.current}/></PriceAlertsProvider>:<Login onLogin={setSession}/>;
 }
-createRoot(document.getElementById('root')!).render(<ThemeProvider><App/></ThemeProvider>);
+createRoot(document.getElementById('root')!).render(<ThemeProvider><TooltipProvider><App/></TooltipProvider></ThemeProvider>);

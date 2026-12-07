@@ -1,0 +1,39 @@
+{
+  "checks": [
+    {
+      "theme": "dark",
+      "device": "desktop",
+      "inlineHeaders": 9
+    },
+    {
+      "theme": "dark",
+      "device": "mobile",
+      "width": 360,
+      "scrollWidth": 360,
+      "panel": {
+        "x": 0,
+        "right": 340,
+        "top": 159,
+        "bottom": 646.5
+      }
+    },
+    {
+      "theme": "light",
+      "device": "desktop",
+      "inlineHeaders": 9
+    },
+    {
+      "theme": "light",
+      "device": "mobile",
+      "width": 360,
+      "scrollWidth": 360,
+      "panel": {
+        "x": 0,
+        "right": 340,
+        "top": 159,
+        "bottom": 646.5
+      }
+    }
+  ],
+  "errors": []
+}

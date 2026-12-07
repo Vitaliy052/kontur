@@ -10,10 +10,10 @@ import {VolumeSlider} from '../../components/VolumeSlider.tsx';
 const colors={amber:'Янтарь',mint:'Мята',sky:'Небо',lilac:'Сирень'} as const;
 type Color=keyof typeof colors;
 type Sound=NotificationSound;
-type Preferences={sound:Sound|'off';color:Color;volume:number};
+type Preferences={sound:Sound|'off';color:Color;volume:number;muted:boolean};
 type Highlight={seq:number;startedAt:number};
 const storageKey='kontur.signalAlerts';
-const defaults:Preferences={sound:'double',color:'amber',volume:1};
+const defaults:Preferences={sound:'double',color:'amber',volume:1,muted:false};
 const highlightMs=7000;
 const soundInterval=600;
 
@@ -23,7 +23,8 @@ function readPreferences():Preferences {
     const sound=value?.sound,color=value?.color;
     return {sound:typeof sound==='string'&&(sound==='off'||Object.hasOwn(sounds,sound))?sound:defaults.sound,
       color:typeof color==='string'&&Object.hasOwn(colors,color)?color:defaults.color,
-      volume:typeof value?.volume==='number'&&Number.isFinite(value.volume)?Math.max(0,Math.min(1,value.volume)):defaults.volume};
+      volume:typeof value?.volume==='number'&&Number.isFinite(value.volume)?Math.max(0,Math.min(1,value.volume)):defaults.volume,
+      muted:value?.muted===true};
   }catch{return defaults;}
 }
 
@@ -41,10 +42,10 @@ export function useSignalAlerts(visible:string[],active:boolean,hiddenRules:Read
   const sound=useCallback(()=>{
     const startedAt=performance.now(),audio=context.current;
     const choice=preferences.sound;
-    if(choice!=='off'&&preferences.volume>0&&audio?.state==='running'&&startedAt>=nextSound.current) {
+    if(!preferences.muted&&choice!=='off'&&preferences.volume>0&&audio?.state==='running'&&startedAt>=nextSound.current) {
       nextSound.current=startedAt+Math.max(soundInterval,playTone(audio,choice,preferences.volume));
     }
-  },[preferences.sound,preferences.volume]);
+  },[preferences.sound,preferences.volume,preferences.muted]);
   const highlight=useCallback((keys:string[],seq:number)=>{
     const startedAt=performance.now();
     setHighlights(prior=>new Map([...prior,...keys.map(key=>[key,{seq,startedAt}] as const)]));

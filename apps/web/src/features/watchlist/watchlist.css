@@ -38,6 +38,18 @@
 .card-metrics-inline>span{flex:none}
 .watch-sidebar h2{font-size:15px}
 .watch-sidebar header{min-height:42px}
+.watch-sidebar-actions{display:flex;align-items:center;gap:6px;flex:none}
+.watch-settings-toggle{display:grid;place-items:center;width:26px;height:26px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--muted)}
+.watch-settings-toggle:hover,.watch-settings-toggle[aria-expanded=true]{background:var(--surface-hover,#293542);color:var(--text)}
+.watch-settings-panel{inset:auto;position-area:bottom span-left;position-try-fallbacks:flip-inline,flip-block,flip-inline flip-block;
+  margin:7px 0;padding:14px;width:340px;max-width:calc(100vw - 20px);max-height:calc(100dvh - 24px);overflow:auto;
+  border:1px solid var(--line-strong,#3a4d5f);border-radius:12px;background:var(--panel);color:var(--text);box-shadow:0 12px 32px #0006}
+.watch-settings-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;font-size:14px}
+.watch-settings-heading button{display:grid;place-items:center;width:25px;height:25px;padding:0;font-size:18px;border:0;background:transparent;color:var(--muted)}
+.watch-settings-panel .watch-thresholds{padding:0}
+.watch-settings-panel .watch-thresholds+.watch-thresholds{margin-top:16px;padding-top:16px;border-top:1px solid var(--border)}
+.watch-settings-panel h3{margin:0;font-size:12px;color:var(--text);font-weight:650}
+.watch-settings-panel input[type=number]{margin-top:5px;padding:6px 8px;min-width:0;color:var(--text);background:var(--surface-raised,#18212a);border:1px solid var(--border);border-radius:6px}
 .watch-exchanges{flex:none}
 .watch-exchanges button{padding:4px 7px;font-size:12px;font-weight:650}
 .watch-sidebar select,.watch-sidebar input{min-width:0;color:inherit;background:var(--surface-raised,#18212a);border:1px solid var(--border);border-radius:6px;padding:6px 8px}
@@ -48,6 +60,10 @@
 .watch-thresholds summary{cursor:pointer}
 .watch-thresholds>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding-top:8px}
 .watch-thresholds label,.watch-thresholds input{display:block;width:100%}
+.watch-attention .watch-attention-toggle{display:flex;align-items:center;gap:7px;margin-top:8px;color:var(--text-secondary,#dbe5ec)}
+.watch-attention .watch-attention-toggle input{width:auto;margin:0;accent-color:var(--accent)}
+.watch-attention p{margin:6px 0 0;font-size:11px;line-height:1.5}
+.watch-attention input:disabled{opacity:.6}
 .watch-table-scroll{max-height:calc(100dvh - 198px);overflow:auto;scrollbar-width:thin}
 .watch-table{width:100%;border-collapse:separate;border-spacing:0;white-space:nowrap;font-size:11px;font-variant-numeric:tabular-nums}
 .watch-table th{position:sticky;top:0;z-index:1;background:var(--surface-raised,#1a232c);color:var(--muted);text-align:right}
@@ -55,6 +71,14 @@
 .watch-table th button,.watch-table td button{border:0;background:transparent;padding:5px;border-radius:4px}
 .watch-table th button:hover,.watch-table td button:hover{background:var(--surface-hover,#293542)}
 .watch-table td{height:34px;text-align:right;padding:0 5px;border-bottom:1px solid var(--line,#24303b);color:var(--text,#f3f6fa);font-weight:650}
+.watch-table td.positive{color:var(--positive,#41d5a7)}
+.watch-table td.negative{color:var(--negative,#f06e78)}
+.watch-table tbody tr{--watch-row-background:var(--panel)}
+.watch-table tbody tr:hover{--watch-row-background:var(--surface-hover,#1b2732)}
+.watch-table tbody tr.selected{--watch-row-background:var(--selected-bg,#1d393a)}
+.watch-table td.attention-dim{color:color-mix(in srgb,var(--text,#f3f6fa) 70%,var(--watch-row-background))}
+.watch-table td.positive.attention-dim{color:color-mix(in srgb,var(--positive,#41d5a7) 70%,var(--watch-row-background))}
+.watch-table td.negative.attention-dim{color:color-mix(in srgb,var(--negative,#f06e78) 70%,var(--watch-row-background))}
 .watch-table .watch-flag-cell{width:31px;padding:0 2px;text-align:center}
 .watch-table tbody tr{cursor:pointer}
 .watch-table tbody tr:hover{background:var(--surface-hover,#1b2732)}

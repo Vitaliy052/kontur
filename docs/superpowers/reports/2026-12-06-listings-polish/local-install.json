@@ -1,0 +1,28 @@
+{
+  "at": "2026-12-06T19:28:46.052Z",
+  "source": "C:\\Users\\Программист\\Desktop\\scriner\\.pg\\listings-polish-web",
+  "target": "C:\\Users\\Программист\\Desktop\\scriner\\apps\\web\\dist",
+  "rollback": "C:\\Users\\Программист\\Desktop\\scriner\\.pg\\listings-polish-before-1796585289726",
+  "page": 200,
+  "health": 200,
+  "checks": [
+    {
+      "path": "/assets/index-D6lm5J9b.js",
+      "status": 200,
+      "sha256": "ee213fc215ba7971f1494dc9749916aaaf474d1e210de6270dd6b62c4412c7f0"
+    },
+    {
+      "path": "/assets/index-GN-ZwxoL.css",
+      "status": 200,
+      "sha256": "5a3b435a55aee812550e9b27e22f4e2e2c7ec36fd7bdba751d27204746820a55"
+    }
+  ],
+  "process": {
+    "id": 18032,
+    "started": "639321928880989294"
+  },
+  "backendRestarted": true,
+  "oldAssetsRetained": true,
+  "confirmedListingDateRepairs": 3,
+  "historyPreserved": true
+}

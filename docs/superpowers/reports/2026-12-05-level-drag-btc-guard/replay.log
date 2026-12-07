@@ -1,0 +1,19 @@
+{"origin":"http://127.0.0.1:4196","schema":"stage1_e2e_7793d7c254a2","synthetic":true,"externalExchangeRequests":0}
+
+Running 3 tests using 1 worker
+
+
+(node:7536) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[1/3] tests\e2e\crosshair.spec.ts:29:1 › the free crosshair follows each pixel in tiles and expanded panes
+[2/3] tests\e2e\vertical.spec.ts:33:1 › ruler includes selected contiguous candles and leaves missing history and chart padding unknown
+[3/3] tests\e2e\vertical.spec.ts:91:1 › private dashboard renders the replayed Binance signal and candlestick chart
+  3 passed (15.1s)
+
+Running 1 test using 1 worker
+
+(node:12876) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[1/1] tests\e2e\price-alerts-replay.spec.ts:4:1 › real PostgreSQL crossing delivers one price toast and remains silent after reload
+  1 passed (7.2s)

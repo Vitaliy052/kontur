@@ -1,0 +1,17 @@
+
+Running 10 tests using 1 worker
+
+
+(node:10968) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[1/10] tests\e2e\listings-agenda.spec.ts:47:1 › opens all events on today and requests a complete month without pagination or technical panels
+[2/10] tests\e2e\listings-agenda.spec.ts:59:1 › three equal cards and overflow open a full day list explicitly
+[3/10] tests\e2e\listings-agenda.spec.ts:69:1 › chart action uses the exact available perpetual venue and spot has no substituted chart
+[4/10] tests\e2e\listings-agenda.spec.ts:77:1 › search and venue still compose and selecting an empty day shows no unrelated event
+[5/10] tests\e2e\listings-agenda.spec.ts:84:37 › phone month and bottom card remain usable (dark)
+[6/10] tests\e2e\listings-agenda.spec.ts:84:37 › phone month and bottom card remain usable (light)
+[7/10] tests\e2e\listings-agenda.spec.ts:90:1 › a selected event follows a corrected date and survives refresh failure
+[8/10] tests\e2e\listings-agenda.spec.ts:96:1 › filtering preserves the browsed calendar month
+[9/10] tests\e2e\listings-agenda.spec.ts:99:1 › removed selected event is not replaced by another instrument after refresh
+[10/10] tests\e2e\listings.spec.ts:13:1 › shows Moscow trading days and selects upcoming announcements within the active filters
+  10 passed (11.7s)

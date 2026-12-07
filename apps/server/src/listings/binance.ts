@@ -66,7 +66,7 @@ function cmsText(value:unknown,depth=0,inCell=false):string {
 function articleLines(body:string) {
   const text=cmsText(JSON.parse(body));
   const lines=text.replace(/&nbsp;|&#160;|&thinsp;/gi,' ').replace(/&amp;/gi,'&')
-    .split(/[\r\n]+/).map(line=>line.replace(/\s+/g,' ').trim()).filter(Boolean);
+    .split(/[\r\n]+|(?<=[.!?])\s+(?=[A-Z])/).map(line=>line.replace(/\s+/g,' ').trim()).filter(Boolean);
   if(!lines.length) throw Error('Пустой текст анонса Binance');
   return lines;
 }
@@ -105,11 +105,13 @@ function normalize(article:Article,market:ListingMarket,lines:string[]):ImportRe
       continue;
     }
     if(market==='spot') {
-      if(!offSpot.test(line)&&(spotLabel.test(line)||spotOpen.test(line))) {
+      // Official spot launch clauses may also enable bots in the same sentence.
+      const explicitSpotOpen=/\bBinance(?: Exchange)? will open trading\b/i.test(line)&&/\bSpot\b/i.test(line)&&/\btrading pairs?\b/i.test(line);
+      if((!offSpot.test(line)||explicitSpotOpen)&&(spotLabel.test(line)||spotOpen.test(line))) {
         const symbols=pairs(line);
         const starts=times(line);
         add(symbols,starts);
-        if(!symbols.length&&spotOpen.test(line)&&/\bspot trading pairs?\b/i.test(line)) for(const time of starts) globalSpotTime.add(time);
+        if(!symbols.length&&spotOpen.test(line)&&(/\bspot trading pairs?\b/i.test(line)||explicitSpotOpen)) for(const time of starts) globalSpotTime.add(time);
       }
       continue;
     }

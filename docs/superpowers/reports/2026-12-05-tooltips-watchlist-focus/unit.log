@@ -1,0 +1,10 @@
+{"schema":"stage1_suite_c470fd65c834","isolated":true}
+
+ RUN  v4.1.12 C:/Users/Программист/Desktop/scriner
+
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  17:47:19
+   Duration  629ms (transform 101ms, setup 0ms, import 151ms, tests 9ms, environment 0ms)
+

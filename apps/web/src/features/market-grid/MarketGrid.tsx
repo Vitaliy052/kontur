@@ -7,6 +7,7 @@ import {Timeframes} from '../chart/Timeframes.tsx';
 import {ChartOpenButtons} from '../chart/ChartOpenButtons.tsx';
 import {MetricHint} from '../screener/CardMetrics.tsx';
 import {CopyTicker} from '../../components/CopyTicker.tsx';
+import {ChartPages} from '../chart/ChartPages.tsx';
 import './market-grid.css';
 const exchangeNames={binance:'Binance',bybit:'Bybit'};
 const rankings={
@@ -30,7 +31,7 @@ export function MarketGrid({market,charts,onOpen,onOpenExpanded,shortcutsEnabled
   return <section className="market-grid" aria-label="Сетка">
     <div className="market-grid-controls">
       <div className="segment market-grid-rankings" role="group" aria-label="Критерий отбора">
-        {(Object.keys(rankings) as Ranking[]).map(key=><button key={key} title={rankings[key].title}
+        {(Object.keys(rankings) as Ranking[]).map(key=><button key={key} data-tooltip={rankings[key].title}
           aria-pressed={ranking===key} onClick={()=>market.changeRanking(key)}>{rankings[key].label}</button>)}
       </div>
       <div className="market-grid-chart-controls">
@@ -39,7 +40,7 @@ export function MarketGrid({market,charts,onOpen,onOpenExpanded,shortcutsEnabled
       </div>
     </div>
     {failed.length>0&&<p className="error" role="status">Не удалось обновить данные · {failed.join(', ')}</p>}
-    {leaders.length>0?<div className="market-grid-plots">{leaders.map(row=>{
+    {leaders.length>0?<div className="market-grid-plots" ref={market.layout.ref} style={market.layout.style}>{leaders.map(row=>{
       const exchange=exchangeNames[row.exchange];
       const change=row.priceChange24h??0;
       const turnover=row.turnover24h==null?null:Number(row.turnover24h);
@@ -66,14 +67,6 @@ export function MarketGrid({market,charts,onOpen,onOpenExpanded,shortcutsEnabled
       {pending?'Загружаю рынок…':failed.length&&!total?'Данные рынка временно недоступны':
         ranking==='natr'&&total?'Рассчитываю NATR по закрытым свечам…':'По этому критерию пока нет инструментов'}
     </div>}
-    {leaders.length>0&&<nav className="market-grid-pages" aria-label="Страницы сетки">
-      <button type="button" className="market-grid-arrow" aria-label="Предыдущая страница" disabled={page===1}
-        onClick={()=>market.changePage(page-1)}>‹</button>
-      {Array.from({length:pageCount},(_,index)=>index+1).map(number=><button type="button" key={number}
-        aria-current={page===number?'page':undefined} onClick={()=>market.changePage(number)}>{number}</button>)}
-      <button type="button" className="market-grid-arrow" aria-label="Следующая страница" disabled={page===pageCount}
-        onClick={()=>market.changePage(page+1)}>›</button>
-      <span aria-live="polite">Страница {page} из {pageCount}</span>
-    </nav>}
+    {leaders.length>0&&<ChartPages label="Страницы сетки" page={page} pageCount={pageCount} onChange={market.changePage}/>}
   </section>;
 }

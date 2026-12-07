@@ -1,0 +1,46 @@
+{"schema":"stage1_suite_c6b6a9c8a2e4","isolated":true}
+
+ RUN  v4.1.12 C:/Users/Программист/Desktop/scriner
+
+ ❯ tests/integration/listing-venues.test.ts (2 tests | 2 failed) 326ms
+   × validates exact official hosts and gives each venue an independent announcement namespace 13ms
+   × persists new venues with history and month filtering without changing Binance or Bybit 15ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/listing-venues.test.ts > validates exact official hosts and gives each venue an independent announcement namespace
+AssertionError: expected undefined to be 'gate:103047' // Object.is equality
+
+- Expected:
+"gate:103047"
+
++ Received:
+undefined
+
+ ❯ tests/integration/listing-venues.test.ts:17:91
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/integration/listing-venues.test.ts > persists new venues with history and month filtering without changing Binance or Bybit
+error: new row for relation "listing_announcements" violates check constraint "listing_announcements_exchange_check"
+ ❯ node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ apps/server/src/listings/store.ts:216:9
+    214|         const {announcement}=article;
+    215|         const {rows:[previous]}=await client.query<{review:string|null…
+    216|         await client.query(`INSERT INTO listing_announcements(id,url,t…
+       |         ^
+    217|           ON CONFLICT(id) DO UPDATE SET url=excluded.url,title=exclude…
+    218|           [announcement.id,announcement.url,announcement.title,announc…
+ ❯ ListingStore.transaction apps/server/src/listings/store.ts:39:20
+ ❯ ListingStore.applyOfficial apps/server/src/listings/store.ts:211:5
+ ❯ tests/integration/listing-venues.test.ts:24:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed (2)
+   Start at  22:57:47
+   Duration  1.41s (transform 239ms, setup 0ms, import 671ms, tests 326ms, environment 0ms)
+

@@ -1,0 +1,18 @@
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 94 modules transformed.
+
+(!) outDir C:\Users\Программист\Desktop\scriner\.pg\listings-venues-final-web is not inside project root and will not be emptied.
+Use --emptyOutDir to override.
+
+rendering chunks...
+computing gzip size...
+../../.pg/listings-venues-final-web/index.html                   0.52 kB │ gzip:   0.31 kB
+../../.pg/listings-venues-final-web/assets/index-Le8Si_yd.css   64.61 kB │ gzip:  13.08 kB
+../../.pg/listings-venues-final-web/assets/index-DbkNukEG.js   562.59 kB │ gzip: 180.31 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 5.83s

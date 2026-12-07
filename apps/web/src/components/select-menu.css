@@ -1,0 +1,12 @@
+.select-menu{flex:none;min-width:0}
+.select-menu-toggle{display:flex;align-items:center;justify-content:space-between;gap:22px;min-width:132px;text-align:left}
+.select-menu-chevron{width:6px;height:6px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:translateY(-2px) rotate(45deg)}
+.select-menu-toggle[aria-expanded=true]{border-color:var(--line-strong,#587083);background:var(--surface-hover,#222d38)}
+.select-menu-options{inset:auto;position-area:bottom span-right;position-try-fallbacks:flip-inline,flip-block,flip-inline flip-block;
+  margin:6px 0;padding:5px;border:1px solid var(--line-strong,#3a4d5f);border-radius:11px;min-width:170px;
+  max-width:calc(100vw - 20px);max-height:min(350px,70dvh);overflow:auto;background:var(--panel);color:var(--text);box-shadow:0 12px 32px #0005}
+.select-menu-options>button{display:flex;align-items:center;justify-content:space-between;gap:24px;width:100%;padding:8px 10px;
+  border:1px solid transparent;border-radius:6px;background:transparent;text-align:left;font-size:12px;white-space:nowrap}
+.select-menu-options>button:hover,.select-menu-options>button:focus-visible{background:var(--surface-hover,#222d38)}
+.select-menu-options>button[aria-selected=true]{background:var(--selected-bg,#1e3733);color:var(--selected-text,#84efd0)}
+.select-menu-check{width:12px;font-size:12px}

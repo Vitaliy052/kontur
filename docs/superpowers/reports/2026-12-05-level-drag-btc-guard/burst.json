@@ -1,0 +1,32 @@
+{
+  "kind": "synthetic-engine-real-postgresql",
+  "schema": "stage1_btc_guard_burst_2ed9ed12ee1c",
+  "venue": "binance",
+  "results": [
+    {
+      "enabled": false,
+      "instruments": 200,
+      "ticks": 10000,
+      "committed": 200,
+      "published": 200,
+      "commitCalls": 200,
+      "snapshotBars": 12200,
+      "elapsedMs": 2214.6768,
+      "cpuMs": 1375,
+      "suppressed": 0
+    },
+    {
+      "enabled": true,
+      "instruments": 200,
+      "ticks": 10000,
+      "committed": 0,
+      "published": 0,
+      "commitCalls": 0,
+      "snapshotBars": 0,
+      "elapsedMs": 317.56309999999985,
+      "cpuMs": 375,
+      "suppressed": 200
+    }
+  ],
+  "limits": "Local process; 200 simultaneous volume episodes. Not live exchange latency, multi-client websocket load, or VPS capacity proof."
+}

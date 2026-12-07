@@ -1,0 +1,70 @@
+{
+  "at": "2026-12-06T20:17:45.152Z",
+  "events": [
+    {
+      "exchange": "binance",
+      "events": 164,
+      "dated": 164
+    },
+    {
+      "exchange": "bingx",
+      "events": 24,
+      "dated": 24
+    },
+    {
+      "exchange": "bitget",
+      "events": 8,
+      "dated": 0
+    },
+    {
+      "exchange": "bybit",
+      "events": 75,
+      "dated": 73
+    },
+    {
+      "exchange": "gate",
+      "events": 1,
+      "dated": 1
+    },
+    {
+      "exchange": "mexc",
+      "events": 7,
+      "dated": 7
+    },
+    {
+      "exchange": "okx",
+      "events": 40,
+      "dated": 40
+    }
+  ],
+  "sync": [
+    {
+      "exchange": "binance",
+      "state": "available"
+    },
+    {
+      "exchange": "bingx",
+      "state": "available"
+    },
+    {
+      "exchange": "bitget",
+      "state": "available"
+    },
+    {
+      "exchange": "bybit",
+      "state": "partial"
+    },
+    {
+      "exchange": "gate",
+      "state": "partial"
+    },
+    {
+      "exchange": "mexc",
+      "state": "available"
+    },
+    {
+      "exchange": "okx",
+      "state": "available"
+    }
+  ]
+}

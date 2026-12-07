@@ -7,8 +7,6 @@ import type {NotificationSound} from '../../notification-audio.ts';
 import {CopyTicker} from '../../components/CopyTicker.tsx';
 import {VolumeSlider} from '../../components/VolumeSlider.tsx';
 import './price-alerts.css';
-import {ChartFeedContext} from '../chart/use-chart-fallback.tsx';
-import type {Exchange} from '../../../../../packages/contracts/src/market.ts';
 
 type Preferences={sound:NotificationSound|'off';volume:number};
 function readPreferences():Preferences {
@@ -88,65 +86,6 @@ export function PriceAlertsProvider({csrf,children}:{csrf:string;children:ReactN
 }
 export function usePriceAlerts(){const value=useContext(Context);if(!value)throw new Error('PriceAlertsProvider missing');return value;}
 
-function Modal({title,onClose,children}:{title:string;onClose:()=>void;children:ReactNode}){
-  const ref=useRef<HTMLDialogElement>(null);
-  useEffect(()=>{ref.current?.showModal();return ()=>ref.current?.close();},[]);
-  return <dialog className="price-alert-dialog" aria-label={title} ref={ref} onCancel={event=>{event.preventDefault();onClose();}}>
-    <header><h2>{title}</h2><button type="button" onClick={onClose}>Закрыть</button></header>{children}
-    <PriceAlertNotifications onOpen={id=>{onClose();window.dispatchEvent(new CustomEvent('kontur.open-price-alert',{detail:id}));}}/>
-  </dialog>;
-}
-export function PriceAlertEditor({instrumentId,initialPrice,alert,historical,onClose}:{instrumentId:string;initialPrice:string;alert?:PriceAlert;historical?:boolean;onClose:()=>void}){
-  const state=usePriceAlerts(),[price,setPrice]=useState(initialPrice),[telegram,setTelegram]=useState(alert?.telegram??false);
-  const [error,setError]=useState(''),[busy,setBusy]=useState(false),[quote,setQuote]=useState<{price:string;at:number}>();
-  useEffect(()=>{
-    const controller=new AbortController();
-    async function refresh(){
-      try{
-        const data=await api<{bars:{close:string;lastTradeAt?:number;openAt:number}[];asOf:number}>('chart-current?'+new URLSearchParams({instrumentId,frame:'1m'}),{signal:controller.signal});
-        const bar=data.bars?.at(-1);if(bar&&!controller.signal.aborted)setQuote({price:bar.close,at:bar.lastTradeAt??Math.min(data.asOf,bar.openAt+59999)});
-      }catch{/* Explicit unavailable price below. */}
-    }
-    void refresh();const timer=setInterval(()=>void refresh(),8000);
-    return ()=>{controller.abort();clearInterval(timer);};
-  },[instrumentId]);
-  return <Modal title="Сигнальный уровень" onClose={onClose}><form onSubmit={event=>{
-    event.preventDefault();if(busy)return;
-    if(!/^\d+(?:\.\d+)?$/.test(price)||!/[1-9]/.test(price)){setError('Введите положительную цену обычным десятичным числом');return;}
-    setBusy(true);setError('');
-    void (alert?state.update(alert,{price,telegram}):state.create(instrumentId,price,telegram)).then(onClose).catch(error=>setError(error.message)).finally(()=>setBusy(false));
-  }}>
-    <p><strong><CopyTicker symbol={instrumentId.split(':')[2]}/></strong> · {instrumentId.startsWith('binance:')?'Binance':'Bybit'}</p>
-    <p>Следить за текущей рыночной ценой. {historical?'Прошлые пересечения на историческом графике не учитываются. ':''}Уровень сработает один раз.</p>
-    <p role="status">{quote?`Последняя рыночная цена: ${quote.price} · ${new Date(quote.at).toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow'})} МСК${Date.now()-quote.at>60000?' · данные устарели':''}`:'Свежая цена пока недоступна — ожидание данных'}</p>
-    <label>Цена уровня<input autoFocus required inputMode="decimal" value={price} onChange={event=>setPrice(event.target.value)}/></label>
-    <label className="price-alert-telegram"><input type="checkbox" checked={telegram} disabled={!state.telegram.connected&&!telegram} onChange={event=>setTelegram(event.target.checked)}/> Telegram</label>
-    {!state.telegram.connected&&<p>Telegram не подключён. Подключение: Настройки → Уведомления.</p>}
-    {error&&<p role="alert" className="error">{error}</p>}
-    <button className="primary" disabled={busy} type="submit">{alert?'Сохранить уровень':'Создать уровень'}</button>
-  </form></Modal>;
-}
-export function PriceAlertList({instrumentId,onClose}:{instrumentId:string;onClose:()=>void}){
-  const feed=useContext(ChartFeedContext);
-  const source=feed?.sources[instrumentId.split(':')[0] as Exchange];
-  const waiting=feed?.socketInterrupted||source?.state==='off'||source?.state==='recovering'||source?.unavailableIds?.includes(instrumentId);
-  const state=usePriceAlerts(),[editing,setEditing]=useState<PriceAlert>(),[error,setError]=useState(''),[busy,setBusy]=useState(false);
-  const rows=state.alerts.filter(alert=>alert.instrumentId===instrumentId);
-  async function run(action:()=>Promise<unknown>){if(busy)return;setBusy(true);setError('');try{await action();}catch(error){setError((error as Error).message);}finally{setBusy(false);}}
-  return <Modal title="Ценовые уровни" onClose={onClose}>
-    <p><CopyTicker symbol={instrumentId.split(':')[2]}/> · {instrumentId.startsWith('binance:')?'Binance':'Bybit'}</p>
-    {!rows.length&&<p>Уровней пока нет</p>}
-    {rows.map(alert=><article key={alert.id} className="price-alert-row"><strong>{alert.price}</strong><span>{alert.enabled?(waiting?'Ожидание данных':'Ожидает пересечения'):alert.triggeredAt?'Сработал':'Приостановлен'}{alert.telegram?' · Telegram':''}</span>
-      <div><button type="button" disabled={busy} onClick={()=>setEditing(alert)}>Изменить</button>
-      <button type="button" disabled={busy} onClick={()=>void run(()=>state.update(alert,{enabled:!alert.enabled}))}>{alert.enabled?'Приостановить':'Включить заново'}</button>
-      <button type="button" disabled={busy} onClick={()=>void run(()=>state.remove(alert))}>Удалить</button></div></article>)}
-    {state.events.some(event=>event.instrumentId===instrumentId)&&<details><summary>История срабатываний</summary>
-      {state.events.filter(event=>event.instrumentId===instrumentId).map(event=><p key={event.id}>{event.direction==='up'?'↑':'↓'} Уровень {event.level} · цена {event.price} · {new Date(event.marketAt).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})} МСК</p>)}
-    </details>}
-    {(error||state.error)&&<p role="alert" className="error">{error||state.error}</p>}
-    {editing&&<PriceAlertEditor instrumentId={instrumentId} initialPrice={editing.price} alert={editing} onClose={()=>setEditing(undefined)}/>}
-  </Modal>;
-}
 export function PriceAlertNotifications({onOpen}:{onOpen:(id:string)=>void}){
   const state=usePriceAlerts();
   return <aside className="price-alert-notifications" aria-label="Срабатывания ценовых уровней" aria-live="polite">

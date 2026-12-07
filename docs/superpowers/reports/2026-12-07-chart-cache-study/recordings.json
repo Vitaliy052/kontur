@@ -1,0 +1,58 @@
+{
+  "comparisons": [
+    {
+      "symbol": "binance:usdt-perp:HYPEUSDT",
+      "frame": "3m",
+      "checked": 166,
+      "ohlcDiff": 0,
+      "turnoverDiff": 0
+    },
+    {
+      "symbol": "binance:usdt-perp:HYPEUSDT",
+      "frame": "5m",
+      "checked": 99,
+      "ohlcDiff": 0,
+      "turnoverDiff": 0
+    },
+    {
+      "symbol": "binance:usdt-perp:HYPEUSDT",
+      "frame": "15m",
+      "checked": 32,
+      "ohlcDiff": 0,
+      "turnoverDiff": 0
+    },
+    {
+      "symbol": "binance:usdt-perp:ZECUSDT",
+      "frame": "3m",
+      "checked": 166,
+      "ohlcDiff": 0,
+      "turnoverDiff": 0
+    },
+    {
+      "symbol": "binance:usdt-perp:ZECUSDT",
+      "frame": "5m",
+      "checked": 99,
+      "ohlcDiff": 0,
+      "turnoverDiff": 0
+    },
+    {
+      "symbol": "binance:usdt-perp:ZECUSDT",
+      "frame": "15m",
+      "checked": 32,
+      "ohlcDiff": 0,
+      "turnoverDiff": 0
+    }
+  ],
+  "heap": [
+    {
+      "series": 80,
+      "bars": 20000,
+      "heapMiB": 3.6263351440429688
+    },
+    {
+      "series": 400,
+      "bars": 100000,
+      "heapMiB": 18.052993774414062
+    }
+  ]
+}

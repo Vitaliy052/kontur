@@ -12,6 +12,21 @@ const index=(articles:object[],total=articles.length)=>Response.json({code:'0000
 const detail=(code:string,content:string)=>Response.json({code:'000000',success:true,data:{code,body:content}});
 
 describe('Binance public announcements',()=>{
+  it('extracts actual bStocks and RWUSD spot launch times even alongside bots and promotion clauses',async()=>{
+    const stocks={...spot,title:'Binance Exchange Adds GoPro (GPROB) and Reddit (RDDTB) bStocks Trading Pairs on Binance Spot/Convert - 2026-09-16'};
+    const rwusd={...spot,code:'d'.repeat(32),title:'Binance Will List RWUSD and Introduce RWUSD Zero Trading Fee Promotion'};
+    const descriptions=new Map([
+      [stocks.code,body(p('To expand the list of trading choices offered on Binance Spot and enhance users’ trading experience, Binance Exchange will open trading at 2026-09-16 12:00 (UTC) and enable Spot Algo Trading Bots and Rebalancing Bots services for the bStocks GoPro (GPROB) and Reddit (RDDTB) trading pairs according to the following schedule:'),p('Trading pairs: GPROB/USDT and RDDTB/USDT'))],
+      [rwusd.code,body(p('Binance will list RWUSD and open trading for the RWUSD/USDT pair at 2026-10-13 08:00 (UTC). To celebrate the launch, Binance is introducing a zero fee promotion for the trading pair.'),p('New Spot Trading Pair: RWUSD/USDT'))],
+    ]);
+    const feed=await readBinanceListings(new AbortController().signal,async input=>{
+      const url=new URL(String(input));
+      return url.pathname.endsWith('/list/query')?index([stocks,rwusd]):detail(url.searchParams.get('articleCode')!,descriptions.get(url.searchParams.get('articleCode')!)!);
+    });
+    expect(feed.flatMap(row=>row.events.map(event=>[event.symbol,event.startsAt]))).toEqual([
+      ['GPROBUSDT',Date.UTC(2026,8,16,12)],['RDDTBUSDT',Date.UTC(2026,8,16,12)],['RWUSDUSDT',Date.UTC(2026,9,13,8)],
+    ]);
+  });
   it('honours the public site rate limit before attempting another request',async()=>{
     let requests=0;
     const fetcher:typeof fetch=async()=>{

@@ -1,0 +1,27 @@
+{
+  "at": "2026-12-05T16:16:01.936Z",
+  "source": "C:\\Users\\Программист\\Desktop\\scriner\\.pg\\listings-B-final-web",
+  "target": "C:\\Users\\Программист\\Desktop\\scriner\\apps\\web\\dist",
+  "rollback": "C:\\Users\\Программист\\Desktop\\scriner\\.pg\\listings-B-before-1796487361387",
+  "page": 200,
+  "health": 200,
+  "checks": [
+    {
+      "path": "/assets/index-muUvoJCt.js",
+      "status": 200,
+      "sha256": "ff6086848979e8a6fe7b12035b7a834744d800f2e561984a4a749ec34193f22a"
+    },
+    {
+      "path": "/assets/index-mU7qFJZ5.css",
+      "status": 200,
+      "sha256": "f271eaa882c612e5eeead8806f3c61454828bc81569d54563b46847daf8099ad"
+    }
+  ],
+  "process": {
+    "id": 20008,
+    "started": "639320876801328372"
+  },
+  "oldAssetsRetained": true,
+  "serverRestarted": false,
+  "databaseWrites": 0
+}

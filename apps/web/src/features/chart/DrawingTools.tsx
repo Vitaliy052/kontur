@@ -1,7 +1,8 @@
-import {createContext,useCallback,useContext,useEffect,useRef,useState} from 'react';
+import {createContext,useCallback,useContext,useEffect,useMemo,useRef,useState} from 'react';
 import type {ReactNode} from 'react';
 import {api,mutation} from '../../api.ts';
-import {PriceAlertEditor,PriceAlertList,usePriceAlerts} from '../price-alerts/PriceAlerts.tsx';
+import {usePriceAlerts} from '../price-alerts/PriceAlerts.tsx';
+import type {PriceAlert} from '../../../../../packages/contracts/src/price-alerts.ts';
 import {MarketChart} from './MarketChart.tsx';
 import type {MarketChartProps} from './MarketChart.tsx';
 import {hotkeyLabel,toolLabels,tools,usableKey} from './annotations.ts';
@@ -145,9 +146,7 @@ export function DrawingChart({id,...props}:{id:string}&Omit<MarketChartProps,'dr
   const {drawings,load,add,remove,edit,keys,color,choose,collapsed,toggle}=useContext(DrawingContext)!;
   const rows=drawings[id]??empty;
   const priceAlerts=usePriceAlerts();
-  const levels=priceAlerts.alerts.filter(alert=>alert.instrumentId===id);
-  const [levelPrice,setLevelPrice]=useState<string>();
-  const [levelsOpen,setLevelsOpen]=useState(false);
+  const levels=useMemo(()=>priceAlerts.alerts.filter(alert=>alert.instrumentId===id),[priceAlerts.alerts,id]);
   const panel=useRef<HTMLDivElement>(null);
   const saving=useRef(false);
   const deleting=useRef(new Set<string>());
@@ -199,9 +198,28 @@ export function DrawingChart({id,...props}:{id:string}&Omit<MarketChartProps,'dr
     try{await edit(id,drawing,value);}
     catch(error){setError((error as Error).message);}
   }
+  async function saveLevel(price:string) {
+    if(saving.current)return;
+    saving.current=true;setError('');
+    try{await priceAlerts.create(id,price,priceAlerts.telegram.connected);select();}
+    catch(error){setError((error as Error).message);}
+    finally{saving.current=false;}
+  }
+  async function eraseLevel(alert:PriceAlert) {
+    if(deleting.current.has(alert.id))return;
+    deleting.current.add(alert.id);setError('');
+    try{await priceAlerts.remove(alert);}
+    catch(error){setError((error as Error).message);}
+    finally{deleting.current.delete(alert.id);}
+  }
+  async function moveLevel(alert:PriceAlert,price:string) {
+    setError('');
+    try{await priceAlerts.update(alert,{price,enabled:alert.enabled});}
+    catch(error){setError((error as Error).message);throw error;}
+  }
   function place(point:Coordinate) {
     if(!mode) return;
-    if(mode==='priceAlert'){setLevelPrice(point.price);select();}
+    if(mode==='priceAlert')void saveLevel(point.price);
     else if(mode==='ray') void save({kind:'ray',from:point,color});
     else if(!pending) setPending(point);
     else if(pending.time!==point.time&&(mode!=='rectangle'||Number(pending.price)!==Number(point.price))) {
@@ -209,21 +227,20 @@ export function DrawingChart({id,...props}:{id:string}&Omit<MarketChartProps,'dr
     }
   }
   return <MarketChart {...props} priceAlerts={levels} drawings={rows} draft={mode&&mode!=='priceAlert'?{kind:mode,from:pending,color}:undefined}
+      onRemovePriceAlert={alert=>void eraseLevel(alert)}
+      onEditPriceAlert={moveLevel}
       onPoint={mode?place:undefined} onRemove={drawing=>void erase(drawing)} onEdit={update} tools={<>
-      <div className="drawing-tools" role="group" aria-label="Инструменты рисования" ref={panel}>
+      <div className="drawing-tools" data-collapsed={collapsed} role="group" aria-label="Инструменты рисования" ref={panel}>
         <button type="button" aria-label={collapsed?'Показать инструменты':'Скрыть инструменты'} aria-expanded={!collapsed}
-          title={collapsed?'Показать инструменты':'Скрыть инструменты'} onClick={toggle}>{collapsed?'›':'‹'}</button>
+          data-tooltip={collapsed?'Показать инструменты':'Скрыть инструменты'} onClick={toggle}>{collapsed?'›':'‹'}</button>
         {!collapsed&&<>
           {chartTools.map(tool=><button type="button" key={tool} aria-label={chartToolLabels[tool]} aria-pressed={mode===tool}
-            title={chartToolLabels[tool]+(keys[tool]?' · '+hotkeyLabel(keys[tool]):'')} onClick={()=>select(mode===tool?undefined:tool)}>{symbols[tool]}</button>)}
-          <button type="button" aria-label="Ценовые уровни" title="Ценовые уровни" onClick={()=>setLevelsOpen(true)}>≡{levels.length||''}</button>
+            data-tooltip={chartToolLabels[tool]+(keys[tool]?' · '+hotkeyLabel(keys[tool]):'')} onClick={()=>select(mode===tool?undefined:tool)}>{symbols[tool]}</button>)}
           {(['white','indigo'] as const).map(choice=><button type="button" className="drawing-color" key={choice}
-            aria-label={choice==='white'?neutralLabel:'Фиолетовый цвет'} title={choice==='white'?neutralLabel:'Фиолетовый цвет'}
+            aria-label={choice==='white'?neutralLabel:'Фиолетовый цвет'} data-tooltip={choice==='white'?neutralLabel:'Фиолетовый цвет'}
             aria-pressed={color===choice} onClick={()=>choose(choice)}><span style={{background:drawingColors[choice]}}/></button>)}
         </>}
       </div>
-      {levelPrice!==undefined&&<PriceAlertEditor instrumentId={id} initialPrice={levelPrice} historical={props.eventAt!==undefined} onClose={()=>setLevelPrice(undefined)}/>}
-      {levelsOpen&&<PriceAlertList instrumentId={id} onClose={()=>setLevelsOpen(false)}/>}
       {error&&<div className="drawing-hint error" role="alert">{error}</div>}
     </>}/>;
 }

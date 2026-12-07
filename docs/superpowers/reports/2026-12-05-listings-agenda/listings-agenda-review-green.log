@@ -1,0 +1,16 @@
+
+Running 9 tests using 1 worker
+
+
+(node:3428) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[1/9] tests\e2e\listings-agenda.spec.ts:42:1 › agenda sorts upcoming events, keeps unknown time separate and counts down to the actual start
+[2/9] tests\e2e\listings-agenda.spec.ts:54:1 › search, venue, market and Moscow day compose without hiding the date reset
+[3/9] tests\e2e\listings-agenda.spec.ts:77:1 › event dialog preserves copy, history, editing and keyboard focus
+[4/9] tests\e2e\listings-agenda.spec.ts:95:1 › archive keeps cancellation status, pagination and page-scoped calendar
+[5/9] tests\e2e\listings-agenda.spec.ts:106:37 › mobile agenda, expandable month and bottom dialog fit the screen (dark)
+[6/9] tests\e2e\listings-agenda.spec.ts:106:37 › mobile agenda, expandable month and bottom dialog fit the screen (light)
+[7/9] tests\e2e\listings-agenda.spec.ts:123:1 › failed refresh leaves saved events usable and reports the error
+[8/9] tests\e2e\listings-agenda.spec.ts:132:1 › long ticker copy target stays inside its column on a narrow phone
+[9/9] tests\e2e\listings.spec.ts:13:1 › shows Moscow trading days and selects upcoming announcements within the active filters
+  9 passed (17.3s)
