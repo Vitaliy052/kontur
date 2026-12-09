@@ -2,10 +2,22 @@ import {bucket,frameBucket,frameMs,intervalMs} from '../../../../packages/contra
 import type {ChartFrame} from '../../../../packages/contracts/src/time.ts';
 import type {Bar} from '../../../../packages/contracts/src/market.ts';
 import type {ChartHistory} from '../../../../packages/contracts/src/wire.ts';
+import {SharedChartHistory,HistoryUnavailable} from './shared-chart-history.ts';
+import {preferChartBar} from '../../../../packages/contracts/src/chart-bars.ts';
 
 type PageSource=(before:number,limit:number)=>Promise<Bar[]>;
-export type ArchiveSource=(id:string,before:number,limit:number)=>Promise<Bar[]>;
-export type NativeChartSource=(id:string,before:number,limit:number,frame:ChartFrame)=>Promise<Bar[]>;
+export type ArchiveSource=(id:string,before:number,limit:number,signal?:AbortSignal)=>Promise<Bar[]>;
+export type NativeChartSource=((id:string,before:number,limit:number,frame:ChartFrame,signal?:AbortSignal,view?:{fixed?:boolean})=>Promise<Bar[]>) & {
+  asOf?:(id:string,before:number,limit:number,frame:ChartFrame)=>number|undefined;
+  invalidate?:(id:string,from?:number,to?:number)=>void;
+  stats?:()=>unknown;
+};
+
+export function sharedNativeRequests(load:NativeChartSource):NativeChartSource {
+  if(process.env.SHARED_CHART_HISTORY==='0')return queueNativeRequests(load);
+  const cache=new SharedChartHistory(load);
+  return Object.assign(cache.read.bind(cache),{asOf:cache.asOf.bind(cache),invalidate:cache.invalidate.bind(cache),stats:cache.stats.bind(cache)});
+}
 
 export async function loadChartPage(local:Bar[],options:{now:number;before?:number;limit:number;days:number;page?:PageSource}) {
   const current=bucket(options.now);
@@ -31,17 +43,18 @@ export async function loadChartPage(local:Bar[],options:{now:number;before?:numb
         const cached=bars.get(bar.openAt);
         if(!cached||cached.quality==='partial'||!cached.final) bars.set(bar.openAt,bar);
       }
-    } catch {
+    } catch(error) {
+      if(error instanceof HistoryUnavailable)for(const bar of error.bars)if(inside(bar))bars.set(bar.openAt,preferChartBar(bars.get(bar.openAt),bar));
       history.unavailable=true;
     }
   }
 
-  if(!exhausted&&from>floor&&bars.size) history.nextBefore=from;
+  if(from>floor&&bars.size) history.nextBefore=exhausted?Math.min(...bars.keys()):from;
   return {bars:[...bars.values()].sort((a,b)=>a.openAt-b.openAt),history};
 }
 
 export function limitArchiveRequests(load:ArchiveSource):ArchiveSource {
-  const queued=queueNativeRequests(load);
+  const queued=queueNativeRequests((id,before,limit)=>load(id,before,limit));
   return (id,before,limit)=>queued(id,before,limit,'3m');
 }
 
@@ -61,14 +74,18 @@ export async function loadNativeChartPage(options:{now:number;before?:number;lim
     try {
       const batch=(await options.page(cursor,count)).filter(bar=>bar.openAt<cursor);
       bars.push(...batch.filter(bar=>bar.openAt>=from));
-      if(batch.length<count) break;
+      if(batch.length<count) {
+        cursor=bars[0]?.openAt??cursor;
+        break;
+      }
       cursor-=count*step;
-    } catch {
+    } catch(error) {
+      if(error instanceof HistoryUnavailable)bars.push(...error.bars.filter(bar=>bar.openAt>=from&&bar.openAt<cursor));
       history.unavailable=true;
       break;
     }
   }
-  if(cursor===from&&from>floor&&bars.length) history.nextBefore=from;
+  if(bars.length&&from>floor) history.nextBefore=cursor===from?from:Math.min(...bars.map(b=>b.openAt));
   if(options.before===undefined&&bars.length) history.asOf=now;
   return {bars:[...new Map(bars.map(bar=>[bar.openAt,bar])).values()].sort((a,b)=>a.openAt-b.openAt),history};
 }

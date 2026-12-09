@@ -1,4 +1,4 @@
-import {randomUUID} from 'node:crypto';
+import {randomUUID,createHash} from 'node:crypto';
 import type {Pool,PoolClient} from 'pg';
 import type {Session} from '../api/app.ts';
 import type {Bar,Exchange,Instrument} from '../../../../packages/contracts/src/market.ts';
@@ -14,7 +14,23 @@ const storedSettingsSchema=settingsSchema.strip();
 export class Store {
   readonly pool:Pool;
   private marketReads=new Map<string,{expires:number;value:Promise<unknown>}>();
+  private chartReads=new Map<string,Promise<unknown>>();
+  private chartReadVersion=0;
+  readonly chartReadStats={builds:0,joins:0,panelsBuilds:0,gapsBuilds:0};
   constructor(pool:Pool) {this.pool=pool;}
+  private async publicChartRead<T>(key:string,load:()=>Promise<T>):Promise<T> {
+    if(process.env.SHARED_CHART_HISTORY==='0')return load();
+    const versioned=this.chartReadVersion+'|'+key;
+    const hit=this.chartReads.get(versioned);
+    if(hit){this.chartReadStats.joins++;return structuredClone(await hit) as T;}
+    this.chartReadStats.builds++;
+    if(key.startsWith('panels|'))this.chartReadStats.panelsBuilds++;
+    if(key.startsWith('gaps|'))this.chartReadStats.gapsBuilds++;
+    const work=Promise.resolve().then(load);
+    // Merge concurrent reads only: settled panels cannot hide a new observation.
+    if(this.chartReads.size<128)this.chartReads.set(versioned,work);
+    try {return structuredClone(await work);}finally {if(this.chartReads.get(versioned)===work)this.chartReads.delete(versioned);}
+  }
 
   private marketRead<T>(key:string,load:()=>Promise<T>):Promise<T> {
     const hit=this.marketReads.get(key);
@@ -162,15 +178,22 @@ export class Store {
     return rows.map(row=>row.value);
   }
   async gap(exchange:Exchange,startAt:number,endAt:number,reason:string,instrumentId?:string) {
+    this.chartReadVersion++;
     await this.pool.query('INSERT INTO coverage_gaps(exchange,start_at,end_at,reason,instrument_id) VALUES($1,$2,$3,$4,$5)',
       [exchange,startAt,endAt,reason,instrumentId]);
+    this.chartReadVersion++;
   }
   async groupGap(exchange:Exchange,startAt:number,endAt:number,reason:string,ids:string[]) {
+    this.chartReadVersion++;
     if(!ids.length) return;
     await this.pool.query(`INSERT INTO coverage_gaps(exchange,start_at,end_at,reason,instrument_id)
       SELECT $1,$2,$3,$4,id FROM unnest($5::text[]) AS group_ids(id)`,[exchange,startAt,endAt,reason,ids]);
+    this.chartReadVersion++;
   }
   async gaps(id:string,from:number,to:number) {
+    return this.publicChartRead(`gaps|${id}|${from}|${to}`,()=>this.readGaps(id,from,to));
+  }
+  private async readGaps(id:string,from:number,to:number) {
     const {rows}=await this.pool.query(`SELECT start_at,end_at,reason FROM coverage_gaps WHERE exchange=split_part($1,':',1)
       AND (instrument_id IS NULL OR instrument_id=$1) AND end_at>=$2 AND start_at<$3 ORDER BY start_at DESC LIMIT 30`,[id,from,to]);
     return rows.map(row=>({startAt:Number(row.start_at),endAt:Number(row.end_at),reason:String(row.reason)}));
@@ -222,6 +245,12 @@ export class Store {
   }
   async loadChartPanels(id:string,from:number,before:number,step:number,live:{oi:OiPoint[];liq:LiqPoint[]},aggregateLiquidations=true)
     :Promise<{oi:ChartOiPoint[];liq:LiqPoint[]}> {
+    const context=createHash('sha256').update(JSON.stringify(live)).digest('hex');
+    return this.publicChartRead(`panels|${id}|${from}|${before}|${step}|${aggregateLiquidations}|${context}`,
+      ()=>this.readChartPanels(id,from,before,step,live,aggregateLiquidations));
+  }
+  private async readChartPanels(id:string,from:number,before:number,step:number,live:{oi:OiPoint[];liq:LiqPoint[]},aggregateLiquidations:boolean)
+    :Promise<{oi:ChartOiPoint[];liq:LiqPoint[]}> {
     const [oi,liq]=await Promise.all([
       this.pool.query(`WITH samples AS (
         SELECT at,value,false AS live FROM oi_samples WHERE instrument_id=$1 AND at>=$2 AND at<$3
@@ -249,6 +278,7 @@ export class Store {
     return {oi:oi.rows.map(row=>({...row.value,span:{firstAt:Number(row.first_at),open:row.open,low:row.low,high:row.high}})),liq};
   }
   async savePanels(oi:Map<string,OiPoint>,liq:Map<string,LiqPoint>) {
+    this.chartReadVersion++;
     const queries=[];
     if(oi.size) queries.push(this.pool.query(`INSERT INTO oi_samples SELECT value->>'id',(value->'point'->>'time')::bigint,value->'point'
       FROM jsonb_array_elements($1::jsonb) AS elements(value)
@@ -259,6 +289,7 @@ export class Store {
       ON CONFLICT(instrument_id,at) DO UPDATE SET value=excluded.value`,
       [JSON.stringify([...liq].map(([key,point])=>({id:key.split('|')[0],point})))]));
     await Promise.all(queries);
+    this.chartReadVersion++;
   }
   async openPumps():Promise<PumpEpisode[]> {
     const {rows}=await this.pool.query('SELECT value FROM pump_episodes WHERE closed_at IS NULL');

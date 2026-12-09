@@ -1,0 +1,236 @@
+{
+  "label": "cold-control",
+  "schema": "stage1_chart_history_1322de8ab8f6",
+  "source": "deterministic full pages; no external exchange",
+  "clock": "virtual 600ms, real HTTP/browser/SQL",
+  "http": {
+    "acceptEncoding": "gzip",
+    "contentEncoding": "identity",
+    "bodyBytes": 35426
+  },
+  "rows": [
+    {
+      "name": "concurrent16x4",
+      "calls": 4,
+      "bars": 1000,
+      "sql": 327,
+      "signalDeliveryMs": 15.156299999999646,
+      "elapsedMs": 797.1746000000003,
+      "publicBuilds": 0,
+      "publicJoins": 0
+    },
+    {
+      "name": "40 cold Binance plus Bybit",
+      "elapsedMs": 8305.1502,
+      "calls": 32,
+      "bars": 8000,
+      "results": [
+        {
+          "id": "binance:usdt-perp:COLD0USDT",
+          "unavailable": false,
+          "count": 250
+        },
+        {
+          "id": "binance:usdt-perp:COLD0USDT",
+          "unavailable": false,
+          "count": 250
+        },
+        {
+          "id": "binance:usdt-perp:COLD0USDT",
+          "unavailable": false,
+          "count": 250
+        },
+        {
+          "id": "binance:usdt-perp:COLD0USDT",
+          "unavailable": false,
+          "count": 250
+        },
+        {
+          "id": "binance:usdt-perp:COLD1USDT",
+          "unavailable": false,
+          "count": 250
+        },
+        {
+          "id": "binance:usdt-perp:COLD1USDT",
+          "unavailable": false,
+          "count": 250
+        },
+        {
+          "id": "binance:usdt-perp:COLD1USDT",
+          "unavailable": false,
+          "count": 250
+        },
+        {
+          "id": "binance:usdt-perp:COLD1USDT",
+          "unavailable": false,
+          "count": 250
+        },
+        {
+          "id": "binance:usdt-perp:COLD2USDT",
+          "unavailable": false,
+          "count": 250
+        },
+        {
+          "id": "binance:usdt-perp:COLD2USDT",
+          "unavailable": false,
+          "count": 250
+        },
+        {
+          "id": "binance:usdt-perp:COLD2USDT",
+          "unavailable": false,
+          "count": 250
+        },
+        {
+          "id": "binance:usdt-perp:COLD2USDT",
+          "unavailable": false,
+          "count": 250
+        },
+        {
+          "id": "binance:usdt-perp:COLD3USDT",
+          "unavailable": false,
+          "count": 250
+        },
+        {
+          "id": "binance:usdt-perp:COLD3USDT",
+          "unavailable": false,
+          "count": 250
+        },
+        {
+          "id": "binance:usdt-perp:COLD3USDT",
+          "unavailable": false,
+          "count": 250
+        },
+        {
+          "id": "binance:usdt-perp:COLD3USDT",
+          "unavailable": false,
+          "count": 250
+        },
+        {
+          "id": "binance:usdt-perp:COLD4USDT",
+          "unavailable": false,
+          "count": 250
+        },
+        {
+          "id": "binance:usdt-perp:COLD4USDT",
+          "unavailable": false,
+          "count": 250
+        },
+        {
+          "id": "binance:usdt-perp:COLD4USDT",
+          "unavailable": false,
+          "count": 250
+        },
+        {
+          "id": "binance:usdt-perp:COLD4USDT",
+          "unavailable": false,
+          "count": 250
+        },
+        {
+          "id": "binance:usdt-perp:COLD5USDT",
+          "unavailable": false,
+          "count": 250
+        },
+        {
+          "id": "binance:usdt-perp:COLD5USDT",
+          "unavailable": false,
+          "count": 250
+        },
+        {
+          "id": "binance:usdt-perp:COLD5USDT",
+          "unavailable": false,
+          "count": 250
+        },
+        {
+          "id": "binance:usdt-perp:COLD5USDT",
+          "unavailable": false,
+          "count": 250
+        },
+        {
+          "id": "binance:usdt-perp:COLD6USDT",
+          "unavailable": true,
+          "count": 0
+        },
+        {
+          "id": "binance:usdt-perp:COLD6USDT",
+          "unavailable": true,
+          "count": 0
+        },
+        {
+          "id": "binance:usdt-perp:COLD6USDT",
+          "unavailable": true,
+          "count": 0
+        },
+        {
+          "id": "binance:usdt-perp:COLD6USDT",
+          "unavailable": true,
+          "count": 0
+        },
+        {
+          "id": "binance:usdt-perp:COLD7USDT",
+          "unavailable": true,
+          "count": 0
+        },
+        {
+          "id": "binance:usdt-perp:COLD7USDT",
+          "unavailable": true,
+          "count": 0
+        },
+        {
+          "id": "binance:usdt-perp:COLD7USDT",
+          "unavailable": true,
+          "count": 0
+        },
+        {
+          "id": "binance:usdt-perp:COLD7USDT",
+          "unavailable": true,
+          "count": 0
+        },
+        {
+          "id": "binance:usdt-perp:COLD8USDT",
+          "unavailable": false,
+          "count": 250
+        },
+        {
+          "id": "binance:usdt-perp:COLD8USDT",
+          "unavailable": false,
+          "count": 250
+        },
+        {
+          "id": "binance:usdt-perp:COLD8USDT",
+          "unavailable": false,
+          "count": 250
+        },
+        {
+          "id": "binance:usdt-perp:COLD8USDT",
+          "unavailable": false,
+          "count": 250
+        },
+        {
+          "id": "binance:usdt-perp:COLD9USDT",
+          "unavailable": false,
+          "count": 250
+        },
+        {
+          "id": "binance:usdt-perp:COLD9USDT",
+          "unavailable": false,
+          "count": 250
+        },
+        {
+          "id": "binance:usdt-perp:COLD9USDT",
+          "unavailable": false,
+          "count": 250
+        },
+        {
+          "id": "binance:usdt-perp:COLD9USDT",
+          "unavailable": false,
+          "count": 250
+        },
+        {
+          "id": "bybit:usdt-perp:BTCUSDT",
+          "unavailable": true,
+          "count": 0
+        }
+      ]
+    }
+  ]
+}

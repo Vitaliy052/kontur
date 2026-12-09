@@ -14,9 +14,10 @@ async function checkPointer(page:Page,chart:Locator,plot:Locator) {
   for(const offset of [0,1,2,3]) {
     await page.mouse.move(x+offset,y-offset);
     await expect(crosshair).toBeVisible({timeout:2_000});
-    const center=(await crosshair.boundingBox())!;
-    expect(Math.abs(center.x+center.width/2-(x+offset))).toBeLessThan(.75);
-    expect(Math.abs(center.y+center.height/2-(y-offset))).toBeLessThan(.75);
+    await expect.poll(async()=>{
+      const center=(await crosshair.boundingBox())!;
+      return Math.max(Math.abs(center.x+center.width/2-(x+offset)),Math.abs(center.y+center.height/2-(y-offset)));
+    }).toBeLessThan(.75);
     expect(await page.evaluate(({x,y})=>getComputedStyle(document.elementFromPoint(x,y)!).cursor,{x:x+offset,y:y-offset})).toBe('none');
   }
 
@@ -24,6 +25,28 @@ async function checkPointer(page:Page,chart:Locator,plot:Locator) {
   await page.mouse.move(axisX,y);
   await expect(crosshair).toBeHidden();
   expect(await page.evaluate(({x,y})=>getComputedStyle(document.elementFromPoint(x,y)!).cursor,{x:axisX,y})).not.toBe('none');
+}
+
+async function checkPointerBurst(plot:Locator) {
+  const result=await plot.evaluate(async canvas=>{
+    const surface=canvas.closest<HTMLElement>('.chart-surface')!;
+    const center=surface.querySelector('.chart-crosshair-center')!;
+    const bounds=canvas.getBoundingClientRect();
+    const x=Math.round(bounds.left+bounds.width*.44),y=Math.round(bounds.top+bounds.height*.45);
+    const rect=surface.getBoundingClientRect;
+    let reads=0;
+    surface.getBoundingClientRect=function(){reads++;return rect.call(this);};
+    try {
+      for(let offset=0;offset<20;offset++)canvas.dispatchEvent(new PointerEvent('pointermove',{
+        bubbles:true,pointerType:'mouse',clientX:x+offset,clientY:y-offset,
+      }));
+      await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
+      const {left,top,width,height}=center.getBoundingClientRect();
+      return {reads,pixelError:Math.max(Math.abs(left+width/2-(x+19)),Math.abs(top+height/2-(y-19)))};
+    } finally {surface.getBoundingClientRect=rect;}
+  });
+  expect(result.reads).toBeLessThanOrEqual(1);
+  expect(result.pixelError).toBeLessThan(.75);
 }
 
 test('the free crosshair follows each pixel in tiles and expanded panes',async({page})=>{
@@ -40,4 +63,5 @@ test('the free crosshair follows each pixel in tiles and expanded panes',async({
   const panes=expanded.locator(paneCanvas);
   await expect(panes).toHaveCount(2);
   for(const index of [0,1]) await checkPointer(page,expanded,panes.nth(index));
+  await checkPointerBurst(panes.first());
 });

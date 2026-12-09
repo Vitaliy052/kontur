@@ -1,15 +1,17 @@
-import {useCallback,useState} from 'react';
+import {useCallback,useEffect,useState} from 'react';
 import type {SharedChartZoom} from './MarketChart.tsx';
 import {hotkeyLabel} from './annotations.ts';
 import {useChartShortcut} from './DrawingTools.tsx';
 
-export function useSharedChartZoom() {
+export function useSharedChartZoom(initialDepth:number) {
   const [enabled,setEnabled]=useState(false);
-  const [zoom,setZoom]=useState<{id:string;span:number}>();
+  const [zoom,setZoom]=useState<{id:string;span:number;depth:number}>();
   const toggle=useCallback(()=>{setEnabled(value=>!value);setZoom(undefined);},[]);
+  useEffect(()=>setZoom(undefined),[initialDepth]);
   function forChart(id:string):SharedChartZoom|undefined {
     if(!enabled) return undefined;
-    return {span:zoom?.id===id?undefined:zoom?.span,onChange:span=>setZoom({id,span})};
+    const span=zoom?.depth===initialDepth&&zoom.id!==id?zoom.span:undefined;
+    return {span,onChange:next=>setZoom({id,span:next,depth:initialDepth})};
   }
   return {enabled,toggle,forChart};
 }

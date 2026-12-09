@@ -20,13 +20,13 @@ type Ranking=keyof typeof rankings;
 type Venue=Exchange|'all';
 type Snapshot={rows?:WatchlistRow[];at?:number;failed?:boolean};
 
-export function useMarketGrid(active:boolean,venue:Venue) {
+export function useMarketGrid(active:boolean,venue:Venue,initialDepth:number) {
   const [ranking,setRanking]=useState<Ranking>('gain');
   const [page,setPage]=useState(1);
   const layout=useChartGridLayout(9);
   useEffect(()=>setPage(1),[layout.capacity]);
   useEffect(()=>setPage(1),[venue]);
-  const chartZoom=useSharedChartZoom();
+  const chartZoom=useSharedChartZoom(initialDepth);
   const [frame,setFrame]=useState<ChartFrame>(()=>chartFrames.find(frame=>frame===localStorage.getItem('kontur.marketGrid.frame'))??'5m');
   const [snapshots,setSnapshots]=useState<Partial<Record<Exchange,Snapshot>>>({});
   const selected=venue==='all'?exchanges:[venue];

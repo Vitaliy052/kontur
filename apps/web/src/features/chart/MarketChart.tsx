@@ -483,7 +483,10 @@ export function MarketChart({bars,signals,expanded=false,oi=emptyOi,sharedZoom,d
     if(initial) viewportRevision.current=windowRevision;
     if(initial&&(!expandedRange||!manualViewport.current)) {
       const from=times.length-initialWindow;
-      const left=expanded&&!fitInitialWindow?(times.length<30?times.length-30:Math.max(0,from)):from;
+      const firstBar=bars[Math.max(0,bars.length-initialWindow)];
+      // Include the selected candles even when gaps add empty slots between them.
+      const left=fitInitialWindow?Math.min(from,times.indexOf(firstBar.openAt)):
+        expanded?(times.length<30?times.length-30:Math.max(0,from)):from;
       scale.setVisibleLogicalRange({from:left,to:times.length+3});
     } else if(expandedRange&&old.length&&mostRecent) {
       // Keep fractional zoom and padding while replacing data in the shared time scale.

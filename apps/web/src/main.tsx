@@ -1,12 +1,11 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
-import {recentChartDepth,usePreloadCharts} from './features/chart/recent-chart.ts';
 import type {FormEvent} from 'react';
 import {createRoot} from 'react-dom/client';
 import type {Bootstrap,Chart,ServerMessage,Signal} from '../../../packages/contracts/src/wire.ts';
 import type {PriceAlertEvent} from '../../../packages/contracts/src/price-alerts.ts';
 import type {Bar,Instrument} from '../../../packages/contracts/src/market.ts';
 import {normalizeSymbolQuery} from '../../../packages/contracts/src/symbols.ts';
-import {screenerChartDepth,watchlistChartDepth} from '../../../packages/contracts/src/profile.ts';
+import {visibleChartDepth} from '../../../packages/contracts/src/profile.ts';
 import type {RuleId,Workspace} from '../../../packages/contracts/src/settings.ts';
 import {ScreenerChart} from './features/chart/ScreenerChart.tsx';
 import {Watchlist} from './features/watchlist/Watchlist.tsx';
@@ -111,8 +110,9 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
   const [settingsOpen,setSettingsOpen]=useState(false);
   const marketExchanges=data?.workspace.value.marketExchanges??data?.workspace.value.exchanges;
   const marketVenue=marketExchanges?.length===1?marketExchanges[0]:'all';
-  const market=useMarketGrid(tab==='market',marketVenue);
-  const screenerZoom=useSharedChartZoom();
+  const initialDepth=visibleChartDepth(data?.settings.value);
+  const market=useMarketGrid(tab==='market',marketVenue,initialDepth);
+  const screenerZoom=useSharedChartZoom(initialDepth);
   const [recent,setRecent]=useState<Signal[]>([]);
   const [pumpRevisions,setPumpRevisions]=useState<Record<string,number>>({});
   const [ticker,setTicker]=useState('');
@@ -141,10 +141,6 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
   const signalAlerts=useSignalAlerts(visible,!backgroundAlerts&&!paused,hiddenRules,backgroundAlerts,filter);
   const screenerMuted=signalAlerts.preferences.muted||signalAlerts.preferences.sound==='off'||signalAlerts.preferences.volume===0;
   const receiveAlert=signalAlerts.receive;
-  const first=visible[0];
-  const cardDepth=data?.settings.value.screenerChartDepth??screenerChartDepth.initial;
-  const watchlistDepth=data?.settings.value.watchlistChartDepth??watchlistChartDepth.initial;
-  usePreloadCharts(tab==='screener'&&!detail&&cardDepth<=recentChartDepth&&charts[first]?.bars.length>=30?first:undefined,frame,undefined,false);
   const marketIds=market.leaders.map(row=>row.id);
   const subscribed=tab==='market'?(detail?[detail.id,...marketIds.filter(id=>id!==detail.id)].slice(0,9):marketIds).sort():
     tab==='watchlist'?[detail?.id??watchId].filter(Boolean):
@@ -402,9 +398,9 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
         </div>
       </div>}
       {error&&<p className="error" role="alert">{error}</p>}
-      {tab==='watchlist'&&<Watchlist selected={watchId} onSelect={setWatchId} chart={charts[watchId]} initialDepth={watchlistDepth}
+      {tab==='watchlist'&&<Watchlist selected={watchId} onSelect={setWatchId} chart={charts[watchId]} initialDepth={initialDepth}
         onOpen={(id,frame)=>setDetail({id,frame})}/>}
-      {tab==='market'&&<MarketGrid market={market} charts={charts} shortcutsEnabled={!detail&&!settingsOpen}
+      {tab==='market'&&<MarketGrid market={market} charts={charts} shortcutsEnabled={!detail&&!settingsOpen} initialDepth={initialDepth}
         onOpen={(id,frame)=>setDetail({id,frame})} onOpenExpanded={(id,frame)=>setDetail({id,frame,expanded:true})}/>}
       {tab==='listings'&&<Listings/>}
       {tab==='screener'&&(
@@ -429,7 +425,7 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
                   onOpenExpanded={()=>setDetail({id,frame,expanded:true})}/>
               </>}/>
             <ScreenerChart key={frame} id={id} chart={chart} signals={unique} hiddenRules={hiddenRules} frame={frame}
-              cardDepth={cardDepth} showSignalMarkers={signalMarkers} sharedZoom={screenerZoom.forChart(id)}/>
+              initialDepth={initialDepth} showSignalMarkers={signalMarkers} sharedZoom={screenerZoom.forChart(id)}/>
             <CardMetrics id={id} count={s?.count24h} status={chart?.status}/>
             {highlight&&<SignalAlertRing key={highlight.seq} startedAt={highlight.startedAt}/>}
           </article>;
@@ -439,11 +435,11 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
       {tab==='screener'&&visible.length>0&&screenerLayout.compact&&<ChartPages label="Страницы скринера" page={currentScreenerPage} pageCount={screenerPages} onChange={setScreenerPage}/>}
     </main>
     {detail&&(detail.expanded?<ExpandedInstrument key={detail.id+'|'+(detail.signal?.id??'live')}
-      id={detail.id} signal={detail.signal} chart={charts[detail.id]} initialDepth={watchlistDepth}
+      id={detail.id} signal={detail.signal} chart={charts[detail.id]} initialDepth={initialDepth}
       onClose={()=>setDetail(undefined)}
       onOpenSingle={(id,frame,historical)=>setDetail({id,frame,signal:detail.signal,startLive:!historical})}>{notifications}</ExpandedInstrument>:
     <InstrumentPanel key={detail.id+'|'+(detail.signal?.id??'live')} id={detail.id} signal={detail.signal} chart={charts[detail.id]} initialFrame={detail.frame}
-      initialDepth={watchlistDepth}
+      initialDepth={initialDepth}
       startLive={detail.startLive} hiddenRules={tab==='screener'?hiddenRules:undefined}
       showSignalMarkers={tab==='screener'?signalMarkers:tab!=='watchlist'}
       revision={detail.signal?pumpRevisions[detail.signal.id]??0:0} onClose={()=>setDetail(undefined)}/>)}

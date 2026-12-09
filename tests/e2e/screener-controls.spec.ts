@@ -28,9 +28,41 @@ const hasYellowMarkers=(tile:Locator)=>tile.locator('.chart-surface tr:first-chi
     return false;
   });
 
+test('a live signal requests the configured depth before the WebSocket snapshot arrives',async({page})=>{
+  const savedDepth=275;
+  const now=Date.now();
+  let feed:WebSocketRoute|undefined;
+  await page.routeWebSocket('**/ws',socket=>socket.onMessage(raw=>{
+    if(JSON.parse(String(raw)).type==='feed.subscribe') {
+      feed=socket;
+      socket.send(JSON.stringify({type:'feed.ready',cursor:0}));
+    }
+  }));
+  await page.route('**/api/**',route=>{
+    const url=new URL(route.request().url());
+    if(url.pathname==='/api/session')return route.fulfill({json:{csrf:'test'}});
+    if(url.pathname==='/api/bootstrap')return route.fulfill({json:{cursor:0,signals:[],
+      settings:{version:1,effectiveAt:now,value:{...profile,screenerChartDepth:savedDepth}},
+      sources:{binance:{state:'live',at:now,active:1,ready:1,selected:1}},
+      workspace:{version:1,value:{pins:[],size:9,exchanges:['binance','bybit']}}}});
+    if(url.pathname==='/api/chart')return route.fulfill({json:{instrumentId:id,signals:[],oi:[],liq:[],status:'Наблюдение',
+      history:{nextBefore:null,asOf:now},bars:Array.from({length:Number(url.searchParams.get('limit'))},(_,i)=>
+        ({...bar(frameBucket(now,'3m')-(savedDepth-1-i)*frameMs('3m'),'103',i<savedDepth-1),high:'110'}))}});
+    return route.fulfill({json:[]});
+  });
+  await page.goto('/');
+  await expect.poll(()=>Boolean(feed)).toBe(true);
+  const response=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/chart',{timeout:4000});
+  feed!.send(JSON.stringify({type:'signal.created',signal:{...signal,marketAt:now,createdAt:now,receivedAt:now}}));
+  const card=page.getByTestId('signal-card');
+  await expect(card).toBeVisible();
+  expect(new URL((await response).url()).searchParams.get('limit')).toBe(String(savedDepth));
+  await expect(surface(card)).toBeVisible();
+});
+
 test('signal cards show 250 candles on an older profile and use the saved depth on new cards',async({page})=>{
   await page.setViewportSize({width:1600,height:900});
-  const {screenerChartDepth:_depth,...legacy}=profile;
+  const {screenerChartDepth:_cardDepth,watchlistChartDepth:_watchlistDepth,...legacy}=profile;
   let settings={version:1,effectiveAt:at,value:legacy};
   let workspace:{version:number;value:Workspace}={version:1,value:{pins:[],size:9,exchanges:['binance','bybit']}};
   const latest=frameBucket(at,'3m');
@@ -131,7 +163,7 @@ test('signal cards show 250 candles on an older profile and use the saved depth 
   const openSettings=()=>page.getByRole('button',{name:'Настройки',exact:true}).click();
   const closeSettings=()=>page.getByRole('dialog',{name:'Настройки'}).getByRole('button',{name:'Закрыть',exact:true}).click();
   await openSettings();
-  const depth=page.getByRole('spinbutton',{name:'В скринере'});
+  const depth=page.getByRole('spinbutton',{name:'На всех графиках'});
   await expect(depth).toHaveCount(0);
   await sections.getByRole('button',{name:'Биржи',exact:true}).click();
   const exchanges=page.getByRole('group',{name:'Биржи скринера'});
@@ -157,7 +189,7 @@ test('signal cards show 250 candles on an older profile and use the saved depth 
   await expect(depth).toHaveValue('120');
   await page.getByRole('button',{name:'Сохранить настройки',exact:true}).click();
   await expect(page.locator('.settings-actions').getByRole('status')).toContainText('Сохранена версия 2');
-  expect(settings.value).toMatchObject({screenerChartDepth:120,chartDepth:200});
+  expect(settings.value).toMatchObject({screenerChartDepth:120,watchlistChartDepth:120,chartDepth:200});
   await closeSettings();
   await page.getByRole('button',{name:'Сетка',exact:true}).click();
   await page.getByRole('button',{name:'Скринер',exact:true}).click();
@@ -196,7 +228,7 @@ test('native timeframe candles render live, screener rules stay local, and cards
     const chart={instrumentId:id,bars:[],signals:[signal,alternative],oi:[],liq:[],status:'Наблюдение'};
     switch(url.pathname) {
       case '/api/session': return route.fulfill({json:{csrf:'test'}});
-      case '/api/bootstrap': return route.fulfill({json:{cursor:2,settings:{version:1,effectiveAt:at,value:{...profile,watchlistChartDepth:recentChartDepth}},
+      case '/api/bootstrap': return route.fulfill({json:{cursor:2,settings:{version:1,effectiveAt:at,value:{...profile,screenerChartDepth:recentChartDepth}},
         workspace:{version:1,value:{pins:[],size:9,exchanges:['binance','bybit']}},sources:{},
         signals:[signal],signalAlternatives:[alternative]}});
       case '/api/instrument-metrics': return route.fulfill({json:{turnover24h:'5320000',priceChange24h:-2.5,natr5m:1.14,
@@ -333,7 +365,13 @@ test('native timeframe candles render live, screener rules stay local, and cards
   await moves(inspector);
   await expect.poll(rayX).toBeGreaterThan(0);
   await keepsPosition(rayX);
-  await expect.poll(()=>warmed.has('5m')&&warmed.has('15m')).toBe(true);
+  // Intervals are now loaded on demand. Establish a viewed 5m window before
+  // checking that a temporary failure can reuse the browser's visible history.
+  expect(warmed.has('15m')).toBe(false);
+  await inspectorFrames.getByRole('button',{name:'5м',exact:true}).click();
+  await expect(surface(inspector)).toBeVisible();
+  await inspectorFrames.getByRole('button',{name:'1м',exact:true}).click();
+  await expect(surface(inspector)).toBeVisible();
   await page.route('**/api/chart?**',route=>{
     const url=new URL(route.request().url());
     return url.searchParams.get('frame')==='5m'&&url.searchParams.get('limit')===String(recentChartDepth)

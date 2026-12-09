@@ -1,0 +1,64 @@
+import {test,expect} from '@playwright/test';
+test.skip(process.env.TEST_SHARED_HISTORY!=='1','Isolated shared-history replay only');
+
+test('real server: four panels, event, pagination, exchange outage and session revocation',async({page,browser})=>{
+  await page.goto('/');
+  await page.getByLabel('Пароль').fill(process.env.TEST_OWNER_PASSWORD!);
+  await page.getByRole('button',{name:'Войти',exact:true}).click();
+  // Use the ordinary live replay UI, with no route mocks.
+  await expect(page.getByRole('button',{name:'Развернуть график SOLUSDT'}).first()).toBeVisible();
+  await page.getByRole('button',{name:'Развернуть график SOLUSDT'}).first().click();
+  const inspector=page.getByRole('complementary',{name:'График инструмента'});
+  await expect(inspector.locator('canvas').first()).toBeVisible();
+  await inspector.getByRole('button',{name:'Закрыть',exact:true}).click();
+  await page.getByRole('button',{name:'Расширенный график',exact:true}).first().click();
+  await expect(page.locator('.watch-plot')).toHaveCount(4);
+  await expect(page.locator('.watch-plot').first().locator('canvas').first()).toBeVisible();
+  expect(await page.locator('.watch-plot').last().locator('canvas').count()).toBe(0);
+  for(const plot of await page.locator('.watch-plot').all())await expect(plot.locator('canvas').first()).toBeVisible();
+  const q=new URLSearchParams({instrumentId:'binance:usdt-perp:SOLUSDT',archive:'1',frame:'1m',limit:'250',at:String(Date.now()-23000)});
+  const at=Number(q.get('at')),response=await page.request.get('/api/chart?'+q);expect(response.ok()).toBe(true);
+  const chart=await response.json();expect(chart.bars.length).toBeGreaterThan(0);
+  expect(chart.bars.every((bar:{openAt:number;final:boolean})=>bar.final&&bar.openAt+60000<=at)).toBe(true);
+  expect(chart.signals.every((s:{marketAt:number})=>s.marketAt<=at)).toBe(true);
+  q.set('before',String(chart.history.nextBefore));
+  const previous=await (await page.request.get('/api/chart?'+q)).json();
+  expect(previous.bars.at(-1).openAt).toBeLessThan(chart.bars[0].openAt);
+  const boundary=Math.floor(at/60000)*60000;
+  q.set('at',String(boundary));q.delete('before');
+  const exact=await (await page.request.get('/api/chart?'+q)).json();
+  expect(exact.bars.at(-1).openAt+60000).toBe(boundary);
+  const {csrf}=await (await page.request.get('/api/session')).json();
+  const headers={origin:new URL(page.url()).origin,'x-csrf-token':csrf};
+  await page.request.post('/api/test/history-failure',{headers,data:{fail:true}});
+  // The rendered window remains in place while the native source is unavailable.
+  const liveParams=new URLSearchParams({instrumentId:'binance:usdt-perp:SOLUSDT',archive:'1',frame:'1m',limit:'250'});
+  await expect.poll(async()=> (await (await page.request.get('/api/chart?'+liveParams)).json()).history?.unavailable).toBe(true);
+  for(const plot of await page.locator('.watch-plot').all())await expect(plot.locator('canvas').first()).toBeVisible();
+  liveParams.set('instrumentId','bybit:usdt-perp:SOLUSDT');
+  const bybit=await (await page.request.get('/api/chart?'+liveParams)).json();expect(bybit.bars).toHaveLength(250);expect(bybit.history?.unavailable).not.toBe(true);
+  await page.request.post('/api/test/history-failure',{headers,data:{fail:false}});
+  liveParams.set('instrumentId','binance:usdt-perp:SOLUSDT');
+  await expect.poll(async()=> (await (await page.request.get('/api/chart?'+liveParams)).json()).history?.unavailable??false).toBe(false);
+  await page.screenshot({path:'.pg/shared-history-replay.png'});
+  const cancelParams=new URLSearchParams({instrumentId:'binance:usdt-perp:CANCELUSDT',archive:'1',frame:'1h',limit:'20',before:String(Date.now()-20*86400000)});
+  const cancelled=await page.evaluate(async query=>{
+    const controller=new AbortController();
+    const first=fetch('/api/chart?'+query,{signal:controller.signal}).then(()=> 'unexpected success').catch(e=>e.name);
+    const second=fetch('/api/chart?'+query).then(r=>r.json());
+    setTimeout(()=>controller.abort(),100);
+    return Promise.all([first,second]);
+  },String(cancelParams));
+  expect(cancelled[0]).toBe('AbortError');expect(cancelled[1].bars).toHaveLength(20);
+  const stats=await (await page.request.get('/api/test/history-stats')).json();
+  expect(stats.sourceCalls['binance:usdt-perp:CANCELUSDT|1h']).toBe(1);
+  const second=await browser.newContext();
+  const origin=new URL(page.url()).origin;
+  expect((await second.request.post(origin+'/api/login',{headers:{origin},data:{password:process.env.TEST_OWNER_PASSWORD}})).ok()).toBe(true);
+  const secondChart=await second.request.get(origin+'/api/chart?'+liveParams);expect(secondChart.ok()).toBe(true);
+  expect((await secondChart.json()).instrumentId).toBe('binance:usdt-perp:SOLUSDT');
+  await page.request.post('/api/logout',{headers});
+  expect((await page.request.get('/api/chart?'+liveParams)).status()).toBe(401);
+  expect((await second.request.get(origin+'/api/chart?'+liveParams)).status()).toBe(200);
+  await second.close();
+});

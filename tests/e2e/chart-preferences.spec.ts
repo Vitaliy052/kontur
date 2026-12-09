@@ -88,7 +88,7 @@ test('independent grid venues inherit legacy selection and persist with server w
   expect(state.saves).toHaveLength(2);
 });
 
-test('saved expanded depth applies to single and four charts from screener and grid',async({page})=>{
+test('the legacy screener depth becomes the common depth for both expanded modes',async({page})=>{
   await page.setViewportSize({width:1800,height:1100});
   await setup(page,{size:9,pins:[id],exchanges:['binance'],marketExchanges:['binance']});
   const nav=page.getByRole('navigation',{name:'Разделы',exact:true});
@@ -97,16 +97,16 @@ test('saved expanded depth applies to single and four charts from screener and g
     const card=page.getByTestId(tab==='Скринер'?'signal-card':'market-grid-card').first();
     await card.getByRole('button',{name:/^Развернуть график/}).click();
     const single=page.getByRole('complementary',{name:'График инструмента'});
-    await expect.poll(()=>count(single)).toBe(120);
+    await expect.poll(()=>count(single)).toBe(180);
     await single.getByRole('button',{name:'Закрыть',exact:true}).click();
     await card.getByRole('button',{name:'Расширенный график',exact:true}).click();
     const expanded=page.getByRole('dialog',{name:'Расширенный график инструмента'});
     await expanded.screenshot({path:'output/chart-preferences-four.png'});
     for(const frame of ['1м','5м','15м','1 час']) {
-      await expect.poll(()=>count(expanded.getByRole('region',{name:frame,exact:true})),{message:tab+' '+frame}).toBe(120);
+      await expect.poll(()=>count(expanded.getByRole('region',{name:frame,exact:true})),{message:tab+' '+frame}).toBe(180);
     }
     await expanded.getByRole('button',{name:'Развернуть 1 час',exact:true}).click();
-    await expect.poll(()=>count(single)).toBe(120);
+    await expect.poll(()=>count(single)).toBe(180);
     await single.getByRole('button',{name:'Закрыть',exact:true}).click();
   }
 });

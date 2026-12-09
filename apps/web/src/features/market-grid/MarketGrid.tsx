@@ -22,9 +22,9 @@ const signed=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2,signDisplay:
 const compact=new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:2});
 const percent=(value:number|null,format=decimal)=>value===null?'—':format.format(value)+'%';
 
-export function MarketGrid({market,charts,onOpen,onOpenExpanded,shortcutsEnabled}:{
+export function MarketGrid({market,charts,onOpen,onOpenExpanded,shortcutsEnabled,initialDepth}:{
   market:ReturnType<typeof useMarketGrid>;charts:Record<string,Chart>;onOpen:(id:string,frame:ChartFrame)=>void;
-  onOpenExpanded:(id:string,frame:ChartFrame)=>void;shortcutsEnabled:boolean;
+  onOpenExpanded:(id:string,frame:ChartFrame)=>void;shortcutsEnabled:boolean;initialDepth:number;
 }) {
   const {ranking,frame,page,pageCount,leaders,pending,failed,total,chartZoom}=market;
   const {enabled,toggle,forChart}=chartZoom;
@@ -61,7 +61,7 @@ export function MarketGrid({market,charts,onOpen,onOpenExpanded,shortcutsEnabled
           <ChartOpenButtons label={`Развернуть график ${row.symbol} · ${exchange}`}
             onOpen={()=>onOpen(row.id,frame)} onOpenExpanded={()=>onOpenExpanded(row.id,frame)}/>
         </header>
-        <ScreenerChart key={frame} id={row.id} chart={charts[row.id]} frame={frame} overview sharedZoom={forChart(row.id)}/>
+        <ScreenerChart key={frame} id={row.id} chart={charts[row.id]} frame={frame} initialDepth={initialDepth} overview sharedZoom={forChart(row.id)}/>
       </article>;
     })}</div>:<div className="empty market-grid-empty" role="status">
       {pending?'Загружаю рынок…':failed.length&&!total?'Данные рынка временно недоступны':

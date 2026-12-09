@@ -15,22 +15,24 @@
 }
 .chart-crosshair-vertical{
   inset-block:0;
-  left:var(--crosshair-x);
+  left:0;
+  transform:translate3d(var(--crosshair-x),0,0);
   width:1px;
   background:repeating-linear-gradient(to bottom,var(--crosshair-guide) 0 4px,transparent 4px 8px);
 }
 .chart-crosshair-horizontal{
   inset-inline:0;
-  top:var(--crosshair-y);
+  top:0;
+  transform:translate3d(0,var(--crosshair-y),0);
   height:1px;
   background:repeating-linear-gradient(to right,var(--crosshair-guide) 0 4px,transparent 4px 8px);
 }
 .chart-crosshair-center{
-  left:var(--crosshair-x);
-  top:var(--crosshair-y);
+  left:-5px;
+  top:-5px;
   width:11px;
   height:11px;
-  transform:translate(-5px,-5px);
+  transform:translate3d(var(--crosshair-x),var(--crosshair-y),0);
   background:
     linear-gradient(var(--crosshair-center,#fff),var(--crosshair-center,#fff)) center / 1px 100% no-repeat,
     linear-gradient(var(--crosshair-center,#fff),var(--crosshair-center,#fff)) center / 100% 1px no-repeat;

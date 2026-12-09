@@ -15,7 +15,7 @@ import {registerListings} from './listings/index.ts';
 import {bucket,symbolSchema} from '../../../packages/contracts/src/market.ts';
 import {runReplay} from '../../../tools/replay/run.ts';
 import {createTrace} from '../../../tools/replay/session.ts';
-import {limitArchiveRequests,queueNativeRequests} from './market/chart-history.ts';
+import {sharedNativeRequests} from './market/chart-history.ts';
 import {createInstrumentMetrics} from './market/instrument-metrics.ts';
 import type {Adapter} from './exchanges/adapter.ts';
 import {frameBucket,frameMs} from '../../../packages/contracts/src/time.ts';
@@ -55,16 +55,12 @@ const adapters={
   binance:binanceAdapter({...binanceTransport,rest:process.env.BINANCE_REST??binanceTransport.rest,ws:process.env.BINANCE_WS??binanceTransport.ws}),
   bybit:bybitAdapter({...bybitTransport,rest:process.env.BYBIT_REST??bybitTransport.rest,ws:process.env.BYBIT_WS??bybitTransport.ws}),
 };
-const archive=mode==='live'?limitArchiveRequests((id,before,limit)=>{
-  const [exchange,,symbol]=id.split(':');
-  const adapter=exchange==='binance'?adapters.binance:adapters.bybit;
-  return adapter.loadHistory(symbol,before,limit,AbortSignal.any([stop.signal,AbortSignal.timeout(12_000)]));
-}):undefined;
-const native=mode==='live'?queueNativeRequests((id,before,limit,frame)=>{
+const native=mode==='live'?sharedNativeRequests((id,before,limit,frame,signal)=>{
   const [exchange,,symbol]=id.split(':');
   const adapter:Adapter=exchange==='binance'?adapters.binance:adapters.bybit;
-  return adapter.loadChartBars?.(symbol,before,limit,AbortSignal.any([stop.signal,AbortSignal.timeout(12_000)]),frame)??Promise.resolve([]);
+  return adapter.loadChartBars?.(symbol,before,limit,AbortSignal.any([stop.signal,...(signal?[signal]:[]),AbortSignal.timeout(12_000)]),frame)??Promise.resolve([]);
 }):undefined;
+const archive=native?((id:string,before:number,limit:number,signal?:AbortSignal)=>native(id,before,limit,'3m',signal)):undefined;
 const chartCurrentCache=new Map<string,{expires:number;value:Promise<{bars:Bar[];asOf:number}|null>}>();
 const app=createApp({origin,ownerHash,secureCookie,sessions:store,ready:async()=>{await pool.query('SELECT 1');},data:{
   bootstrap:()=>engine.bootstrap(),
@@ -79,11 +75,11 @@ const app=createApp({origin,ownerHash,secureCookie,sessions:store,ready:async()=
     const entry={expires:Infinity,value:(async()=>{
       if((await store.chartInstrument(id))?.status!=='trading') return null;
       const bars=await native(id,frameBucket(asOf,frame)+frameMs(frame),3,frame);
-      return {bars,asOf};
+      return {bars,asOf:native.asOf?.(id,frameBucket(asOf,frame)+frameMs(frame),3,frame)??asOf};
     })()};
     chartCurrentCache.set(key,entry);
     if(chartCurrentCache.size>128) chartCurrentCache.delete(chartCurrentCache.keys().next().value!);
-    void entry.value.then(()=>{entry.expires=Date.now()+4000;},()=>{
+    void entry.value.then(()=>{entry.expires=Date.now()+(native.asOf?0:4000);},()=>{
       if(chartCurrentCache.get(key)===entry) chartCurrentCache.delete(key);
     });
     return entry.value;
@@ -91,6 +87,8 @@ const app=createApp({origin,ownerHash,secureCookie,sessions:store,ready:async()=
   feed:(...args)=>store.feed(...args),feedCursor:()=>store.feedCursor(),
 }});
 engine=new Engine(store,await store.currentSettings(),app);
+engine.invalidateHistory=id=>native?.invalidate?.(id);
+app.get('/api/chart-cache',async()=>({history:native?.stats?.()??{enabled:false},publicReads:store.chartReadStats}));
 app.get('/api/btc-guard',async()=>engine.btcGuardStatus());
 const {telegram}=await installPriceAlertServices(app,engine,pool,process.env.TELEGRAM_BOT_TOKEN);
 if(mode==='live') await store.pruneSignals(Date.now());

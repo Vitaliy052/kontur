@@ -9,7 +9,7 @@ import {CopyTicker} from '../../components/CopyTicker.tsx';
 export function ExpandedInstrument({id,chart,signal,onClose,onOpenSingle,children,initialDepth}:{
   id:string;chart?:Chart;signal?:Signal;onClose:()=>void;
   onOpenSingle?:(id:string,frame:ChartFrame,historical:boolean)=>void;
-  children?:ReactNode;initialDepth?:number;
+  children?:ReactNode;initialDepth:number;
 }){
   const dialog=useRef<HTMLDialogElement>(null);
   const closeButton=useRef<HTMLButtonElement>(null);

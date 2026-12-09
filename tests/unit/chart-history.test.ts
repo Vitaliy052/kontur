@@ -39,5 +39,6 @@ it('uses only closed exchange bars and keeps cached prices when the exchange is 
   const upstream=make(before-intervalMs);
   const recovered=await loadChartPage([partial],{now,before,limit:500,days:30,page:async()=>[upstream,make(before,'partial',false)]});
   expect(recovered.bars).toEqual([upstream]);
-  expect(recovered.history.nextBefore).toBeNull();
+  // A short successful page cannot prove that older history does not exist.
+  expect(recovered.history.nextBefore).toBe(before-intervalMs);
 });

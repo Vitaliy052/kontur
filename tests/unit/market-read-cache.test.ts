@@ -3,6 +3,18 @@ import {Store} from '../../apps/server/src/storage/store.ts';
 import type {Pool} from 'pg';
 afterEach(()=>vi.restoreAllMocks());
 
+it('coalesces public panels only in flight and separates changed live observations',async()=>{
+  const query=vi.fn(async()=>({rows:[]}));const store=new Store({query} as unknown as Pool);
+  const args:Parameters<Store['loadChartPanels']>=['binance:usdt-perp:BTCUSDT',0,180000,60000,{oi:[],liq:[]}];
+  await Promise.all(Array.from({length:16},()=>store.loadChartPanels(...args)));
+  expect(query).toHaveBeenCalledTimes(2);
+  expect(store.chartReadStats.joins).toBe(15);
+  await store.loadChartPanels(...args);expect(query).toHaveBeenCalledTimes(4);
+  await Promise.all([store.loadChartPanels(...args),store.loadChartPanels(args[0],0,180000,60000,
+    {oi:[{time:100,base:'1',mark:'1',markAt:100}],liq:[]})]);
+  expect(query).toHaveBeenCalledTimes(8);
+});
+
 it('shares market-bar reads, invalidates a write and does not cache private markers',async()=>{
   let version=1;
   const query=vi.fn(async(sql:string)=>({rows:sql.startsWith('SELECT value FROM bars')?[{value:{openAt:0,close:String(version)}}]:[]}));

@@ -1,12 +1,15 @@
 import type {Settings} from './settings.ts';
 
-export const screenerChartDepth={min:20,max:500,initial:250} as const;
-export const watchlistChartDepth={min:20,max:500,initial:250} as const;
+export const chartWindowDepth={min:20,max:500,initial:250} as const;
+
+export function visibleChartDepth(settings?:Pick<Settings,'screenerChartDepth'|'watchlistChartDepth'>) {
+  return settings?.screenerChartDepth??settings?.watchlistChartDepth??chartWindowDepth.initial;
+}
 
 export const profile:Settings = {
   exchanges:['binance','bybit'], turnover24h:'3000000',priceCap:'10',exceptions:['BTCUSDT','ETHUSDT'],chartDepth:200,
-  screenerChartDepth:screenerChartDepth.initial,
-  watchlistChartDepth:watchlistChartDepth.initial,
+  screenerChartDepth:chartWindowDepth.initial,
+  watchlistChartDepth:chartWindowDepth.initial,
   volume:{enabled:true,bars:20,minimum:'100000',multiplier:'20',method:'median',cooldownSec:300},
   price_fast:{enabled:true,windowSec:60,referenceAgeSec:5,percent:'3',cooldownSec:600},
   price_slow:{enabled:true,windowSec:1200,referenceAgeSec:15,percent:'10',cooldownSec:1800},

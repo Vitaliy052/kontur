@@ -1,0 +1,207 @@
+{
+  "samples": [
+    {
+      "name": "empty",
+      "memory": {
+        "rss": 64241664,
+        "heapTotal": 12480512,
+        "heapUsed": 9081560,
+        "external": 8914552,
+        "arrayBuffers": 137507
+      },
+      "cache": {
+        "hits": 0,
+        "joins": 0,
+        "loads": 0,
+        "retries": 0,
+        "barsReceived": 0,
+        "sourceBytes": 0,
+        "weight": 0,
+        "errors": 0,
+        "rejected": 0,
+        "evictions": 0,
+        "queueWaitMs": 0,
+        "bytes": 0,
+        "series": 0,
+        "bars": 0,
+        "pending": 0,
+        "exchanges": {}
+      }
+    },
+    {
+      "name": "catalogue 500",
+      "memory": {
+        "rss": 168230912,
+        "heapTotal": 104755200,
+        "heapUsed": 30371112,
+        "external": 8914556,
+        "arrayBuffers": 137507
+      },
+      "cache": {
+        "hits": 0,
+        "joins": 0,
+        "loads": 500,
+        "retries": 0,
+        "barsReceived": 125000,
+        "sourceBytes": 17875500,
+        "weight": 1000,
+        "errors": 0,
+        "rejected": 0,
+        "evictions": 198,
+        "queueWaitMs": 1.4961000000001548,
+        "bytes": 33522000,
+        "series": 302,
+        "bars": 75500,
+        "pending": 0,
+        "exchanges": {
+          "binance": {
+            "active": 0,
+            "pending": 0,
+            "queued": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "catalogue 1000",
+      "memory": {
+        "rss": 257523712,
+        "heapTotal": 176320512,
+        "heapUsed": 30401312,
+        "external": 8914556,
+        "arrayBuffers": 137507
+      },
+      "cache": {
+        "hits": 0,
+        "joins": 0,
+        "loads": 1000,
+        "retries": 0,
+        "barsReceived": 250000,
+        "sourceBytes": 35751000,
+        "weight": 2000,
+        "errors": 0,
+        "rejected": 0,
+        "evictions": 698,
+        "queueWaitMs": 2.8037000000047954,
+        "bytes": 33522000,
+        "series": 302,
+        "bars": 75500,
+        "pending": 0,
+        "exchanges": {
+          "binance": {
+            "active": 0,
+            "pending": 0,
+            "queued": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "catalogue 1500",
+      "memory": {
+        "rss": 258551808,
+        "heapTotal": 177369088,
+        "heapUsed": 30405984,
+        "external": 8914556,
+        "arrayBuffers": 137507
+      },
+      "cache": {
+        "hits": 0,
+        "joins": 0,
+        "loads": 1500,
+        "retries": 0,
+        "barsReceived": 375000,
+        "sourceBytes": 53626500,
+        "weight": 3000,
+        "errors": 0,
+        "rejected": 0,
+        "evictions": 1198,
+        "queueWaitMs": 4.1621000000103265,
+        "bytes": 33522000,
+        "series": 302,
+        "bars": 75500,
+        "pending": 0,
+        "exchanges": {
+          "binance": {
+            "active": 0,
+            "pending": 0,
+            "queued": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "catalogue 2000",
+      "memory": {
+        "rss": 258686976,
+        "heapTotal": 176844800,
+        "heapUsed": 30410512,
+        "external": 8914556,
+        "arrayBuffers": 137507
+      },
+      "cache": {
+        "hits": 0,
+        "joins": 0,
+        "loads": 2000,
+        "retries": 0,
+        "barsReceived": 500000,
+        "sourceBytes": 71502000,
+        "weight": 4000,
+        "errors": 0,
+        "rejected": 0,
+        "evictions": 1698,
+        "queueWaitMs": 5.47380000002417,
+        "bytes": 33522000,
+        "series": 302,
+        "bars": 75500,
+        "pending": 0,
+        "exchanges": {
+          "binance": {
+            "active": 0,
+            "pending": 0,
+            "queued": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "100000 bars scrolled with visible window reread",
+      "memory": {
+        "rss": 277176320,
+        "heapTotal": 184188928,
+        "heapUsed": 31672680,
+        "external": 8914556,
+        "arrayBuffers": 137507
+      },
+      "cache": {
+        "hits": 386,
+        "joins": 0,
+        "loads": 2414,
+        "retries": 0,
+        "barsReceived": 601250,
+        "sourceBytes": 85981164,
+        "weight": 4824,
+        "errors": 0,
+        "rejected": 0,
+        "evictions": 84131,
+        "queueWaitMs": 7.237400000044403,
+        "bytes": 33474492,
+        "series": 227,
+        "bars": 75393,
+        "pending": 0,
+        "exchanges": {
+          "binance": {
+            "active": 0,
+            "pending": 0,
+            "queued": 0
+          }
+        }
+      }
+    }
+  ],
+  "elapsedMs": 13897.897,
+  "cpu": {
+    "user": 14109000,
+    "system": 329000
+  }
+}

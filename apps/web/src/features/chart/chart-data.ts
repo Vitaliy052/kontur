@@ -6,8 +6,7 @@ import type {ChartFrame} from '../../../../../packages/contracts/src/time.ts';
 import {api} from '../../api.ts';
 import {preferChartBar} from '../../../../../packages/contracts/src/chart-bars.ts';
 
-export function watchlistArchiveDays(frame:ChartFrame,depth?:number) {
-  if(depth===undefined)return;
+export function chartArchiveDays(frame:ChartFrame,depth:number) {
   const days=Math.ceil(depth*frameMs(frame)/86_400_000)+1;
   return days>30?days:undefined;
 }

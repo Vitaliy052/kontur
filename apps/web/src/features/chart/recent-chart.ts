@@ -21,7 +21,7 @@ export function fetchRecentChart(id:string,frame:ChartFrame,at?:number,panels=tr
   const key=keyFor(id,frame,at,panels);
   const existing=pending.get(key)??pending.get(keyFor(id,frame,at,true));
   if(existing) return existing;
-  const fresh=readRecentChart(id,frame,at,panels,8_000);
+  const fresh=readRecentChart(id,frame,at,panels,at===undefined?2_000:8_000);
   if(fresh) return Promise.resolve(fresh);
   const request=fetchChartArchive(id,undefined,undefined,frame,at,recentChartDepth,panels).then(chart=>{
     if(chart.bars.length&&!chart.history?.unavailable) {

@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {BtcGuardSettings} from '../screener/BtcGuard.tsx';
 import type {ReactNode} from 'react';
-import {profile,screenerChartDepth,watchlistChartDepth} from '../../../../../packages/contracts/src/profile.ts';
+import {profile,chartWindowDepth,visibleChartDepth} from '../../../../../packages/contracts/src/profile.ts';
 import type {Exchange} from '../../../../../packages/contracts/src/market.ts';
 import type {MarketFilters,RuleId,SettingsVersion,Settings as Model} from '../../../../../packages/contracts/src/settings.ts';
 import {api,mutation} from '../../api.ts';
@@ -122,21 +122,25 @@ function SettingsForm({initial,csrf,onSaved,signalAlerts,hiddenRules,onToggleRul
   const [version,setVersion]=useState(initial.version);
   const [value,setValue]=useState<Model>(()=>structuredClone(initial.value));
   const [markets,setMarkets]=useState(()=>marketDrafts(initial.value));
-  const [cardDepth,setCardDepth]=useState(String(initial.value.screenerChartDepth??screenerChartDepth.initial));
-  const [watchlistDepth,setWatchlistDepth]=useState(String(initial.value.watchlistChartDepth??watchlistChartDepth.initial));
+  const [depth,setDepth]=useState(String(visibleChartDepth(initial.value)));
   const [message,setMessage]=useState('');
   const [working,setWorking]=useState(false);
   const update=<K extends keyof Model>(key:K,next:Model[K])=>setValue(prev=>({...prev,[key]:next}));
   const updateMarket=(exchange:Exchange,patch:Partial<MarketDraft>)=>setMarkets(prev=>({...prev,[exchange]:{...prev[exchange],...patch}}));
   async function save() {
+    const count=Number(depth);
+    if(!Number.isInteger(count)||count<chartWindowDepth.min||count>chartWindowDepth.max) {
+      setMessage(`Введите количество свечей от ${chartWindowDepth.min} до ${chartWindowDepth.max}`);
+      return;
+    }
     setWorking(true);setMessage('');
     try{
       const next=await api<SettingsVersion>('settings',mutation(csrf,'PUT',{expectedVersion:version,
-        value:{...value,screenerChartDepth:Number(cardDepth),watchlistChartDepth:Number(watchlistDepth),
+        // Keep both fields in step so earlier clients read the same choice.
+        value:{...value,screenerChartDepth:count,watchlistChartDepth:count,
           marketFilters:{binance:parseMarket(markets.binance),bybit:parseMarket(markets.bybit)}}}));
       setVersion(next.version);setValue(next.value);setMarkets(marketDrafts(next.value));
-      setCardDepth(String(next.value.screenerChartDepth??screenerChartDepth.initial));
-      setWatchlistDepth(String(next.value.watchlistChartDepth??watchlistChartDepth.initial));
+      setDepth(String(visibleChartDepth(next.value)));
       onSaved(next);setMessage('Сохранена версия '+next.version);
     }catch(e){setMessage((e as Error).message);}
     finally{setWorking(false);}
@@ -167,12 +171,9 @@ function SettingsForm({initial,csrf,onSaved,signalAlerts,hiddenRules,onToggleRul
     </section>}
     {category==='charts'&&<section className="settings-block">
       <h2>Количество свечей</h2>
-      <div className="fields"><label>В скринере
-        <input required type="number" min={screenerChartDepth.min} max={screenerChartDepth.max} value={cardDepth}
-          onChange={event=>setCardDepth(event.target.value)}/>
-      </label><label>В расширенных графиках
-        <input required type="number" min={watchlistChartDepth.min} max={watchlistChartDepth.max} value={watchlistDepth}
-          onChange={event=>setWatchlistDepth(event.target.value)}/>
+      <div className="fields"><label>На всех графиках
+        <input required type="number" min={chartWindowDepth.min} max={chartWindowDepth.max} value={depth}
+          onChange={event=>setDepth(event.target.value)}/>
       </label></div>
       {chartControls}
     </section>}
@@ -200,11 +201,10 @@ function SettingsForm({initial,csrf,onSaved,signalAlerts,hiddenRules,onToggleRul
     {editable&&<div className="settings-actions">
       <button type="submit" className="primary" disabled={working}>Сохранить настройки</button>
       <button type="button" onClick={()=>{setValue(structuredClone(profile));setMarkets(marketDrafts(profile));
-        setCardDepth(String(screenerChartDepth.initial));setWatchlistDepth(String(watchlistChartDepth.initial));
+        setDepth(String(chartWindowDepth.initial));
         setMessage('Стартовый профиль загружен в черновик');}}>Стартовый профиль</button>
       <button type="button" onClick={()=>void api<SettingsVersion>('settings').then(next=>{setVersion(next.version);setValue(next.value);
-        setCardDepth(String(next.value.screenerChartDepth??screenerChartDepth.initial));
-        setWatchlistDepth(String(next.value.watchlistChartDepth??watchlistChartDepth.initial));
+        setDepth(String(visibleChartDepth(next.value)));
         setMarkets(marketDrafts(next.value));setMessage('Загружена версия '+next.version);}).catch(e=>setMessage(e.message))}>Обновить из БД</button>
       {message&&<span role="status">{message}</span>}
     </div>}

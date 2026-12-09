@@ -34,12 +34,12 @@ const candleCount=(container:Locator)=>plot(container).evaluate(el=>{
   return 0;
 });
 
-test('watchlist plots and the single chart use their own saved candle depth',async({page})=>{
+test('one saved candle depth controls the watchlist, grid, and expanded charts',async({page})=>{
   await page.setViewportSize({width:1800,height:1000});
-  const {watchlistChartDepth:_depth,...legacy}=profile;
-  let settings={version:1,effectiveAt:at,value:{...legacy,screenerChartDepth:180}};
+  let settings={version:1,effectiveAt:at,value:{...profile,screenerChartDepth:250,watchlistChartDepth:180}};
   let socket:WebSocketRoute|undefined;
   let generation=0;
+  const requestedDepths:number[]=[];
   await page.routeWebSocket('**/ws',ws=>{
     socket=ws;
     ws.onMessage(raw=>{
@@ -62,6 +62,7 @@ test('watchlist plots and the single chart use their own saved candle depth',asy
           turnover24h:'9000000',trades24h:1900,priceChange24h:2,natr5m:1.1,volatility24h:3},
       ]});
       case '/api/chart': {
+        if(!url.searchParams.has('before')&&Number(url.searchParams.get('limit'))>3)requestedDepths.push(Number(url.searchParams.get('limit')));
         const frame=url.searchParams.get('frame') as ChartFrame;
         const days=Number(url.searchParams.get('days')??30);
         const limit=Math.min(Number(url.searchParams.get('limit')),Math.floor(days*86_400_000/frameMs(frame)));
@@ -134,15 +135,26 @@ test('watchlist plots and the single chart use their own saved candle depth',asy
   const sections=page.getByRole('navigation',{name:'Разделы настроек'});
   await sections.getByRole('button',{name:'Графики',exact:true}).click();
   await expect(sections.getByRole('button',{name:'Список наблюдения',exact:true})).toHaveCount(0);
-  await expect(page.getByRole('spinbutton',{name:'В скринере'})).toHaveValue('180');
-  const depth=page.getByRole('spinbutton',{name:'В расширенных графиках'});
+  await expect(page.getByRole('dialog',{name:'Настройки'}).getByRole('spinbutton')).toHaveCount(1);
+  const depth=page.getByRole('spinbutton',{name:'На всех графиках'});
   await expect(depth).toHaveValue('250');
+  requestedDepths.length=0;
   await depth.fill('120');
   await page.getByRole('button',{name:'Сохранить настройки',exact:true}).click();
   await expect(page.locator('.settings-actions').getByRole('status')).toContainText('Сохранена версия 2');
-  expect(settings.value).toMatchObject({watchlistChartDepth:120,screenerChartDepth:180,chartDepth:200});
+  expect(settings.value).toMatchObject({watchlistChartDepth:120,screenerChartDepth:120,chartDepth:200});
   await page.getByRole('dialog',{name:'Настройки'}).getByRole('button',{name:'Закрыть',exact:true}).click();
   await checkWatchlist(120);
+  expect(new Set(requestedDepths)).toEqual(new Set([120]));
+  await single.getByRole('button',{name:'Закрыть',exact:true}).click();
+  await nav.getByRole('button',{name:'Сетка',exact:true}).click();
+  const market=page.getByTestId('market-grid-card').filter({hasText:'BTCUSDT'}).first();
+  await expect.poll(()=>candleCount(market)).toBe(120);
+  await market.getByRole('button',{name:'Расширенный график',exact:true}).click();
+  const expanded=page.getByRole('dialog',{name:'Расширенный график инструмента'});
+  for(const frame of frames)
+    await expect.poll(()=>candleCount(expanded.getByRole('region',{name:frame,exact:true}))).toBe(120);
+  await expanded.getByRole('button',{name:'Закрыть',exact:true}).click();
   await page.reload();
   await checkWatchlist(120);
   await single.getByRole('button',{name:'Закрыть',exact:true}).click();
