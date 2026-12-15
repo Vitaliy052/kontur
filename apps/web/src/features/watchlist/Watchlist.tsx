@@ -1,12 +1,19 @@
+import {CoinGlassLink} from '../chart/CoinGlassLink.tsx';
+import {withTimeout} from '../../request-signal.ts';
+import {exchanges,exchangeNames,instrumentExchange} from '../../../../../packages/contracts/src/exchanges.ts';
+import {useVisibleEffect} from '../../visible-effect.ts';
+import {storage} from '../../storage.ts';
 import {useEffect,useId,useMemo,useRef,useState} from 'react';
+import {instrumentSchema} from '../../../../../packages/contracts/src/market.ts';
 import type {Exchange,WatchlistRow} from '../../../../../packages/contracts/src/market.ts';
 import {normalizeSymbolQuery} from '../../../../../packages/contracts/src/symbols.ts';
 import {CopyTicker} from '../../components/CopyTicker.tsx';
-import {chartFrames} from '../../../../../packages/contracts/src/time.ts';
+import {LayoutEditor,useLayout} from '../chart/Layouts.tsx';
 import type {ChartFrame} from '../../../../../packages/contracts/src/time.ts';
-import type {Chart} from '../../../../../packages/contracts/src/wire.ts';
-import {api} from '../../api.ts';
-import {ChartOptionPicker} from '../chart/ChartOptionPicker.tsx';
+import type {ChartCache} from '../chart/chart-cache.ts';
+import {LiveChart} from '../chart/LiveChart.tsx';
+import {api,instrumentQuote} from '../../api.ts';
+import {FavoriteButton,Flag,removeInactive,useFavorites} from './Favorites.tsx';
 import {InstrumentPlots} from '../chart/InstrumentPlots.tsx';
 import {CardMetrics} from '../screener/CardMetrics.tsx';
 import {attentionFields,attentionKey,isAttentionDim,readAttention,validAttentionThreshold} from './watchlist-attention.ts';
@@ -22,49 +29,21 @@ const columns=[
 type Column='favorites'|(typeof columns)[number][0];
 const metrics=['priceChange24h','turnover24h','trades24h','volatility24h','natr5m'] as const;
 const filterLabels={priceChange24h:'Изменение от, %',turnover24h:'Объём 24 ч от, USDT',trades24h:'Сделок от',volatility24h:'Волатильность от, %',natr5m:'NATR от, %'};
-const rowLimit=60;
+const pageSize=60;
 const empty:WatchlistRow[]=[];
 const decimal=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
 const signed=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2,signDisplay:'exceptZero'});
 const compact=new Intl.NumberFormat('ru-RU',{notation:'compact',maximumFractionDigits:1});
-const layoutKey='kontur.watch.chartLayout';
-const defaultFrames:readonly ChartFrame[]=['1m','5m','15m','1h'];
-const chartCounts=['1 график','2 графика','3 графика','4 графика']
-  .map((label,index)=>({value:index+1,label,shortLabel:String(index+1)}));
-
-function readChartLayout():{count:number;frames:ChartFrame[]} {
-  try{
-    const saved=JSON.parse(localStorage.getItem(layoutKey)??'null') as {count?:unknown;frames?:unknown}|null;
-    const count=chartCounts.find(option=>option.value===saved?.count)?.value??defaultFrames.length;
-    const frames=Array.isArray(saved?.frames)?saved.frames:[];
-    return {count,frames:defaultFrames.map((frame,index)=>
-      chartFrames.find(choice=>choice===frames[index])??frame)};
-  }catch{return {count:defaultFrames.length,frames:[...defaultFrames]};}
-}
-
-function readFavorites():string[] {
-  try{
-    const saved:unknown=JSON.parse(localStorage.getItem('kontur.watch.favorites')??'[]');
-    return Array.isArray(saved)?saved.filter((value):value is string=>typeof value==='string'):[];
-  }catch{return [];}
-}
 const percent=(value:number|null)=>value==null?'—':decimal.format(value)+'%';
 
-function Flag() {
-  return <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
-    <path className="watch-flag-banner" d="M4 2.5h8.5l-2 3 2 3H4" stroke="currentColor" strokeWidth="1.25" strokeLinejoin="round"/>
-    <path d="M4 2.5V14" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round"/>
-  </svg>;
-}
-
-export function Watchlist({selected,onSelect,chart,onOpen,initialDepth}:{
-  selected:string;onSelect:(id:string)=>void;chart?:Chart;onOpen:(id:string,frame:ChartFrame)=>void;initialDepth:number;
+export function Watchlist({selected,onSelect,charts,onOpen,initialDepth}:{
+  selected:string;onSelect:(id:string)=>void;charts:ChartCache;onOpen:(id:string,frame:ChartFrame,ids:string[])=>void;initialDepth:number;
 }) {
-  const [exchange,setExchange]=useState<Exchange>(()=>selected.startsWith('bybit:')?'bybit':'binance');
+  const [exchange,setExchange]=useState<Exchange>(()=>instrumentExchange(selected)??exchanges[0]);
   const [snapshot,setSnapshot]=useState<{exchange:Exchange;rows:WatchlistRow[]}>();
   const [query,setQuery]=useState('');
-  const [favorites,setFavorites]=useState(readFavorites);
-  const [layout,setLayout]=useState(readChartLayout);
+  const favorites=useFavorites();
+  const {frames}=useLayout();
   const [attention,setAttention]=useState(readAttention);
   const settingsId=useId(),settingsPanel=useRef<HTMLDivElement>(null);
   const [settingsOpen,setSettingsOpen]=useState(false);
@@ -72,15 +51,41 @@ export function Watchlist({selected,onSelect,chart,onOpen,initialDepth}:{
     attentionFields.map(({key})=>[key,String(attention.thresholds[key])])));
   const marked=useMemo(()=>new Set(favorites),[favorites]);
   const [onlyFavorites,setOnlyFavorites]=useState(false);
-  const [sort,setSort]=useState({column:'natr5m' as Column,asc:false});
+  const [sort,setSort]=useState<{column:Column;asc:boolean}>(()=>({column:marked.has(selected)?'favorites':'natr5m',asc:false}));
   const [minimum,setMinimum]=useState<Partial<Record<(typeof metrics)[number],string>>>({});
   const [error,setError]=useState('');
   const [copyStatus,setCopyStatus]=useState<{id:string;message:string}>();
   const priority=useRef<string[]>([]);
   const list=useRef<HTMLDivElement>(null);
+  const [limit,setLimit]=useState(pageSize);
   const [offset,setOffset]=useState(0);
   const rows=snapshot?.exchange===exchange?snapshot.rows:empty;
   const current=rows.find(row=>row.id===selected);
+  // Absence from the unfiltered catalogue only triggers a check. Only the server can confirm a delisting.
+  const missing=useMemo(()=>{
+    if(!rows.length)return '';
+    const live=new Set(rows.map(row=>row.id));
+    return favorites.filter(id=>id.startsWith(exchange+':')&&!live.has(id)&&instrumentSchema.safeParse(id).success).join(',');
+  },[rows,exchange,favorites]);
+  useVisibleEffect(()=>{
+    if(!missing)return;
+    const controller=new AbortController();
+    const {signal}=controller;
+    async function check(){
+      const inactive=new Set<string>();
+      for(const id of missing.split(',')){
+        if(signal.aborted)return;
+        try{
+          const quote=await instrumentQuote(id,withTimeout(signal,10_000));
+          if(quote.id===id&&quote.status==='inactive')inactive.add(id);
+        }catch{/* Leave unconfirmed favorites alone. */}
+      }
+      if(signal.aborted||!inactive.size)return;
+      removeInactive(inactive);
+    }
+    void check();
+    return ()=>controller.abort();
+  },[missing]);
   const candidates=useMemo(()=>rows.filter(row=>row.symbol.includes(query)&&(!onlyFavorites||marked.has(row.id))&&
     metrics.every(key=>key==='natr5m'||!minimum[key]||row[key]!=null&&Number(row[key])>=Number(minimum[key]))),
   [rows,query,onlyFavorites,marked,minimum]);
@@ -93,12 +98,12 @@ export function Watchlist({selected,onSelect,chart,onOpen,initialDepth}:{
       const x=a[column],y=b[column];
       if(x===null||y===null) return x===y?0:x===null?1:-1;
       return direction*(typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y)));
-    }).slice(0,rowLimit);
+    });
   },[candidates,sort,minimum.natr5m,marked]);
   const uncalculated=minimum.natr5m?candidates.filter(row=>row.natr5m===null).slice(0,5):[];
   priority.current=[...new Set([selected,...visible.slice(offset,offset+16).map(row=>row.id),...uncalculated.map(row=>row.id)]
     .filter(Boolean))].slice(0,18);
-  useEffect(()=>{
+  useVisibleEffect(()=>{
     const controller=new AbortController();
     let timer:ReturnType<typeof setTimeout>;
     async function load() {
@@ -118,11 +123,9 @@ export function Watchlist({selected,onSelect,chart,onOpen,initialDepth}:{
   useEffect(()=>{
     if(!current&&visible.length) onSelect(visible[0].id);
   },[current,visible,onSelect]);
+
   useEffect(()=>{
-    try{localStorage.setItem(layoutKey,JSON.stringify(layout));}catch{/* Keep the current layout if browser storage is unavailable. */}
-  },[layout]);
-  useEffect(()=>{
-    try{localStorage.setItem(attentionKey,JSON.stringify(attention));}catch{/* Keep brightness preferences in memory if storage is unavailable. */}
+    storage.setItem(attentionKey,JSON.stringify(attention));
   },[attention]);
   useEffect(()=>{
     if(!copyStatus) return;
@@ -140,33 +143,28 @@ export function Watchlist({selected,onSelect,chart,onOpen,initialDepth}:{
   function scrollTop() {
     if(list.current) list.current.scrollTop=0;
     setOffset(0);
-  }
-  function toggleFavorite(id:string) {
-    const next=favorites.includes(id)?favorites.filter(value=>value!==id):[...favorites,id];
-    setFavorites(next);
-    localStorage.setItem('kontur.watch.favorites',JSON.stringify(next));
+    setLimit(pageSize);
   }
   return <section className="watchlist" aria-label="Список наблюдения">
     <div className="watch-main">
       <div className="watch-heading">
         <h1>{current?<button className="ticker watch-copy-ticker" type="button" data-tooltip="Копировать тикер"
           onClick={()=>void copyTicker(current)}>{current.symbol}<span aria-hidden="true">⧉</span></button>:'Список наблюдения'}</h1>
-        {current&&<span className="exchange">{current.exchange==='binance'?'Binance':'Bybit'}</span>}
+        {current&&<span className="exchange">{exchangeNames[current.exchange]}</span>}
         {current&&<CardMetrics key={current.id} id={current.id} placement="header"/>}
         <span className="watch-copy-status" role="status">{copyStatus&&copyStatus.id===current?.id?copyStatus.message:''}</span>
-        <ChartOptionPicker label="Количество графиков" value={layout.count} options={chartCounts} end
-          onChange={count=>setLayout(previous=>({...previous,count}))}/>
+        {current&&<CoinGlassLink id={current.id}/>}
       </div>
-      {current?<InstrumentPlots key={current.id} id={current.id} chart={chart} onOpen={onOpen} initialDepth={initialDepth}
-        frames={layout.frames.slice(0,layout.count)} onFrameChange={(index,frame)=>setLayout(previous=>({...previous,
-          frames:previous.frames.map((saved,slot)=>slot===index?frame:saved)}))}/>:
+      {current?<LiveChart cache={charts} id={current.id}>{chart=>
+        <InstrumentPlots key={current.id} id={current.id} chart={chart} onOpen={(id,frame)=>onOpen(id,frame,visible.map(v=>v.id))} initialDepth={initialDepth}
+        target="watch"/>}</LiveChart>:
         <div className="watch-placeholder">{snapshot?.exchange===exchange?'Выбери инструмент в списке':'Загружаю инструменты…'}</div>}
     </div>
     <aside className="watch-sidebar">
       <header><h2>Список наблюдения</h2>
         <div className="watch-sidebar-actions"><div className="segment watch-exchanges" role="group" aria-label="Биржа списка наблюдения">
-          {(['binance','bybit'] as const).map(venue=><button type="button" key={venue} aria-pressed={exchange===venue}
-            onClick={()=>{setExchange(venue);scrollTop();}}>{venue==='binance'?'Binance':'Bybit'}</button>)}
+          {exchanges.map(venue=><button type="button" key={venue} aria-pressed={exchange===venue}
+            onClick={()=>{setExchange(venue);scrollTop();}}>{exchangeNames[venue]}</button>)}
         </div><button type="button" className="watch-settings-toggle" aria-label="Настройки списка наблюдения"
           data-tooltip="Настройки списка наблюдения" popoverTarget={settingsId} aria-expanded={settingsOpen}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m9 3-.7 2.4-2.1 1L4 6l-2 3.5 1.8 1.7v2L2 15l2 3.5 2.2-.4 2.1 1L9 21h4l.7-2 2.1-1 2.2.4 2-3.5-1.8-1.7v-2L20 9.5 18 6l-2.2.4-2.1-1L13 3Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round"/><circle cx="11" cy="12" r="3" stroke="currentColor" strokeWidth="1.5"/></svg>
@@ -175,6 +173,11 @@ export function Watchlist({selected,onSelect,chart,onOpen,initialDepth}:{
       <div ref={settingsPanel} id={settingsId} popover="auto" role="dialog" aria-label="Параметры списка наблюдения"
         className="watch-settings-panel" onToggle={event=>setSettingsOpen(event.currentTarget.matches(':popover-open'))}>
         <div className="watch-settings-heading"><strong>Настройки списка</strong><button type="button" aria-label="Закрыть настройки списка" data-tooltip="Закрыть" onClick={()=>settingsPanel.current?.hidePopover()}>×</button></div>
+        <details className="watch-layout-settings">
+          <summary>Сетка графиков <span>{frames.length} · {frames.join('  ')}</span></summary>
+          <p>Эта сетка применяется и в мульти-ТФ во всех разделах.</p>
+          <LayoutEditor compact/>
+        </details>
         <section className="watch-thresholds">
           <h3>Фильтры по показателям</h3>
           <div>{metrics.map(key=><label key={key}>{filterLabels[key]}
@@ -218,10 +221,13 @@ export function Watchlist({selected,onSelect,chart,onOpen,initialDepth}:{
               setSort({column:id,asc:sort.column===id?!sort.asc:id==='symbol'});scrollTop();
             }}>{label}{sort.column===id&&<span aria-hidden="true">{sort.asc?' ↑':' ↓'}</span>}</button>
           </th>)}</tr></thead>
-          <tbody>{visible.map(row=><tr key={row.id} className={row.id===selected?'selected':''} onClick={()=>onSelect(row.id)}>
-            <td className="watch-flag-cell"><button className="watch-flag"
-              aria-label={(marked.has(row.id)?'Снять флажок ':'Отметить флажком ')+row.symbol}
-              aria-pressed={marked.has(row.id)} onClick={e=>{e.stopPropagation();toggleFavorite(row.id);}}><Flag/></button></td>
+          <tbody>{visible.slice(0,limit).map(row=><tr key={row.id} tabIndex={0} aria-selected={row.id===selected}
+            className={row.id===selected?'selected':''} onClick={()=>onSelect(row.id)} onKeyDown={event=>{
+              if(event.target!==event.currentTarget||!['Enter',' '].includes(event.key)) return;
+              event.preventDefault();
+              onSelect(row.id);
+            }}>
+            <td className="watch-flag-cell"><FavoriteButton id={row.id}/></td>
             <td><CopyTicker symbol={row.symbol} className="watch-ticker" aria-current={row.id===selected?'true':undefined}>{row.symbol.replace(/USDT$/,'')}</CopyTicker></td>
             <td className={[
               row.priceChange24h==null||row.priceChange24h===0?'':row.priceChange24h>0?'positive':'negative',
@@ -234,6 +240,10 @@ export function Watchlist({selected,onSelect,chart,onOpen,initialDepth}:{
             <td className={isAttentionDim(attention,'natr5m',row.natr5m)?'attention-dim':''}>{percent(row.natr5m)}</td>
           </tr>)}</tbody>
         </table>
+        {visible.length>limit&&<button type="button" className="watch-more" onClick={()=>{
+          setLimit(previous=>previous+pageSize);
+          requestAnimationFrame(()=>list.current?.querySelectorAll<HTMLTableRowElement>('tbody tr')[limit]?.focus());
+        }}>Показать ещё {Math.min(pageSize,visible.length-limit)} · всего {visible.length}</button>}
         {!visible.length&&<p className="watch-empty">{snapshot?.exchange!==exchange?'Загрузка…':'Монет по этому фильтру нет'}</p>}
       </div>
     </aside>

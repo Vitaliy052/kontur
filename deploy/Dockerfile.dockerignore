@@ -11,6 +11,8 @@
 !apps/web/
 !apps/web/package.json
 !apps/web/index.html
+!apps/web/public/
+!apps/web/public/theme-init.js
 !apps/web/src/
 !apps/web/src/**
 !packages/
@@ -19,11 +21,9 @@
 !packages/contracts/src/
 !packages/contracts/src/**
 !db/
+!db/app-grants.sql
 !db/migrations/
 !db/migrations/**
-!tools/
-!tools/replay/
-!tools/replay/**
 **/.env
 **/.env.*
 **/node_modules

@@ -3,7 +3,7 @@ import {bucket} from '../../../../../packages/contracts/src/market.ts';
 import {frameBucket,type ChartFrame} from '../../../../../packages/contracts/src/time.ts';
 import type {OiPoint} from '../../../../../packages/contracts/src/wire.ts';
 import type {Adapter,OiPeriod,Stream} from '../adapter.ts';
-import {RestClient} from '../rest.ts';
+import {RestClient,type ChartRequest} from '../rest.ts';
 import {batches,openSocket} from '../socket.ts';
 import {bybitBars,bybitCatalog,bybitFunding,bybitMessages,bybitOiHistory} from './normalize.ts';
 
@@ -24,17 +24,17 @@ export function bybitAdapter(config=bybitTransport):Adapter & {
   loadOiHistory(symbol:string,before:number,limit:number,signal:AbortSignal,period?:OiPeriod):Promise<OiPoint[]>;
 } {
   const rest=new RestClient(config.rest,config.weightPerMin);
-  async function market(path:string,query:Record<string,string>,signal:AbortSignal) {
+  async function market(path:string,query:Record<string,string>,signal:AbortSignal,request?:ChartRequest) {
     const params=new URLSearchParams({category:'linear',...query});
-    const raw=await rest.get<unknown>('/v5/market/'+path+'?'+params,1,signal);
+    const raw=await rest.get<unknown>('/v5/market/'+path+'?'+params,1,signal,request);
     const response=envelope.parse(raw);
     if(response.retCode!==0) throw Error('Bybit REST '+response.retCode+' · '+path+' · '+response.retMsg);
     return {...linearList.parse(response.result),time:response.time};
   }
-  async function loadKlines(symbol:string,before:number,limit:number,signal:AbortSignal,frame:ChartFrame) {
+  async function loadKlines(symbol:string,before:number,limit:number,signal:AbortSignal,frame:ChartFrame,request?:ChartRequest) {
     const page=await market('kline',{
       symbol,interval:klineIntervals[frame],end:String(before-1),limit:String(Math.min(1000,limit)),
-    },signal);
+    },signal,request);
     if(page.symbol!==symbol) throw Error('Bybit вернул свечи другого инструмента');
     return page;
   }
@@ -44,7 +44,7 @@ export function bybitAdapter(config=bybitTransport):Adapter & {
     async loadFunding(signal) {
       return bybitFunding((await market('tickers',{},signal)).list);
     },
-    async loadUniverse(signal) {
+    async loadUniverse(signal,onDiscard) {
       const rows:unknown[]=[];
       const cursors=new Set<string>();
       const query:Record<string,string>={limit:'500'};
@@ -57,7 +57,9 @@ export function bybitAdapter(config=bybitTransport):Adapter & {
         cursors.add(query.cursor);
       }
       const tickers=await market('tickers',{},signal);
-      return bybitCatalog(rows,tickers.list,Date.now());
+      const items=bybitCatalog(rows,tickers.list,Date.now());
+      if(items.length<rows.length) onDiscard?.(rows.length-items.length,rows.length);
+      return items;
     },
     async loadHistory(symbol,before,limit,signal) {
       const cutoff=bucket(before);
@@ -65,11 +67,11 @@ export function bybitAdapter(config=bybitTransport):Adapter & {
       const page=await loadKlines(symbol,cutoff,limit,signal,'3m');
       return bybitBars(page.list,Math.min(before,page.time??before)).slice(-limit);
     },
-    async loadChartBars(symbol,before,limit,signal,frame) {
+    async loadChartBars(symbol,before,limit,signal,frame,request={}) {
       const cutoff=frameBucket(before,frame);
       if(cutoff<=0||limit<1) return [];
       const observedAt=Date.now();
-      const page=await loadKlines(symbol,cutoff,limit,signal,frame);
+      const page=await loadKlines(symbol,cutoff,limit,signal,frame,request);
       return bybitBars(page.list,cutoff,frame,page.time??observedAt).slice(-limit);
     },
     async loadOiHistory(symbol,before,limit,signal,period='5m') {
@@ -88,7 +90,7 @@ export function bybitAdapter(config=bybitTransport):Adapter & {
       }
       return [...points.values()].sort((a,b)=>a.time-b.time).slice(-limit);
     },
-    subscribe(symbols,onEvent,signal) {
+    subscribe(symbols,onEvent,signal,_scoped,onBadFrame) {
       if(!symbols.length) throw Error('У Bybit нет инструментов для подписки');
       const streams=batches([...new Set(symbols)],config.symbolsPerSocket).map(symbolBatch=>{
         // Keep all topics on each socket within Bybit's total args length limit.
@@ -96,7 +98,7 @@ export function bybitAdapter(config=bybitTransport):Adapter & {
         const commands=batches(topics,config.subscriptionBatch).map((args,i)=>({op:'subscribe',req_id:String(i+1),args}));
         const waiting=new Set(commands.map(command=>command.req_id));
         return openSocket({
-          url:config.ws,commands,heartbeat:{op:'ping'},rotationMs:config.rotationMs,freshMs:config.freshMs,
+          url:config.ws,commands,heartbeat:{op:'ping'},rotationMs:config.rotationMs,freshMs:config.freshMs,onBadFrame,
           process:bybitMessages(new Set(symbolBatch),waiting,onEvent),
         },signal);
       });

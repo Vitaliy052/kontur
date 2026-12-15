@@ -1,3 +1,4 @@
+import {exchangeName} from '../../../../../packages/contracts/src/exchanges.ts';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import type {RuleId} from '../../../../../packages/contracts/src/settings.ts';
 import type {Signal} from '../../../../../packages/contracts/src/wire.ts';
@@ -10,10 +11,10 @@ import {VolumeSlider} from '../../components/VolumeSlider.tsx';
 const colors={amber:'Янтарь',mint:'Мята',sky:'Небо',lilac:'Сирень'} as const;
 type Color=keyof typeof colors;
 type Sound=NotificationSound;
-type Preferences={sound:Sound|'off';color:Color;volume:number;muted:boolean};
+type Preferences={sound:Sound|'off';color:Color;volume:number;muted:boolean;desktop:boolean};
 type Highlight={seq:number;startedAt:number};
 const storageKey='kontur.signalAlerts';
-const defaults:Preferences={sound:'double',color:'amber',volume:1,muted:false};
+const defaults:Preferences={sound:'double',color:'amber',volume:1,muted:false,desktop:false};
 const highlightMs=7000;
 const soundInterval=600;
 
@@ -24,10 +25,22 @@ function readPreferences():Preferences {
     return {sound:typeof sound==='string'&&(sound==='off'||Object.hasOwn(sounds,sound))?sound:defaults.sound,
       color:typeof color==='string'&&Object.hasOwn(colors,color)?color:defaults.color,
       volume:typeof value?.volume==='number'&&Number.isFinite(value.volume)?Math.max(0,Math.min(1,value.volume)):defaults.volume,
-      muted:value?.muted===true};
+      muted:value?.muted===true,desktop:value?.desktop===true};
   }catch{return defaults;}
 }
 
+
+function notify(signal:Signal) {
+  try {
+    if(typeof Notification==='undefined'||Notification.permission!=='granted')return;
+    const [,,symbol]=signal.instrumentId.split(':');
+    const notification=new Notification(symbol+' · '+ruleLabels[signal.ruleId],{
+      body:'Контур · '+exchangeName(signal.instrumentId),
+      tag:'kontur-'+signal.instrumentId+'-'+signal.ruleId,silent:true,
+    });
+    notification.onclick=()=>{window.focus();notification.close();};
+  }catch{/* Some browsers only support notifications from a service worker. */}
+}
 
 export function useSignalAlerts(visible:string[],active:boolean,hiddenRules:ReadonlySet<RuleId>,background=false,exchange='all') {
   const [preferences,setPreferences]=useState(readPreferences);
@@ -93,9 +106,10 @@ export function useSignalAlerts(visible:string[],active:boolean,hiddenRules:Read
     pending.current=[];
     if(!background) setNotifications(prior=>prior.length?[]:prior);
     if(!arrivals.length) return;
+    const hits=arrivals.filter(signal=>!hiddenRules.has(signal.ruleId)&&
+      (exchange==='all'||signal.instrumentId.startsWith(exchange+':')));
+    if(preferences.desktop&&document.hidden&&(background||active))hits.forEach(notify);
     if(background) {
-      const hits=arrivals.filter(signal=>!hiddenRules.has(signal.ruleId)&&
-        (exchange==='all'||signal.instrumentId.startsWith(exchange+':')));
       if(hits.length) {
         setNotifications(prior=>[...prior,...hits].slice(-3));
         sound();
@@ -104,10 +118,10 @@ export function useSignalAlerts(visible:string[],active:boolean,hiddenRules:Read
     }
     if(!active) return;
     const shown=new Set(visible);
-    const hits=arrivals.filter(signal=>shown.has(signal.instrumentId)&&!hiddenRules.has(signal.ruleId));
-    if(!hits.length) return;
-    highlight(hits.map(s=>s.instrumentId),hits[hits.length-1].seq);
-  },[active,background,exchange,hiddenRules,highlight,sound,visible]);
+    const shownHits=hits.filter(signal=>shown.has(signal.instrumentId));
+    if(!shownHits.length) return;
+    highlight(shownHits.map(s=>s.instrumentId),shownHits[shownHits.length-1].seq);
+  },[active,background,exchange,hiddenRules,highlight,sound,visible,preferences.desktop]);
 
   useEffect(()=>{
     if(!highlights.size) return;
@@ -164,9 +178,32 @@ const candleHeights=[12,17,15,27,22,33,28,38,32,49,41,50];
 export function SignalAlertSettings({alerts}:{alerts:SignalAlerts}) {
   const {preferences,setPreferences,preview}=alerts;
   const [previewError,setPreviewError]=useState(false);
+  const supported=typeof Notification!=='undefined';
+  const [permission,setPermission]=useState(()=>supported?Notification.permission:undefined);
+  const [requesting,setRequesting]=useState(false);
+  const [permissionError,setPermissionError]=useState(false);
+  async function toggleDesktop(enabled:boolean){
+    setPermissionError(false);
+    if(enabled&&Notification.permission!=='granted'){
+      setRequesting(true);
+      try{
+        const result=await Notification.requestPermission();
+        setPermission(result);
+        if(result!=='granted'){setPermissionError(true);return;}
+      }catch{setPermissionError(true);return;}
+      finally{setRequesting(false);}
+    }
+    setPreferences(prev=>({...prev,desktop:enabled}));
+  }
   return <section className="settings-block signal-alert-settings" aria-labelledby="signal-alert-title">
     <div className="section-title"><h2 id="signal-alert-title">Уведомления скринера</h2></div>
-    <p>На других вкладках новый сигнал появляется справа снизу со звуком. Нажмите на уведомление, чтобы открыть скринер.</p>
+    <p>В других разделах «Контура» новые сигналы появляются справа внизу. Нажмите на уведомление, чтобы открыть скринер.</p>
+    <label><input type="checkbox" checked={preferences.desktop&&permission==='granted'}
+      disabled={!supported||requesting||permission==='denied'} onChange={event=>void toggleDesktop(event.target.checked)}/>
+      Системные уведомления, когда вкладка скрыта</label>
+    {!supported?<p role="status">Браузер не поддерживает уведомления на этой странице.</p>:
+      permission==='denied'?<p role="status">Разрешите уведомления в настройках сайта в браузере.</p>:
+      permissionError?<p role="status">Браузер не дал разрешение на уведомления.</p>:null}
     <div className="signal-alert-controls">
       <div className="fields"><label>Звуковой сигнал
         <select value={preferences.sound} onChange={event=>{

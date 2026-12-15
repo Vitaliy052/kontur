@@ -1,11 +1,15 @@
 import {expect,test} from '@playwright/test';
 import {profile} from '../../packages/contracts/src/profile.ts';
+import type {Chart} from '../../packages/contracts/src/wire.ts';
 
 const id='binance:usdt-perp:RETRYUSDT';
 const snapshot={cursor:7,settings:{version:1,effectiveAt:Date.now(),value:profile},
   workspace:{version:1,value:{pins:[id],size:4,exchanges:['binance','bybit']}},signals:[],sources:{}};
+const chart:Chart={instrumentId:id,bars:[],signals:[],oi:[],liq:[],status:'Наблюдение',history:{nextBefore:null}};
 
 test('recovers bootstrap after a transient failure and starts the feed at the recovered cursor',async({page})=>{
+  const pageErrors:string[]=[];
+  page.on('pageerror',error=>pageErrors.push(error.message));
   let attempts=0;
   const subscriptions:number[]=[];
   await page.routeWebSocket('**/ws',socket=>socket.onMessage(raw=>{
@@ -17,6 +21,7 @@ test('recovers bootstrap after a transient failure and starts the feed at the re
       case '/api/session':return route.fulfill({json:{csrf:'test'}});
       case '/api/bootstrap':return ++attempts===1?route.fulfill({status:503,json:{error:'Временно недоступен'}}):
         route.fulfill({json:snapshot});
+      case '/api/chart':return route.fulfill({json:chart});
       default:return route.fulfill({json:[]});
     }
   });
@@ -26,6 +31,7 @@ test('recovers bootstrap after a transient failure and starts the feed at the re
   await expect.poll(()=>subscriptions).toEqual([7]);
   expect(attempts).toBe(2);
   await expect(page.getByRole('alert')).toHaveCount(0);
+  expect(pageErrors).toEqual([]);
 });
 
 test('expired bootstrap session returns to login without retrying',async({page})=>{

@@ -71,3 +71,22 @@ it('projects the last trade into its native timeframe without copying 3m volume'
   const closed=[bar(day,'2'),bar(from,'3')];
   expect(projectLiveBars(closed,quote,'5m')).toBe(closed);
 });
+
+it('does not replace a newer native trade with an older quote in the same candle',()=>{
+  const native={...bar(day,'109',false),lastTradeAt:day+50_000};
+  expect(projectLiveBars([native],{at:day+10_000,price:'101'},'1m')).toEqual([native]);
+});
+
+it('uses the native observation watermark when the exchange omits exact trade times',()=>{
+  const native=bar(day,'109',false);
+  expect(projectLiveBars([native],{at:day+10_000,price:'101'},'1m',undefined,day+50_000)).toEqual([native]);
+  expect(projectLiveBars([native],{at:day+50_000,price:'101'},'1m',undefined,day+50_000)).toEqual([native]);
+});
+
+it('still projects quotes newer than the native candle observation',()=>{
+  const native=bar(day,'109',false);
+  expect(projectLiveBars([native],{at:day+55_000,price:'111'},'1m',undefined,day+50_000).at(-1))
+    .toMatchObject({close:'111',high:'111',low:'1'});
+  expect(projectLiveBars([native],{at:day+65_000,price:'112'},'1m',undefined,day+50_000).at(-1))
+    .toMatchObject({openAt:day+60_000,close:'112',turnover:'0',quality:'partial'});
+});

@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {listingFetch} from '../exchanges/rest.ts';
 import {isBybitListingTitle,normalizeBybit,normalizeBybitIndex,officialAnnouncementUrl} from './normalize.ts';
 import type {ImportResult} from './normalize.ts';
 
@@ -20,7 +21,7 @@ export type BybitImport=ImportResult&{articleUnavailable?:boolean};
 type IndexItem=z.infer<typeof indexSchema>['result']['list'][number];
 
 async function request(url:URL|string,signal:AbortSignal,fetcher:typeof fetch,limit:number) {
-  const response=await fetcher(url,{signal:AbortSignal.any([signal,AbortSignal.timeout(10_000)]),redirect:'error'});
+  const response=await listingFetch(url,{signal:AbortSignal.any([signal,AbortSignal.timeout(10_000)]),redirect:'error'},fetcher);
   if(!response.ok||!response.body) {
     await response.body?.cancel();
     throw Error('Bybit HTTP '+response.status);

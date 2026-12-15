@@ -18,5 +18,5 @@ export const profile:Settings = {
   oi:{enabled:true,windowSec:900,referenceAgeSec:90,maxAgeSec:90,basisSec:18000,percent:'4',minimum:'100000',multiplier:'0',cooldownSec:300},
   liq:{enabled:true,windowSec:180,minimum:'15000',oiPercent:'0.2',rangeSec:300,rangePercent:'2',cooldownSec:300},
   pump:{enabled:true,windowSec:3600,percent:'30',volumeMultiplier:'3',oiPercent:'3',minimum:'100000',
-    recheckSec:60,trackingSec:3600,retracePercent:'30',cooldownSec:1800},
+    trackingSec:3600,retracePercent:'30',cooldownSec:1800},
 };

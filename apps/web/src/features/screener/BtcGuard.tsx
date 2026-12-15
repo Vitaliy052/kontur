@@ -1,19 +1,21 @@
-import {useEffect,useState} from 'react';
+import {withTimeout} from '../../request-signal.ts';
+import {exchanges,exchangeNames} from '../../../../../packages/contracts/src/exchanges.ts';
+import {useVisibleEffect} from '../../visible-effect.ts';
+import {useState} from 'react';
 import {api} from '../../api.ts';
 import {defaultBtcGuard} from '../../../../../packages/contracts/src/btc-guard-defaults.ts';
 import type {BtcGuardConfig,BtcGuardStatus} from '../../../../../packages/contracts/src/btc-guard.ts';
 
-const names={binance:'Binance',bybit:'Bybit'} as const;
 const labels={disabled:'Выключена',warming:'Накапливаю опору BTC',ready:'Готова',paused:'Пауза сигналов альткоинов',unavailable:'Нет свежих данных BTC'};
 const percent=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2,signDisplay:'exceptZero'});
 export function BtcGuardIndicator({revision}:{revision?:number}) {
   const [status,setStatus]=useState<BtcGuardStatus>(),[failed,setFailed]=useState(false);
-  useEffect(()=>{
+  useVisibleEffect(()=>{
     const controller=new AbortController();let timer:ReturnType<typeof setTimeout>;
     async function refresh(){
       try{
-        const next=await api<BtcGuardStatus>('btc-guard',{signal:AbortSignal.any([controller.signal,AbortSignal.timeout(5000)])});
-        if(!controller.signal.aborted&&next?.config&&next?.exchanges?.binance&&next.exchanges.bybit){setStatus(next);setFailed(false);}
+        const next=await api<BtcGuardStatus>('btc-guard',{signal:withTimeout(controller.signal,5000)});
+        if(!controller.signal.aborted&&next?.config&&exchanges.every(id=>next.exchanges?.[id])){setStatus(next);setFailed(false);}
       }catch{if(!controller.signal.aborted)setFailed(true);}
       finally{if(!controller.signal.aborted)timer=setTimeout(()=>void refresh(),3000);}
     }
@@ -28,9 +30,9 @@ export function BtcGuardIndicator({revision}:{revision?:number}) {
     <div role="status">
       {failed&&<p>Состояние защиты не обновлено. Последние сведения могут устареть.</p>}
       {status&&<><p>Порог ±{status.config.percent}% за {status.config.windowSec} с · пауза {status.config.pauseSec} с</p>
-        {(Object.keys(names) as (keyof typeof names)[]).map(exchange=>{
+        {exchanges.map(exchange=>{
           const row=status.exchanges[exchange];
-          return <p key={exchange}><strong>{names[exchange]}</strong> · {labels[row.state]}
+          return <p key={exchange}><strong>{exchangeNames[exchange]}</strong> · {labels[row.state]}
             {row.changePercent!==null?' · '+percent.format(row.changePercent)+'%':''}
             {row.pausedUntil?' · до '+new Date(row.pausedUntil).toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow'}):''}
             {' · пропущено '+row.suppressed}</p>;

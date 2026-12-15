@@ -1,6 +1,7 @@
 import {randomUUID,createHash} from 'node:crypto';
 import type {Pool,PoolClient} from 'pg';
 import type {Session} from '../api/app.ts';
+import {checkCatalogue} from '../market/universe.ts';
 import type {Bar,Exchange,Instrument} from '../../../../packages/contracts/src/market.ts';
 import type {RuleId,Settings,SettingsVersion,Workspace} from '../../../../packages/contracts/src/settings.ts';
 import {settingsSchema} from '../../../../packages/contracts/src/settings.ts';
@@ -67,6 +68,10 @@ export class Store {
   async deleteSession(token:string) {
     await this.pool.query('DELETE FROM sessions WHERE token_hash=$1',[token]);
   }
+  async deleteAllSessions() {
+    const result=await this.pool.query('DELETE FROM sessions');
+    return result.rowCount??0;
+  }
   async currentSettings():Promise<SettingsVersion> {
     const {rows:[row]}=await this.pool.query('SELECT * FROM settings_versions ORDER BY version DESC LIMIT 1');
     return {version:row.version,effectiveAt:Number(row.effective_at),value:storedSettingsSchema.parse(row.value)};
@@ -77,7 +82,7 @@ export class Store {
       const {rows:[row]}=await client.query('SELECT version FROM settings_versions ORDER BY version DESC LIMIT 1');
       if(row.version!==expected) return null;
       const version=expected+1;
-      await client.query('INSERT INTO settings_versions VALUES($1,$2,$3)',[version,effectiveAt,value]);
+      await client.query('INSERT INTO settings_versions(version,effective_at,value) VALUES($1,$2,$3)',[version,effectiveAt,value]);
       if(baselines.length) await client.query(`INSERT INTO detector_state(instrument_id,rule_id,active)
         SELECT id,rule,active FROM jsonb_to_recordset($1::jsonb) AS states(id text,rule text,active boolean)
         ON CONFLICT(instrument_id,rule_id) DO UPDATE SET active=excluded.active`,[JSON.stringify(baselines)]);
@@ -129,12 +134,6 @@ export class Store {
     const {rows:[row]}=await this.pool.query('SELECT seq FROM feed_counter');
     return Number(row.seq);
   }
-  async latest():Promise<{cursor:number;signals:Signal[]}> {
-    const {rows:[row]}=await this.pool.query(`SELECT (SELECT seq FROM feed_counter) AS seq,
-      COALESCE((SELECT jsonb_agg(value ORDER BY seq DESC) FROM
-        (SELECT DISTINCT ON(instrument_id) value,seq FROM signals ORDER BY instrument_id,seq DESC) picked),'[]') AS signals`);
-    return {cursor:Number(row.seq),signals:row.signals};
-  }
   async screenerSignals():Promise<{cursor:number;signals:Signal[];signalAlternatives:Signal[]}> {
     const {rows:[row]}=await this.pool.query(`SELECT (SELECT seq FROM feed_counter) AS seq,
       COALESCE((SELECT jsonb_agg(value ORDER BY seq DESC) FROM
@@ -163,13 +162,21 @@ export class Store {
     });
     return row&&{...row};
   }
-  async saveBars(instrumentId:string,bars:Bar[]) {
+  private barWrites=Promise.resolve();
+  async saveBars(instrumentId:string,bars:Bar[],retry=false) {
     if(!bars.length) return;
-    await this.pool.query(`INSERT INTO bars(instrument_id,open_at,value)
+    // Serialize the immutable payload with repairs and warm-up. Retry a
+    // failed live upsert before any newer correction can overtake it.
+    const payload=JSON.stringify(bars);
+    const write=()=>this.pool.query(`INSERT INTO bars(instrument_id,open_at,value)
       SELECT $1,(value->>'openAt')::bigint,value FROM jsonb_array_elements($2::jsonb) AS elements(value)
       ON CONFLICT(instrument_id,open_at) DO UPDATE SET value=excluded.value
       WHERE excluded.value->>'quality'='complete' OR bars.value->>'quality'='partial' OR
-      (excluded.value->>'quality'='corrected' AND (excluded.value->>'revision')::integer>(bars.value->>'revision')::integer)`,[instrumentId,JSON.stringify(bars)]);
+      (excluded.value->>'quality'='corrected' AND (excluded.value->>'revision')::integer>(bars.value->>'revision')::integer)`,[instrumentId,payload]);
+    const work=this.barWrites.then(write);
+    const saved=retry?work.catch(write):work;
+    this.barWrites=saved.then(()=>{},()=>{});
+    await saved;
     for(const key of this.marketReads.keys())if(key.startsWith(`bars|${instrumentId}|`))this.marketReads.delete(key);
   }
   async markers(instrumentId:string,since:number,until:number):Promise<Signal[]> {
@@ -200,6 +207,8 @@ export class Store {
   }
   async saveInstruments(exchange:Exchange, instruments:Instrument[]) {
     await this.transaction(async client=>{
+      const {rows:[current]}=await client.query("SELECT count(*)::int AS count FROM instruments WHERE split_part(id,':',1)=$1 AND status='trading'",[exchange]);
+      checkCatalogue(instruments.length,current.count);
       const data=JSON.stringify(instruments);
       await client.query(`UPDATE instruments SET status='inactive' WHERE split_part(id,':',1)=$1 AND status='trading'
         AND id NOT IN (SELECT value->>'id' FROM jsonb_array_elements($2::jsonb) AS elements(value))`,[exchange,data]);
@@ -238,7 +247,11 @@ export class Store {
   }
   async loadPanels(id:string,from:number,before:number):Promise<{oi:OiPoint[];liq:LiqPoint[]}> {
     const [oi,liq]=await Promise.all([
-      this.pool.query('SELECT value FROM oi_samples WHERE instrument_id=$1 AND at>=$2 AND at<$3 ORDER BY at LIMIT 20000',[id,from,before]),
+      // Keep every sparse observation. For dense recovery windows keep the last point of each group.
+      this.pool.query(`SELECT DISTINCT ON (slot) value FROM (
+        SELECT at,value,ntile(20000) OVER (ORDER BY at) AS slot
+        FROM oi_samples WHERE instrument_id=$1 AND at>=$2 AND at<$3
+      ) samples ORDER BY slot,at DESC`,[id,from,before]),
       this.liquidationPoints(id,from,before),
     ]);
     return {oi:oi.rows.map(x=>x.value),liq};
@@ -280,11 +293,11 @@ export class Store {
   async savePanels(oi:Map<string,OiPoint>,liq:Map<string,LiqPoint>) {
     this.chartReadVersion++;
     const queries=[];
-    if(oi.size) queries.push(this.pool.query(`INSERT INTO oi_samples SELECT value->>'id',(value->'point'->>'time')::bigint,value->'point'
+    if(oi.size) queries.push(this.pool.query(`INSERT INTO oi_samples(instrument_id,at,value) SELECT value->>'id',(value->'point'->>'time')::bigint,value->'point'
       FROM jsonb_array_elements($1::jsonb) AS elements(value)
       ON CONFLICT(instrument_id,at) DO UPDATE SET value=excluded.value`,
       [JSON.stringify([...oi].map(([key,point])=>({id:key.split('|')[0],point})))]));
-    if(liq.size) queries.push(this.pool.query(`INSERT INTO liquidation_buckets SELECT value->>'id',(value->'point'->>'time')::bigint,value->'point'
+    if(liq.size) queries.push(this.pool.query(`INSERT INTO liquidation_buckets(instrument_id,at,value) SELECT value->>'id',(value->'point'->>'time')::bigint,value->'point'
       FROM jsonb_array_elements($1::jsonb) AS elements(value)
       ON CONFLICT(instrument_id,at) DO UPDATE SET value=excluded.value`,
       [JSON.stringify([...liq].map(([key,point])=>({id:key.split('|')[0],point})))]));
@@ -313,5 +326,20 @@ export class Store {
     await this.pool.query('DELETE FROM bars WHERE open_at<$1',[now-barDays*day]);
     await this.pool.query('DELETE FROM oi_samples WHERE at<$1',[now-panelDays*day]);
     await this.pool.query('DELETE FROM liquidation_buckets WHERE at<$1',[now-panelDays*day]);
+    // Archive charts can still fetch 30 days of candles when local retention is shorter.
+    const historyDays=Math.max(30,barDays,panelDays);
+    await this.pool.query('DELETE FROM coverage_gaps WHERE end_at<$1',[now-historyDays*day]);
+    await this.pool.query("DELETE FROM price_alert_events WHERE created_at<$1 AND telegram_status<>'pending'",[now-30*day]);
+    // Drawings belong to the owner. Remove detector state only for instruments actually deleted.
+    await this.pool.query(`WITH retired AS (
+      DELETE FROM instruments i WHERE i.status='inactive' AND i.last_seen<$1
+        AND NOT EXISTS (SELECT FROM workspace WHERE (value->'pins') ? i.id)
+        AND NOT EXISTS (SELECT FROM drawings WHERE instrument_id=i.id)
+        AND NOT EXISTS (SELECT FROM price_alerts WHERE instrument_id=i.id AND enabled)
+        AND NOT EXISTS (SELECT FROM price_alert_events WHERE instrument_id=i.id AND telegram_status='pending')
+        AND NOT EXISTS (SELECT FROM pump_episodes WHERE instrument_id=i.id)
+        AND NOT EXISTS (SELECT FROM detector_state WHERE instrument_id=i.id AND last_at>=$1)
+      RETURNING id
+    ) DELETE FROM detector_state d USING retired WHERE d.instrument_id=retired.id`,[now-Math.max(90,historyDays)*day]);
   }
 }

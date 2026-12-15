@@ -189,7 +189,7 @@ it('recovers only the failed group while its healthy neighbour keeps processing 
     healthySocket.deliver({kind:'trade',instrumentId:healthy.id,eventAt:Date.now(),receivedAt:Date.now(),tradeId:'1',
       source:'aggTrade',quality:'complete',price:'1',qtyBase:'1',quoteTurnover:'1'});
     await vi.advanceTimersByTimeAsync(100);
-    expect(observe).toHaveBeenCalledWith(expect.objectContaining({instrumentId:healthy.id,tradeId:'1'}));
+    expect(observe).toHaveBeenCalledWith(expect.objectContaining({instrumentId:healthy.id,tradeId:'1'}),expect.any(Number));
     await vi.advanceTimersByTimeAsync(2000);
     expect(connections.get(healthy.symbol)).toBe(healthySocket);
     expect(subscribe.mock.calls.map(([symbols])=>symbols)).toEqual([[healthy.symbol],[failed.symbol],[failed.symbol]]);

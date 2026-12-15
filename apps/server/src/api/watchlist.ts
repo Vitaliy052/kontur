@@ -1,7 +1,7 @@
 import {z} from 'zod';
 import type {FastifyInstance} from 'fastify';
 import {exchangeSchema,instrumentSchema,timeSchema} from '../../../../packages/contracts/src/market.ts';
-import type {Exchange,Instrument,WatchlistRow} from '../../../../packages/contracts/src/market.ts';
+import type {Exchange,Instrument,InstrumentQuote,WatchlistRow} from '../../../../packages/contracts/src/market.ts';
 import {chartFrames,frameBucket,frameMs} from '../../../../packages/contracts/src/time.ts';
 import type {OiPoint} from '../../../../packages/contracts/src/wire.ts';
 import type {Adapter,OiPeriod} from '../exchanges/adapter.ts';
@@ -11,6 +11,7 @@ import {natr5m} from '../market/instrument-metrics.ts';
 
 const watchQuery=z.object({exchange:exchangeSchema.default('binance'),
   priority:z.string().max(1100).default('').transform(value=>value?value.split(','):[]).pipe(z.array(instrumentSchema).max(18))});
+const instrumentQuery=z.object({instrumentId:instrumentSchema});
 const oiQuery=z.object({instrumentId:instrumentSchema,frame:z.enum(chartFrames),from:z.coerce.number().pipe(timeSchema),
   before:z.coerce.number().pipe(timeSchema).optional()});
 
@@ -27,7 +28,7 @@ export function registerWatchlistRoutes(app:FastifyInstance,store:Store,adapters
     while(active<2&&waiting.length) {
       const {id,before}=waiting.shift()!;
       active++;
-      void native(id,before,96,'5m').then(bars=>{
+      void native(id,before,96,'5m',undefined,{background:true}).then(bars=>{
         natrCache.set(id,{before,value:natr5m(bars,before)});
         if(natrCache.size>2048) natrCache.delete(natrCache.keys().next().value!);
       }).catch(()=>{
@@ -66,6 +67,17 @@ export function registerWatchlistRoutes(app:FastifyInstance,store:Store,adapters
     nextSymbol.set(exchange,index);
     pump();
   }
+  app.get('/api/watchlist/instrument',async(request,reply)=>{
+    const query=instrumentQuery.safeParse(request.query);
+    if(!query.success)return reply.code(400).send({error:'Некорректный инструмент'});
+    const {instrumentId:id}=query.data;
+    const row=await store.chartInstrument(id);
+    const quote:InstrumentQuote=row?.status==='trading'
+      ?{id,status:'trading',turnover24h:row.turnover24h,priceChange24h:row.priceChange24h}
+      :{id,status:row?.status==='inactive'?'inactive':'unknown'};
+    return quote;
+  });
+
   app.get('/api/watchlist',async(request,reply)=>{
     const query=watchQuery.safeParse(request.query);
     if(!query.success) return reply.code(400).send({error:'Некорректный фильтр списка наблюдения'});

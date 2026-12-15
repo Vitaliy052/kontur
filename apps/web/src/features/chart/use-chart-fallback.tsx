@@ -1,3 +1,5 @@
+import {withTimeout} from '../../request-signal.ts';
+import {useVisibleEffect} from '../../visible-effect.ts';
 import {createContext,useContext,useEffect,useMemo,useState} from 'react';
 import type {Bar,Exchange,SourceState} from '../../../../../packages/contracts/src/market.ts';
 import type {ChartFrame} from '../../../../../packages/contracts/src/time.ts';
@@ -19,7 +21,7 @@ export const ChartFeedContext=createContext<ChartFeed|undefined>(undefined);
 
 function readCurrentCandles(id:string,frame:ChartFrame,signal:AbortSignal){
   const params=new URLSearchParams({instrumentId:id,frame});
-  return api<CandleSnapshot>('chart-current?'+params,{signal:AbortSignal.any([signal,AbortSignal.timeout(15_000)])});
+  return api<CandleSnapshot>('chart-current?'+params,{signal:withTimeout(signal,15_000)});
 }
 
 function useSourceFeed(id:string) {
@@ -43,7 +45,7 @@ export function useInstrumentQuote(id:string,chart:Chart|undefined,live=true) {
     const timer=setTimeout(()=>setIdle(true),quoteIdleMs);
     return ()=>clearTimeout(timer);
   },[id,live,off,chartOnly,interrupted,socketQuote?.at]);
-  useEffect(()=>{
+  useVisibleEffect(()=>{
     if(!rest)return;
     const controller=new AbortController();
     let timer:ReturnType<typeof setTimeout>;
@@ -80,7 +82,7 @@ export function useChartFallback(id:string,frame:ChartFrame,live=true,force=fals
   const degraded=live&&!off&&(interrupted||force);
   const key=id+'|'+frame;
   const [state,setState]=useState<Fallback>();
-  useEffect(()=>{
+  useVisibleEffect(()=>{
     if(!degraded) return;
     const controller=new AbortController();
     let next:ReturnType<typeof setTimeout>;
@@ -110,5 +112,8 @@ export function useChartFallback(id:string,frame:ChartFrame,live=true,force=fals
 export function useFallbackBars(bars:Bar[],frame:ChartFrame,fallback:Map<number,FallbackBar>|undefined,
   quote?:LiveQuote,nativeAsOf=0) {
   const current=useMemo(()=>mergeFallbackBars(bars,fallback,nativeAsOf),[bars,fallback,nativeAsOf]);
-  return useLiveBars(current,quote,frame);
+  const last=current.at(-1);
+  const observation=last&&fallback?.get(last.openAt);
+  const asOf=Math.max(nativeAsOf,observation?.bar===last?observation?.asOf??0:0);
+  return useLiveBars(current,quote,frame,asOf);
 }

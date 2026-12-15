@@ -3,8 +3,12 @@ import {PriceWindow,priceEvidence} from '../../apps/server/src/rules/price.ts';
 import {oiEvidence} from '../../apps/server/src/rules/oi.ts';
 import {liquidationEvidence} from '../../apps/server/src/rules/liquidations.ts';
 import {pumpEvidence,trackPump,createPump} from '../../apps/server/src/rules/pump.ts';
-import {profile} from '../../packages/contracts/src/settings.ts';
+import {profile,settingsSchema} from '../../packages/contracts/src/settings.ts';
 
+it('accepts stored pump profiles without propagating the obsolete recheck field',()=>{
+  expect(settingsSchema.parse({...profile,pump:{...profile.pump,recheckSec:60}}).pump).toEqual(profile.pump);
+  expect(profile.pump).not.toHaveProperty('recheckSec');
+});
 const time=1800000;
 const point=(base:string,at=time,mark='20')=>({time:at,base,mark,markAt:at});
 it('detects exactly 3% in a complete minute and suppresses the same move across a transport gap',()=>{
@@ -37,6 +41,7 @@ it('excludes trades preceding the exact range boundary in the same second',()=>{
   prices.add(time+900,'102');
   prices.add(time+300300,'102');
   expect(prices.range(time+500,time+300500)).toEqual({low:'102',high:'102'});
+  expect(prices.range(time+300,time+300500)).toEqual({low:'102',high:'102'});
 });
 it('checks pump volume, price and OI then closes a persisted episode exactly at its pullback',()=>{
   const evidence=pumpEvidence({at:time,price:'130',reference:'100',currentOi:point('515000',time,'20'),referenceOi:point('500000',time-3600000),
@@ -50,4 +55,13 @@ it('checks pump volume, price and OI then closes a persisted episode exactly at 
   const closed=trackPump(restored,'135',time+3000);
   expect(closed).toMatchObject({closedAt:time+3000,reason:'pullback',coolUntil:time+3000+1800000});
   expect(trackPump(closed,'100',time+4000)).toEqual(closed);
+});
+
+it('retains both extremes when querying narrower windows first',()=>{
+  const prices=new PriceWindow();
+  prices.add(time,'90');prices.add(time+1,'110');prices.add(time+2,'101');
+  expect(prices.range(time+2,time+2)).toEqual({low:'101',high:'101'});
+  expect(prices.range(time,time+2)).toEqual({low:'90',high:'110'});
+  prices.add(time+300001,'102');
+  expect(prices.range(time,time+300001)).toBeNull();
 });

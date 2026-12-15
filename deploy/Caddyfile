@@ -1,3 +1,24 @@
 {$PUBLIC_ORIGIN} {
+	log {
+		format filter {
+			wrap json
+			fields {
+				request>headers delete
+				resp_headers delete
+				request>uri regexp "[?].*$" ""
+			}
+		}
+	}
+	encode zstd gzip
+	@secure protocol https
+	header @secure Strict-Transport-Security "max-age=31536000"
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		# The inline stylesheet for the lightweight-charts attribution logo.
+		Content-Security-Policy "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; connect-src 'self' wss://{hostport}; style-src 'self' 'sha256-3pRED1tOXas1FXFoPb9TGCjmYe9XQsmO9OV23khV2nY='"
+	}
+	# Caddy is the only proxy. Its default discards incoming X-Forwarded-For.
 	reverse_proxy app:4178
 }

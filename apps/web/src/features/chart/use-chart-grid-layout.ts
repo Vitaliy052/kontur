@@ -8,10 +8,11 @@ export function useChartGridLayout(slots:4|9) {
   useLayoutEffect(()=>{
     if(!node)return;
     const measure=()=>{
-      const narrow=window.innerWidth<=1050;
-      const columns=narrow?(window.innerWidth<=630?1:2):slots===4?2:3;
+      const narrow=window.innerWidth<=1050||node.clientWidth<940;
+      const columns=narrow?(window.innerWidth<=630||node.clientWidth<605?1:2):slots===4?2:3;
       const fullRows=Math.ceil(slots/columns);
-      const rows=Math.min(fullRows,Math.max(1,Math.floor(node.clientHeight/(narrow?230:150))));
+      const minHeight=columns===1?270:narrow?230:150;
+      const rows=Math.min(fullRows,Math.max(1,Math.floor(node.clientHeight/minHeight)));
       const compact=narrow||rows<fullRows;
       const next={columns,rows,capacity:Math.min(slots,columns*rows),compact};
       setLayout(old=>Object.keys(next).every(key=>old[key as keyof typeof old]===next[key as keyof typeof next])?old:next);

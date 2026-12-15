@@ -1,6 +1,6 @@
 import {expect,test,type Page} from '@playwright/test';
 import {profile} from '../../packages/contracts/src/profile.ts';
-import type {Listing,ListingCalendar} from '../../apps/server/src/listings/store.ts';
+import type {Listing,ListingCalendar} from '../../packages/contracts/src/listings.ts';
 
 const now=Date.UTC(2026,11,5,14);
 const source={state:'available' as const,lastSuccessAt:now,lastAttemptAt:now};
@@ -21,7 +21,10 @@ async function fixture(page:Page,crowded=false){
     const url=new URL(route.request().url()),req=route.request();
     if(url.pathname==='/api/session')return route.fulfill({json:{csrf:'agenda-test'}});
     if(url.pathname==='/api/bootstrap')return route.fulfill({json:{cursor:0,settings:{version:1,effectiveAt:now,value:profile},workspace:{version:1,value:{pins:[],size:9,exchanges:['binance','bybit']}},sources:{},signals:[],signalAlternatives:[]}});
-    if(url.pathname==='/api/watchlist')return route.fulfill({json:[{id:'bybit:usdt-perp:VELAUSDT',symbol:'VELAUSDT',exchange:'bybit',priceChange24h:7.5,turnover24h:'12000000',trades24h:10000,volatility24h:10,natr5m:2}]});
+    if(url.pathname==='/api/watchlist/instrument'){
+      const id=url.searchParams.get('instrumentId');
+      return route.fulfill({json:id==='bybit:usdt-perp:VELAUSDT'?{id,status:'trading',priceChange24h:7.5,turnover24h:'12000000'}:{id,status:'unknown'}});
+    }
     if(url.pathname==='/api/chart')return route.fulfill({json:{instrumentId:'bybit:usdt-perp:VELAUSDT',bars:[],oi:[],liq:[],signals:[],status:'Наблюдение'}});
     if(url.pathname.endsWith('/history'))return route.fulfill({json:{previous:[{...base,version:0,status:'postponed',startsAt:null}]}});
     if(req.method()==='PATCH'||req.method()==='POST'){
@@ -82,15 +85,30 @@ test('Binance and Bybit lead each day and neutral overflow still exposes all ven
 test('listing filters support keyboard selection and close with Escape',async({page})=>{
  await fixture(page);const market=page.getByRole('combobox',{name:'Рынок',exact:true});
  await market.focus();await page.keyboard.press('ArrowDown');await expect(page.getByRole('listbox',{name:'Рынок'})).toBeVisible();
- await page.keyboard.press('End');await page.keyboard.press('Enter');await expect(market).toContainText('Фьючерсы');
- await page.getByRole('combobox',{name:'Биржа',exact:true}).click();await page.keyboard.press('Escape');
+ await expect(page.getByRole('option',{name:'Все рынки',exact:true})).toBeFocused();
+ await page.keyboard.press('End');
+ await expect(page.getByRole('option',{name:'Фьючерсы',exact:true})).toBeFocused();
+ await page.keyboard.press('Enter');await expect(market).toContainText('Фьючерсы');
+ await page.getByRole('combobox',{name:'Биржа',exact:true}).click();
+ await expect(page.getByRole('listbox',{name:'Биржа'}).getByRole('option')).toHaveText([
+   'Все биржи✓','Binance','Bybit','Gate','BingX','OKX','Bitget','MEXC',
+ ]);
+ await page.keyboard.press('Escape');
  await expect(page.getByRole('listbox',{name:'Биржа'})).not.toBeVisible();
 });
 test('listing details retain market metrics without chart actions or unsupported-chart explanations',async({page})=>{
+ const marketRequests:string[]=[];
+ page.on('request',request=>{
+   const url=new URL(request.url());
+   if(url.pathname.startsWith('/api/watchlist'))marketRequests.push(url.pathname+' '+url.searchParams.get('instrumentId'));
+ });
+ await page.addInitScript(()=>{Reflect.deleteProperty(Array.prototype,'toSorted');});
  await fixture(page);const panel=page.getByRole('region',{name:'Подробности листинга'});
  await expect(panel).toContainText('7,5');await expect(panel.getByRole('button',{name:/график/})).toHaveCount(0);
  await page.getByRole('button',{name:'Открыть листинг NOVAUSDT',exact:true}).locator('time').click();
  await expect(panel.getByRole('button',{name:/график/})).toHaveCount(0);await expect(panel).not.toContainText('графики пока не подключены');
+ await expect(panel.locator('.listing-market-info')).toHaveCount(0);
+ expect(marketRequests).toEqual(['/api/watchlist/instrument bybit:usdt-perp:VELAUSDT']);
 });
 
 test('search and venue still compose and selecting an empty day shows no unrelated event',async({page})=>{

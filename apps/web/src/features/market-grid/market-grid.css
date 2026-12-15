@@ -21,11 +21,17 @@
 .market-grid-symbol .exchange{font-size:10px;padding:2px 3px}
 .market-grid-symbol .ticker{font-size:inherit;text-align:left}
 .market-grid-card .chart-open-actions{gap:2px}
-.market-grid-card .chart-open-actions button{width:22px;height:24px;font-size:15px}
+.market-grid-card .chart-open-actions :is(button,.coinglass-link){width:22px;height:24px;font-size:15px}
 .market-grid-metrics{display:flex;align-items:center;justify-content:space-between;gap:5px;margin:0;padding:0;
   color:var(--text-secondary,#dbe5ec);font-size:11px;font-weight:650;
   font-variant-numeric:tabular-nums;white-space:nowrap}
 .market-grid-metrics>span{flex:none}
+@container chart-card (width < 422px){
+  .market-grid-card>header{gap:2px;padding-inline:4px}
+  .market-grid-card .chart-open-actions{gap:0}
+  .market-grid-card .chart-open-actions :is(button,.coinglass-link){width:20px}
+  .market-grid-card .market-grid-metrics{gap:3px}
+}
 .market-grid-card .chart{border-radius:0 0 var(--chart-radius) var(--chart-radius)}
 .market-grid-empty{border:1px dashed var(--border);border-radius:8px;color:var(--muted)}
 @media(max-width:579px){

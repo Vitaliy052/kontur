@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {listingFetch} from '../exchanges/rest.ts';
 import type {ImportResult,ListingMarket,ListingStatus} from './normalize.ts';
 
 export type BingxImport=ImportResult&{articleUnavailable?:boolean};
@@ -12,7 +13,7 @@ type Article=z.infer<typeof schema>['data'][number];
 // https://github.com/BingX-API/api-ai-skills/tree/main/skills/announcement
 async function request(url:URL,signal:AbortSignal,fetcher:typeof fetch) {
   signal.throwIfAborted();
-  const response=await fetcher(url,{signal,redirect:'error',headers:{'X-SOURCE-KEY':'BX-AI-SKILL'}});
+  const response=await listingFetch(url,{signal,redirect:'error',headers:{'X-SOURCE-KEY':'BX-AI-SKILL'}},fetcher);
   if(!response.ok||!response.body) {
     await response.body?.cancel();
     throw Error('BingX HTTP '+response.status);

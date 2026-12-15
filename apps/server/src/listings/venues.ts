@@ -1,7 +1,6 @@
-// Calendar venues are independent from the two live-chart market adapters.
-export const listingExchanges=['binance','bybit','gate','bingx','okx','bitget','mexc'] as const;
-export type ListingExchange=typeof listingExchanges[number];
-export const listingExchangeLabels:Record<ListingExchange,string>={binance:'Binance',bybit:'Bybit',gate:'Gate',bingx:'BingX',okx:'OKX',bitget:'Bitget',mexc:'MEXC'};
+import type {ListingExchange} from '../../../../packages/contracts/src/exchanges.ts';
+export type {ListingExchange} from '../../../../packages/contracts/src/exchanges.ts';
+export {listingExchanges,exchangeNames as listingExchangeLabels} from '../../../../packages/contracts/src/exchanges.ts';
 
 export function extraAnnouncementUrl(exchange:ListingExchange,url:URL):{id:string;url:string}|null {
   const rules={

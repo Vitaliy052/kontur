@@ -1,23 +1,11 @@
 import {randomUUID} from 'node:crypto';
 import type {Pool,PoolClient} from 'pg';
 import {listingExchanges} from './venues.ts';
-import type {Announcement,ImportResult,ListingExchange,ListingMarket,ListingTerms} from './normalize.ts';
+import type {ImportResult,ListingExchange} from './normalize.ts';
+import type {Listing,ListingCalendar,ListingInput,ListingMarket,SourceStatus,SyncState} from '../../../../packages/contracts/src/listings.ts';
+export type {Listing,ListingCalendar,ListingInput} from '../../../../packages/contracts/src/listings.ts';
 
-export type ListingInput=ListingTerms&{
-  exchange:ListingExchange; title:string; url:string; publishTime:number|null; announcementId:string;
-};
-export type Listing=ListingInput&{id:string; source:'manual'|'official'; version:number; updatedAt:number};
 type Match=Listing&{linked:boolean};
-type SyncState='available'|'partial'|'unavailable'|'waiting';
-type SourceStatus={state:SyncState;lastSuccessAt:number|null;lastAttemptAt:number|null};
-export type ListingCalendar={
-  upcoming:Listing[]; archive:Listing[]; hasMoreArchive:boolean;
-  reviews:(Announcement&{exchange:ListingExchange;reason:string;events:Listing[]})[];
-  bybit:SourceStatus;
-  binance:SourceStatus;
-  sources?:Partial<Record<ListingExchange,SourceStatus>>;
-};
-
 const announced=(event:Listing,now:number)=>
   ['announced','postponed'].includes(event.status)&&(event.startsAt===null||event.startsAt>=now);
 const undatedNoticeHorizon=30*86_400_000;

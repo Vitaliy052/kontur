@@ -8,8 +8,11 @@ import {Decimal} from '../market/decimal.ts';
 export const priceAlertInput=z.object({instrumentId:instrumentSchema,price:decimalText.refine(v=>new Decimal(v).gt(0)),telegram:z.boolean().default(false)}).strict();
 export const priceAlertPatch=z.object({price:decimalText.refine(v=>new Decimal(v).gt(0)).optional(),enabled:z.boolean().optional(),telegram:z.boolean().optional()}).strict();
 const failure=(statusCode:number,message:string)=>Object.assign(new Error(message),{statusCode});
-const alertFrom=(r:any):PriceAlert=>({id:r.id,version:r.version,instrumentId:r.instrument_id,price:r.price,enabled:r.enabled,telegram:r.telegram,createdAt:Number(r.created_at),triggeredAt:r.triggered_at===null?null:Number(r.triggered_at)});
-const eventFrom=(r:any):PriceAlertEvent=>({id:r.id,seq:Number(r.seq),alertId:r.alert_id,instrumentId:r.instrument_id,level:r.level,price:r.price,direction:r.direction,marketAt:Number(r.market_at),createdAt:Number(r.created_at)});
+const lockAlertLimits='SELECT pg_advisory_xact_lock(38482059)';
+type AlertRow={id:string;version:number;instrument_id:string;price:string;enabled:boolean;telegram:boolean;created_at:string;triggered_at:string|null};
+type EventRow={id:string;seq:string;alert_id:string;instrument_id:string;level:string;price:string;direction:PriceAlertEvent['direction'];market_at:string;created_at:string};
+const alertFrom=(r:AlertRow):PriceAlert=>({id:r.id,version:r.version,instrumentId:r.instrument_id,price:r.price,enabled:r.enabled,telegram:r.telegram,createdAt:Number(r.created_at),triggeredAt:r.triggered_at===null?null:Number(r.triggered_at)});
+const eventFrom=(r:EventRow):PriceAlertEvent=>({id:r.id,seq:Number(r.seq),alertId:r.alert_id,instrumentId:r.instrument_id,level:r.level,price:r.price,direction:r.direction,marketAt:Number(r.market_at),createdAt:Number(r.created_at)});
 export type TelegramDestination=string|{chatId:string;generation:number}|null;
 type Baseline={price:Decimal;at:number;ids:Set<string>};
 export class PriceAlertService {
@@ -34,17 +37,30 @@ export class PriceAlertService {
   for(const id of this.unprimed)if(!this.alerts.get(id)?.enabled)this.unprimed.delete(id);
   this.revision++;
  }
- recover(){return this.serial(async()=>{const result=await this.pool.query('SELECT * FROM price_alerts ORDER BY created_at,id LIMIT 1000');this.alerts=new Map(result.rows.map(r=>{const a=alertFrom(r);return [a.id,a];}));this.baselines.clear();this.unprimed.clear();this.index();});}
- snapshot():Promise<PriceAlertSnapshot>{return this.serial(async()=>{const result=await this.pool.query('SELECT * FROM price_alert_events ORDER BY seq DESC LIMIT 500');const events=result.rows.map(eventFrom).reverse();return {alerts:[...this.alerts.values()].map(a=>({...a})),events,cursor:events.at(-1)?.seq??0};});}
+ recover(){return this.serial(async()=>{const result=await this.pool.query<AlertRow>('SELECT * FROM price_alerts ORDER BY created_at,id LIMIT 1000');this.alerts=new Map(result.rows.map(r=>{const a=alertFrom(r);return [a.id,a];}));this.baselines.clear();this.unprimed.clear();this.index();});}
+ drain(){return this.operations;}
+ async snapshot():Promise<PriceAlertSnapshot>{
+  // A slow reader must not hold up crossings. Retry if an edit or crossing
+  // committed during the read, including the gap between COMMIT and index().
+  for(;;){
+   await this.operations;
+   const revision=this.revision;
+   const result=await this.pool.query<EventRow>('SELECT * FROM price_alert_events ORDER BY seq DESC LIMIT 500');
+   await this.operations;
+   if(revision!==this.revision)continue;
+   const events=result.rows.map(eventFrom).reverse();
+   return {alerts:[...this.alerts.values()].map(a=>({...a})),events,cursor:events.at(-1)?.seq??0};
+  }
+ }
  instrumentIds(){return [...this.active.keys()];}
  create(input:z.input<typeof priceAlertInput>){return this.serial(async()=>{
   const parsed=priceAlertInput.safeParse(input);if(!parsed.success)throw failure(400,'Некорректный уровень');const value=parsed.data;
   if(value.telegram&&!this.telegramDestination())throw failure(400,'Сначала подключи Telegram');
   const client=await this.pool.connect();let alert:PriceAlert;
-  try {await client.query('BEGIN');await client.query('SELECT pg_advisory_xact_lock(38482057)');
+  try {await client.query('BEGIN');await client.query(lockAlertLimits);
    const counts=await client.query('SELECT count(*)::int AS total,count(*) FILTER (WHERE enabled)::int AS active FROM price_alerts');
    if(counts.rows[0].total>=1000||counts.rows[0].active>=200)throw failure(409,'Достигнут лимит уровней (200 активных, 1000 всего)');
-   const result=await client.query('INSERT INTO price_alerts(id,instrument_id,price,telegram,created_at) VALUES($1,$2,$3,$4,$5) RETURNING *',[randomUUID(),value.instrumentId,value.price,value.telegram,Date.now()]);alert=alertFrom(result.rows[0]);await client.query('COMMIT');
+   const result=await client.query<AlertRow>('INSERT INTO price_alerts(id,instrument_id,price,telegram,created_at) VALUES($1,$2,$3,$4,$5) RETURNING *',[randomUUID(),value.instrumentId,value.price,value.telegram,Date.now()]);alert=alertFrom(result.rows[0]);await client.query('COMMIT');
   }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
   this.alerts.set(alert.id,alert);this.unprimed.add(alert.id);this.index();this.callbacks.change?.(alert.id);return {...alert};
  });}
@@ -52,13 +68,13 @@ export class PriceAlertService {
   const parsed=priceAlertPatch.safeParse(patch);if(!parsed.success||!Number.isInteger(expectedVersion))throw failure(400,'Некорректный уровень');
   const value=parsed.data;if(value.telegram&&!this.telegramDestination())throw failure(400,'Сначала подключи Telegram');
   const client=await this.pool.connect();let alert:PriceAlert;
-  try {await client.query('BEGIN');await client.query('SELECT pg_advisory_xact_lock(38482057)');
-   const old=await client.query('SELECT * FROM price_alerts WHERE id=$1 FOR UPDATE',[id]);if(!old.rowCount)throw failure(404,'Уровень удалён');
+  try {await client.query('BEGIN');await client.query(lockAlertLimits);
+   const old=await client.query<AlertRow>('SELECT * FROM price_alerts WHERE id=$1 FOR UPDATE',[id]);if(!old.rowCount)throw failure(404,'Уровень удалён');
    if(old.rows[0].version!==expectedVersion)throw failure(409,'Уровень изменён в другом окне');
    const nextEnabled=value.enabled??(value.price!==undefined?true:old.rows[0].enabled);
    if(nextEnabled&&!old.rows[0].enabled){const count=await client.query('SELECT count(*)::int AS n FROM price_alerts WHERE enabled');if(count.rows[0].n>=200)throw failure(409,'Достигнут лимит 200 активных уровней');}
    const restart=value.price!==undefined||value.enabled===true;
-   const result=await client.query('UPDATE price_alerts SET version=version+1,price=COALESCE($3,price),enabled=COALESCE($4,enabled),telegram=COALESCE($5,telegram),triggered_at=CASE WHEN $6 THEN NULL ELSE triggered_at END WHERE id=$1 AND version=$2 RETURNING *',[id,expectedVersion,value.price,nextEnabled,value.telegram,restart]);
+   const result=await client.query<AlertRow>('UPDATE price_alerts SET version=version+1,price=COALESCE($3,price),enabled=COALESCE($4,enabled),telegram=COALESCE($5,telegram),triggered_at=CASE WHEN $6 THEN NULL ELSE triggered_at END WHERE id=$1 AND version=$2 RETURNING *',[id,expectedVersion,value.price,nextEnabled,value.telegram,restart]);
    if(!result.rowCount)throw failure(409,'Уровень изменён в другом окне');
    alert=alertFrom(result.rows[0]);await client.query('COMMIT');
   }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
@@ -69,12 +85,16 @@ export class PriceAlertService {
   if(!result.rowCount)throw failure(409,'Уровень изменён или удалён');this.alerts.delete(id);this.index();this.callbacks.change?.(id);return {ok:true};
  });}
  reset(ids?:string[]|Exchange){
+  // A gap belongs between the trades already submitted and the next trade.
+  return this.serial(async()=>this.resetBaseline(ids));
+ }
+ private resetBaseline(ids?:string[]|Exchange){
   const affected=Array.isArray(ids)?ids:[...this.active.keys()].filter(id=>!ids||id.startsWith(ids+':'));
   for(const id of affected){const previous=this.baselines.get(id);if(previous)this.baselines.set(id,{...previous,price:new Decimal(NaN)});}
  }
  observe(trade:Trade){return this.serial(async()=>{
   const levels=this.active.get(trade.instrumentId);if(!levels?.length)return;
-  if(trade.quality!=='complete'||trade.receivedAt-trade.eventAt>20_000){this.reset([trade.instrumentId]);return;}
+  if(trade.quality!=='complete'||trade.receivedAt-trade.eventAt>20_000){this.resetBaseline([trade.instrumentId]);return;}
   let previous=this.baselines.get(trade.instrumentId);
   if(previous&&(trade.eventAt<previous.at||(trade.eventAt===previous.at&&previous.ids.has(trade.tradeId))))return;
   // Deduplication is bounded per market timestamp. On overflow, discard coverage
@@ -97,9 +117,10 @@ export class PriceAlertService {
    // different connection, even if the cached destination has already changed.
    const binding=alert.telegram?this.telegramDestination():null;
    const target=typeof binding==='object'&&binding!==null?{...binding}:binding;
-   const client=await this.pool.connect();let event:PriceAlertEvent|undefined;
+   const client=await this.pool.connect().catch(error=>{this.resetBaseline([trade.instrumentId]);throw error;});
+   let event:PriceAlertEvent|undefined;
    try {await client.query('BEGIN');const now=Date.now();
-    const fired=await client.query('UPDATE price_alerts SET enabled=false,version=version+1,triggered_at=$3 WHERE id=$1 AND version=$2 AND enabled RETURNING *',[alert.id,alert.version,now]);
+    const fired=await client.query<AlertRow>('UPDATE price_alerts SET enabled=false,version=version+1,triggered_at=$3 WHERE id=$1 AND version=$2 AND enabled RETURNING *',[alert.id,alert.version,now]);
     if(fired.rowCount){
      let destination=typeof target==='string'?target:null;
      let generation=0;
@@ -110,12 +131,12 @@ export class PriceAlertService {
       const row=current.rows[0];
       if(row?.chat_id===target.chatId&&Number(row.generation)===target.generation){destination=target.chatId;generation=target.generation;}
      }
-     const saved=await client.query('INSERT INTO price_alert_events(id,alert_id,instrument_id,level,price,direction,market_at,created_at,telegram_chat_id,telegram_status,telegram_generation) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *',[randomUUID(),alert.id,trade.instrumentId,alert.price,trade.price,up?'up':'down',trade.eventAt,now,destination,destination?'pending':'skipped',generation]);event=eventFrom(saved.rows[0]);
+     const saved=await client.query<EventRow>('INSERT INTO price_alert_events(id,alert_id,instrument_id,level,price,direction,market_at,created_at,telegram_chat_id,telegram_status,telegram_generation) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *',[randomUUID(),alert.id,trade.instrumentId,alert.price,trade.price,up?'up':'down',trade.eventAt,now,destination,destination?'pending':'skipped',generation]);event=eventFrom(saved.rows[0]);
     }
     await client.query('COMMIT');
     if(fired.rowCount)this.alerts.set(alert.id,alertFrom(fired.rows[0]));
-    else {const latest=await client.query('SELECT * FROM price_alerts WHERE id=$1',[alert.id]);if(latest.rowCount)this.alerts.set(alert.id,alertFrom(latest.rows[0]));else this.alerts.delete(alert.id);this.unprimed.add(alert.id);}
-   }catch(error){await client.query('ROLLBACK');this.reset([trade.instrumentId]);throw error;}finally{client.release();}
+    else {const latest=await client.query<AlertRow>('SELECT * FROM price_alerts WHERE id=$1',[alert.id]);if(latest.rowCount)this.alerts.set(alert.id,alertFrom(latest.rows[0]));else this.alerts.delete(alert.id);this.unprimed.add(alert.id);}
+   }catch(error){await client.query('ROLLBACK');this.resetBaseline([trade.instrumentId]);throw error;}finally{client.release();}
    this.index();if(event){this.callbacks.event?.(event);this.callbacks.change?.(alert.id);}
   }
  });}

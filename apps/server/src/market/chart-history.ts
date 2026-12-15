@@ -7,7 +7,7 @@ import {preferChartBar} from '../../../../packages/contracts/src/chart-bars.ts';
 
 type PageSource=(before:number,limit:number)=>Promise<Bar[]>;
 export type ArchiveSource=(id:string,before:number,limit:number,signal?:AbortSignal)=>Promise<Bar[]>;
-export type NativeChartSource=((id:string,before:number,limit:number,frame:ChartFrame,signal?:AbortSignal,view?:{fixed?:boolean})=>Promise<Bar[]>) & {
+export type NativeChartSource=((id:string,before:number,limit:number,frame:ChartFrame,signal?:AbortSignal,view?:{fixed?:boolean}&import('../exchanges/rest.ts').ChartRequest)=>Promise<Bar[]>) & {
   asOf?:(id:string,before:number,limit:number,frame:ChartFrame)=>number|undefined;
   invalidate?:(id:string,from?:number,to?:number)=>void;
   stats?:()=>unknown;
@@ -95,7 +95,7 @@ export function queueNativeRequests(load:NativeChartSource):NativeChartSource {
   const pending=new Map<string,Promise<Bar[]>>();
   const cache=new Map<string,{bars:Bar[];expires:number}>();
   let active=0;
-  return (id,before,limit,frame)=>{
+  return (id,before,limit,frame,_signal,view)=>{
     const key=[id,frame,before,limit].join('|');
     const hit=cache.get(key);
     if(hit&&Date.now()<hit.expires) return Promise.resolve(hit.bars);
@@ -105,7 +105,7 @@ export function queueNativeRequests(load:NativeChartSource):NativeChartSource {
     const result=new Promise<Bar[]>((resolve,reject)=>{
       const run=()=>{
         active++;
-        void Promise.resolve().then(()=>load(id,before,limit,frame)).then(bars=>{
+        void Promise.resolve().then(()=>load(id,before,limit,frame,undefined,view)).then(bars=>{
           if(before<=frameBucket(Date.now(),frame)) {
             cache.set(key,{bars,expires:Date.now()+3000});
             if(cache.size>128) cache.delete(cache.keys().next().value!);

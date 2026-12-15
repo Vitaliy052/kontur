@@ -42,7 +42,9 @@ it('loads the final catalog page and joins quote turnover for trading crypto USD
     return Response.json(last);
   });
   try {
-    const instruments=await adapter().loadUniverse(signal());
+    const discarded=vi.fn();
+    const instruments=await adapter().loadUniverse(signal(),discarded);
+    expect(discarded).toHaveBeenCalledWith(7,10);
     expect(instruments).toEqual([
       expect.objectContaining({id:'bybit:usdt-perp:BTCUSDT',price:null,turnover24h:null}),
       expect.objectContaining({id:'bybit:usdt-perp:ETHUSDT',base:'ETH',tickSize:'0.10',qtyStep:'0.001',price:'2000',turnover24h:'123456'}),
@@ -144,6 +146,13 @@ it('distinguishes heartbeat, repeated acknowledgements, and explicit subscriptio
   expect(process(JSON.stringify({...ack,req_id:'1'}),recordedAt)).toBe('ack');
   expect(process(JSON.stringify({...ack,req_id:'1'}),recordedAt)).toBe('other');
   expect(process(JSON.stringify({...ack,req_id:'2',success:false}),recordedAt)).toBe('error');
+});
+
+it('distinguishes invalid market data from an unrelated topic',()=>{
+  const process=bybitMessages(new Set(['BTCUSDT']),new Set(),()=>{});
+  expect(process(JSON.stringify({...trade,data:[{}]}),recordedAt)).toBe('invalid');
+  expect(process(JSON.stringify({...ticker,data:null}),recordedAt)).toBe('invalid');
+  expect(process(JSON.stringify({...trade,topic:'publicTrade.ETHUSDT'}),recordedAt)).toBe('other');
 });
 
 it('awaits every Bybit subscription acknowledgement across sockets',async()=>{

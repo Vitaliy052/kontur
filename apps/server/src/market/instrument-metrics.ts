@@ -58,7 +58,7 @@ export function createInstrumentMetrics(store:Store,native?:NativeChartSource,
     if(!native) return Promise.resolve([]);
     const existing=candles.get(id);
     if(existing?.before===before) return existing.value;
-    const value=native(id,before,correlationPeriods+1,'5m').catch(()=>{
+    const value=native(id,before,correlationPeriods+1,'5m',undefined,{background:true}).catch(()=>{
       if(candles.get(id)?.value===value) candles.delete(id);
       return [];
     });

@@ -87,7 +87,7 @@ test('opens one or four charts with the same metrics from each trading tab',asyn
     await expect(metrics).toContainText('55M');
     await expect(pane.getByRole('tooltip')).toHaveCount(0);
     await expect(pane.getByRole('button',{name:/^(Ранее|Начало доступной истории|К текущей свече)$/})).toHaveCount(0);
-    await expect(pane.locator('.watch-plot h2')).toHaveText([...frames]);
+    await expect(pane.getByRole('button',{name:/^Таймфрейм графика /})).toHaveText([...frames]);
     for(const plot of await pane.locator('.watch-plot').all())
       await expect(plot.locator('.chart-surface canvas').first()).toBeVisible();
     const firstPlot=pane.locator('.watch-plot').first();

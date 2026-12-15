@@ -30,6 +30,10 @@ export class TelegramService {
   private counts:{at:number;pending:number;failed:number}|undefined;
   private serial:Promise<unknown>=Promise.resolve();
   private running=false;
+  private idle?:AbortController;
+  // Called after the event transaction commits. The periodic check also recovers
+  // pending deliveries from a previous process or a missed wakeup.
+  notifyDelivery(){this.idle?.abort();}
   private readonly pool:Pool;
   constructor(pool:Pool,token:string|undefined,options?:{fetch?:typeof fetch;now?:()=>number}) {
     this.pool=pool;
@@ -153,8 +157,8 @@ export class TelegramService {
       }
     }
   }
-  private async sendNext(stop:AbortSignal):Promise<void> {
-    await this.exclusive(async()=>{
+  private async sendNext(stop:AbortSignal) {
+    return this.exclusive(async()=>{
       if(stop.aborted)return;
       await this.pool.query(`UPDATE price_alert_events SET telegram_status='skipped',telegram_error='Подключение Telegram изменено'
         WHERE telegram_status='pending' AND (telegram_chat_id IS NULL OR telegram_chat_id IS DISTINCT FROM $1 OR telegram_generation<>$2)`,[this.chat,this.generation]);
@@ -183,12 +187,22 @@ export class TelegramService {
         await this.pool.query('UPDATE telegram_integration SET error=$1 WHERE singleton=true',[failure.message]);
       }
       this.counts=undefined;
+      return true;
     });
   }
   private async sender(stop:AbortSignal):Promise<void> {
+    let pause=500;
     while(!stop.aborted) {
-      try {await this.sendNext(stop);}catch{this.deliveryError='Очередь Telegram временно недоступна. Повтор запланирован.';}
-      await delay(250,undefined,{signal:stop}).catch(()=>{});
+      // Arm before querying so an insertion during the query cannot be lost.
+      const idle=this.idle=new AbortController();
+      let processed=false;
+      try {processed=!!await this.sendNext(stop);}
+      catch{this.deliveryError='Очередь Telegram временно недоступна. Повтор запланирован.';}
+      // Preserve the pacing of actual deliveries even when new events arrive.
+      const signal=processed?stop:AbortSignal.any([stop,idle.signal]);
+      await delay(processed?250:pause,undefined,{signal}).catch(()=>{});
+      this.idle=undefined;
+      pause=processed||idle.signal.aborted?500:Math.min(5000,pause*2);
     }
   }
   async start(signal:AbortSignal):Promise<void> {

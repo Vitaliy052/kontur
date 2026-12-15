@@ -1,6 +1,32 @@
 import {test,expect} from '@playwright/test';
 test.skip(process.env.TEST_SHARED_HISTORY!=='1','Isolated shared-history replay only');
 
+test('real server: a new listing shows its short history without an unavailable placeholder',async({page})=>{
+  await page.goto('/');
+  await page.getByLabel('Пароль').fill(process.env.TEST_OWNER_PASSWORD!);
+  await page.getByRole('button',{name:'Войти',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Развернуть график SOLUSDT'}).first()).toBeVisible();
+  const id='binance:usdt-perp:NEWUSDT';
+  const chart=await (await page.request.get('/api/chart?'+new URLSearchParams({instrumentId:id,archive:'1',frame:'1m',limit:'120'}))).json();
+  expect(chart.history?.unavailable).not.toBe(true);
+  expect(chart.bars.length).toBeGreaterThanOrEqual(5);
+  expect(chart.bars.length).toBeLessThan(30);
+  const {csrf}=await (await page.request.get('/api/session')).json();
+  const workspace=await (await page.request.get('/api/workspace')).json();
+  const headers={origin:new URL(page.url()).origin,'x-csrf-token':csrf};
+  const saved=await page.request.put('/api/workspace',{headers,data:{expectedVersion:workspace.version,value:{...workspace.value,pins:[id]}}});
+  expect(saved.ok()).toBe(true);
+  await page.reload();
+  await page.getByRole('button',{name:'Развернуть график NEWUSDT',exact:true}).click();
+  const single=page.getByRole('complementary',{name:'График инструмента'});
+  await single.getByRole('group',{name:'Таймфрейм раскрытого графика'}).getByRole('button',{name:'1м',exact:true}).click();
+  await expect(single.locator('canvas').first()).toBeVisible();
+  await expect(single.getByText('История временно недоступна',{exact:true})).toHaveCount(0);
+  await expect(single.getByRole('button',{name:'Повторить загрузку',exact:true})).toHaveCount(0);
+  const latest=await (await page.request.get('/api/workspace')).json();
+  expect((await page.request.put('/api/workspace',{headers,data:{expectedVersion:latest.version,value:workspace.value}})).ok()).toBe(true);
+});
+
 test('real server: four panels, event, pagination, exchange outage and session revocation',async({page,browser})=>{
   await page.goto('/');
   await page.getByLabel('Пароль').fill(process.env.TEST_OWNER_PASSWORD!);

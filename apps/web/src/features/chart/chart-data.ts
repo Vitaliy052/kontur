@@ -92,11 +92,14 @@ export function mergeFallbackBars(bars:Bar[],fallback:Map<number,{bar:Bar;asOf:n
   return changed?[...merged.values()].sort((a,b)=>a.openAt-b.openAt):bars;
 }
 
-export function projectLiveBars(bars:Bar[],quote:LiveQuote|undefined,frame:ChartFrame,previous?:Bar):Bar[] {
+export function projectLiveBars(bars:Bar[],quote:LiveQuote|undefined,frame:ChartFrame,previous?:Bar,asOf=0):Bar[] {
   if(!quote||!bars.length) return bars;
   const openAt=frameBucket(quote.at,frame);
   const last=bars.at(-1);
   if(last&&(last.openAt>openAt||(last.openAt===openAt&&last.final))) return bars;
+  // Native REST candles often omit exact trade times. Their observation
+  // watermark still prevents an older shared quote from rolling price back.
+  if(quote.at<=(last?.lastTradeAt??asOf)) return bars;
   const close=quote.price;
   const prior=previous?.openAt===openAt?previous:undefined;
   if(last?.openAt===openAt) {

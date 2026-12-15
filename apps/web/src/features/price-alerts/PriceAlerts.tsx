@@ -1,3 +1,6 @@
+import {withTimeout} from '../../request-signal.ts';
+import {exchangeName} from '../../../../../packages/contracts/src/exchanges.ts';
+import {useVisibleEffect} from '../../visible-effect.ts';
 import {createContext,useCallback,useContext,useEffect,useRef,useState} from 'react';
 import type {ReactNode} from 'react';
 import type {PriceAlert,PriceAlertEvent,PriceAlertSnapshot,TelegramStatus} from '../../../../../packages/contracts/src/price-alerts.ts';
@@ -33,23 +36,33 @@ function usePriceAlertState(csrf:string){
     return ()=>{window.removeEventListener('pointerdown',gesture);window.removeEventListener('keydown',gesture);void audio.current?.close().catch(()=>{});};
   },[enableAudio]);
   useEffect(()=>{try{localStorage.setItem('kontur.priceAlerts',JSON.stringify(preferences));}catch{/* Keep preferences in memory. */}},[preferences]);
-  const refresh=useCallback(async(recovery=false)=>{
+  const refresh=useCallback(async(recovery=false,signal?:AbortSignal)=>{
     const before=revision.current;
-    const snapshot=await api<PriceAlertSnapshot>('price-alerts',{signal:AbortSignal.timeout(10000)}).catch(error=>{setError('Состояние уровней не обновлено: '+error.message);throw error;});
+    const timeout=signal?withTimeout(signal,10_000):AbortSignal.timeout(10_000);
+    const snapshot=await api<PriceAlertSnapshot>('price-alerts',{signal:timeout}).catch(error=>{
+      if(!signal?.aborted)setError('Состояние уровней не обновлено: '+error.message);
+      throw error;
+    });
+    if(signal?.aborted)return false;
     if(!Array.isArray(snapshot.alerts)||!Array.isArray(snapshot.events)||!Number.isFinite(snapshot.cursor))return false;
     if(before!==revision.current)return false;
     if(recovery)cursor.current=Math.max(cursor.current,snapshot.cursor);
     setAlerts(snapshot.alerts);setEvents(snapshot.events);setError('');
     return true;
   },[]);
-  const refreshTelegram=useCallback(async()=>{
-    const status=await api<TelegramStatus>('telegram');
-    if(typeof status.connected==='boolean')setTelegram(status);
+  const refreshTelegram=useCallback(async(signal?:AbortSignal)=>{
+    const status=await api<TelegramStatus>('telegram',{signal});
+    if(!signal?.aborted&&typeof status.connected==='boolean')setTelegram(status);
   },[]);
-  useEffect(()=>{
-    const sync=()=>{void refresh().catch(()=>{});void refreshTelegram().catch(()=>{});};sync();
+  useVisibleEffect(()=>{
+    const controller=new AbortController();
+    const sync=()=>{
+      void refresh(false,controller.signal).catch(()=>{});
+      void refreshTelegram(controller.signal).catch(()=>{});
+    };
+    sync();
     const timer=setInterval(sync,15000);
-    return ()=>clearInterval(timer);
+    return ()=>{controller.abort();clearInterval(timer);};
   },[refresh,refreshTelegram]);
   const receive=useCallback((event:PriceAlertEvent,refreshState=true)=>{
     if(cursor.current<0||event.seq<=cursor.current)return;
@@ -61,7 +74,7 @@ function usePriceAlertState(csrf:string){
     if(sound!=='off'&&volume>0&&audio.current?.state==='running'&&performance.now()-lastSound.current>600){
       lastSound.current=performance.now();playTone(audio.current,sound,volume);
     }
-    if(refreshState)void refresh().catch(()=>{});
+    if(refreshState&&!document.hidden)void refresh().catch(()=>{});
   },[refresh]);
   async function change(path:string,method:string,body:unknown){
     revision.current++;
@@ -92,7 +105,7 @@ export function PriceAlertNotifications({onOpen}:{onOpen:(id:string)=>void}){
     {state.notifications.map(event=><article className="price-alert-toast" key={event.id}>
       <CopyTicker symbol={event.instrumentId.split(':')[2]}/>
       <button type="button" onClick={()=>{state.dismiss(event.id);onOpen(event.instrumentId);}} aria-label="Открыть график ценового уровня">
-        <strong>{event.instrumentId.startsWith('binance:')?'Binance':'Bybit'} · Уровень {event.level}</strong>
+        <strong>{exchangeName(event.instrumentId)} · Уровень {event.level}</strong>
         <span>{event.direction==='up'?'↑':'↓'} Цена {event.price} · {new Date(event.marketAt).toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow'})} МСК</span>
       </button><button type="button" onClick={()=>state.dismiss(event.id)} aria-label="Скрыть ценовое уведомление">×</button>
     </article>)}

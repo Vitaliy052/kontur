@@ -1,8 +1,9 @@
-import type {Listing} from '../../../../server/src/listings/store.ts';
+import {exchanges,isExchange} from '../../../../../packages/contracts/src/exchanges.ts';
+import type {Listing} from '../../../../../packages/contracts/src/listings.ts';
 
 export const listingTimeZone='Europe/Moscow';
 export function compareListingDayEvents(a:Listing,b:Listing):number {
-  const priority=(item:Listing)=>item.exchange==='binance'?0:item.exchange==='bybit'?1:2;
+  const priority=(item:Listing)=>isExchange(item.exchange)?exchanges.indexOf(item.exchange):exchanges.length;
   return priority(a)-priority(b)||(a.startsAt??Infinity)-(b.startsAt??Infinity)||a.symbol.localeCompare(b.symbol)||a.id.localeCompare(b.id);
 }
 export function listingDisplayStatus(item:Pick<Listing,'startsAt'|'status'>,now:number):Listing['status'] {
@@ -36,3 +37,6 @@ export function listingCountdown(item:Pick<Listing,'startsAt'|'status'>,now:numb
   if(hours)return `Через ${hours} ч${minutes%60?` ${minutes%60} мин`:''}`;
   return minutes?`Через ${minutes} мин`:'Меньше минуты';
 }
+
+export const marketLabel={spot:'Спот',perpetual:'Фьючерсы'};
+export const statusLabel={announced:'Запланирован',postponed:'Перенесён',cancelled:'Отменён',launched:'Торги открыты'};

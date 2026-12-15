@@ -117,6 +117,7 @@ test('signal cards show 250 candles on an older profile and use the saved depth 
   await expect(page.getByRole('button',{name:/Масштаб графиков/})).toBeVisible();
   await expect(page.getByRole('button',{name:'3×3'})).toHaveAttribute('aria-pressed','true');
   await expect.poll(async()=> (await card.locator('.chart').boundingBox())?.height).toBeGreaterThan(70);
+  await expect(plot).toBeVisible();
   const nineChartHeight=(await card.locator('.chart').boundingBox())!.height;
   expect((await card.boundingBox())!.y).toBeLessThan(160);
   await page.getByRole('button',{name:'2×2'}).click();
@@ -152,6 +153,7 @@ test('signal cards show 250 candles on an older profile and use the saved depth 
   await page.mouse.move(area.x+area.width*.6,area.y+area.height*.5);
   await page.mouse.wheel(0,-400);
   await expect.poll(visibleCandles).toBeLessThan(245);
+  await expect(card.locator('[data-zooming]')).toHaveCount(0);
   const zoomed=await visibleCandles();
   const original=await pixels(card);
   socket!.send(JSON.stringify({type:'chart.patch',generation,instrumentId:id,
@@ -314,6 +316,7 @@ test('native timeframe candles render live, screener rules stay local, and cards
     await expect.poll(()=>earlierRequests).toBeGreaterThan(completed);
     const settled=()=>plot.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
     await settled();
+    await expect(inspector.locator('[data-zooming]')).toHaveCount(0);
     const shifted=await anchor();
     expect(shifted).toBeGreaterThan(0);
     releaseEarlier?.();

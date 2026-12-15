@@ -94,11 +94,7 @@ export function registerListings(app:FastifyInstance,pool:Pool) {
         await store.applyOfficial(exchange,articles,Date.now());
       } catch(error) {
         if(signal.aborted) return;
-        if(exchange==='binance') {
-          const message=error instanceof Error?error.message:String(error);
-          const cause=error instanceof Error?error.cause as {code?:string}|undefined:undefined;
-          console.warn('Календарь Binance:',[message,cause?.code].filter(Boolean).join(' · '));
-        } else app.log.warn({err:error,exchange},'Сбой обновления календаря');
+        app.log.warn({err:error,exchange},'Сбой обновления календаря');
         try {await store.sourceFailure(exchange,Date.now());}
         catch(storageError) {app.log.error({err:storageError},'Сбой сохранения статуса календаря');}
       }

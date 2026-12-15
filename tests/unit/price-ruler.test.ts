@@ -1,5 +1,18 @@
 import {expect,it} from 'vitest';
-import {elapsedLabel,priceChangeLabel,rangeTurnover} from '../../apps/web/src/features/chart/price-ruler.ts';
+import {elapsedLabel,priceChangeLabel,rangeTurnover,rulerLabelPosition} from '../../apps/web/src/features/chart/price-ruler.ts';
+
+it('keeps the measurement clear of the pointer when dragging down, up and near pane edges',()=>{
+  const plot={left:10,top:20,width:400,height:300},from={x:200,y:90};
+  const position=(x:number,y:number,height=300)=>rulerLabelPosition({from,to:{x,y},plot:{...plot,height}},160,55);
+  expect(position(200,150).top).toBeGreaterThanOrEqual(162);
+  expect(position(200,315).left).toBeGreaterThan(200);
+  expect(position(200,22).left).toBeGreaterThan(200);
+  const wide=(y:number)=>rulerLabelPosition({from:{x:10,y:100},to:{x:410,y},plot},160,55);
+  expect(wide(315).top+55).toBeLessThan(315);
+  expect(wide(22).top).toBeGreaterThan(22);
+  expect(position(200,60,90).left).toBeGreaterThan(200);
+  expect(position(405,60,90).left+160).toBeLessThan(405);
+});
 
 it('measures from the pressed price and updates for either direction, including small quote prices',()=>{
   expect(priceChangeLabel(0.004,0.0044)).toBe('+10,00 %');

@@ -11,11 +11,11 @@ export type OiPeriod='5m'|'15m'|'1h'|'4h';
 export interface Adapter {
   readonly exchange:Exchange;
   readonly grouping?:{size:number;rotationMs:number};
-  loadUniverse(signal:AbortSignal):Promise<Instrument[]>;
+  loadUniverse(signal:AbortSignal,onDiscard?:(count:number,total:number)=>void):Promise<Instrument[]>;
   loadFunding(signal:AbortSignal):Promise<Map<string,FundingQuote>>;
   loadHistory(symbol:string,before:number,limit:number,signal:AbortSignal):Promise<Bar[]>;
-  loadChartBars?(symbol:string,before:number,limit:number,signal:AbortSignal,frame:ChartFrame):Promise<Bar[]>;
+  loadChartBars?(symbol:string,before:number,limit:number,signal:AbortSignal,frame:ChartFrame,request?:import('./rest.ts').ChartRequest):Promise<Bar[]>;
   loadOiHistory?(symbol:string,before:number,limit:number,signal:AbortSignal,period?:OiPeriod):Promise<OiPoint[]>;
   pollOi?(symbols:()=>string[],onEvent:(event:MarketObservation)=>void,signal:AbortSignal):Promise<void>;
-  subscribe(symbols:string[],onEvent:(event:MarketObservation)=>void, signal:AbortSignal, scoped?:boolean):Stream;
+  subscribe(symbols:string[],onEvent:(event:MarketObservation)=>void, signal:AbortSignal, scoped?:boolean,onBadFrame?:()=>void):Stream;
 }

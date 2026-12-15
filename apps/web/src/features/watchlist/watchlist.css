@@ -46,6 +46,15 @@
   border:1px solid var(--line-strong,#3a4d5f);border-radius:12px;background:var(--panel);color:var(--text);box-shadow:0 12px 32px #0006}
 .watch-settings-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;font-size:14px}
 .watch-settings-heading button{display:grid;place-items:center;width:25px;height:25px;padding:0;font-size:18px;border:0;background:transparent;color:var(--muted)}
+.watch-layout-settings{margin-bottom:14px;border-bottom:1px solid var(--border);padding-bottom:12px}
+.watch-layout-settings summary{font-weight:600;cursor:pointer;font-size:13px}
+.watch-layout-settings summary span{float:right;color:var(--muted);font-size:11px;font-weight:500;line-height:18px}
+.watch-layout-settings .layout-editor{border:0}
+.watch-layout-settings .layout-choices{display:grid;grid-template-columns:repeat(5,1fr)}
+.watch-layout-settings .layout-choices button{display:grid;place-items:center}
+.watch-layout-settings .layout-frames label{display:flex;align-items:center;font-size:12px}
+.watch-layout-settings .layout-save{display:grid;grid-template-columns:1fr auto;font-size:11px}
+.watch-layout-settings p{font-size:12px;color:var(--muted)}
 .watch-settings-panel .watch-thresholds{padding:0}
 .watch-settings-panel .watch-thresholds+.watch-thresholds{margin-top:16px;padding-top:16px;border-top:1px solid var(--border)}
 .watch-settings-panel h3{margin:0;font-size:12px;color:var(--text);font-weight:650}
@@ -80,12 +89,14 @@
 .watch-table td.positive.attention-dim{color:color-mix(in srgb,var(--positive,#41d5a7) 70%,var(--watch-row-background))}
 .watch-table td.negative.attention-dim{color:color-mix(in srgb,var(--negative,#f06e78) 70%,var(--watch-row-background))}
 .watch-table .watch-flag-cell{width:31px;padding:0 2px;text-align:center}
-.watch-table tbody tr{cursor:pointer}
+.watch-table tbody tr{cursor:pointer;scroll-margin-top:34px}
+.watch-table tbody tr:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.watch-more{display:block;width:100%;margin-top:4px}
 .watch-table tbody tr:hover{background:var(--surface-hover,#1b2732)}
 .watch-table tbody tr.selected{background:var(--selected-bg,#1d393a)}
 .watch-ticker{font-weight:700;color:var(--text,#f3f6fa);text-align:left;max-width:110px;overflow:hidden;text-overflow:ellipsis}
 .watch-flag{display:inline-grid;place-items:center;vertical-align:middle;color:var(--muted)}
-.watch-flag[aria-pressed=true],.watch-flag-cell[aria-sort=descending] .watch-flag{color:var(--negative,#f06e78)}
+.chart-open-actions .watch-flag[aria-pressed=true],.watch-flag[aria-pressed=true],.watch-flag-cell[aria-sort=descending] .watch-flag{color:var(--negative,#f06e78)}
 .watch-flag[aria-pressed=true] .watch-flag-banner,.watch-flag-cell[aria-sort=descending] .watch-flag-banner{fill:currentColor}
 .watch-placeholder,.watch-empty,.watch-error{padding:16px;color:var(--muted)}
 .watch-placeholder{min-height:320px;display:grid;place-items:center}

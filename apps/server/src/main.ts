@@ -2,19 +2,21 @@ import {access} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {Pool} from 'pg';
-import staticFiles from '@fastify/static';
+import {registerStatic} from './api/static.ts';
+import {registerJournalRoutes} from './journal/index.ts';
 import {createApp} from './api/app.ts';
 import {Store} from './storage/store.ts';
+import {schedulePrune} from './storage/pruning.ts';
 import {Engine} from './market/engine.ts';
 import {binanceAdapter,binanceTransport} from './exchanges/binance/adapter.ts';
-import {supervise} from './market/supervisor.ts';
+import {checkMarketHealth,supervise} from './market/supervisor.ts';
 import {registerOwnerRoutes} from './api/owner.ts';
 import {registerWatchlistRoutes} from './api/watchlist.ts';
 import {bybitAdapter,bybitTransport} from './exchanges/bybit/adapter.ts';
 import {registerListings} from './listings/index.ts';
 import {bucket,symbolSchema} from '../../../packages/contracts/src/market.ts';
-import {runReplay} from '../../../tools/replay/run.ts';
-import {createTrace} from '../../../tools/replay/session.ts';
+import {runReplay} from './replay/run.ts';
+import {createTrace} from './replay/session.ts';
 import {sharedNativeRequests} from './market/chart-history.ts';
 import {createInstrumentMetrics} from './market/instrument-metrics.ts';
 import type {Adapter} from './exchanges/adapter.ts';
@@ -44,7 +46,6 @@ if((cap!==undefined&&(!Number.isInteger(cap)||cap<1||!local))||(symbol!==undefin
 }
 
 const pool=new Pool({connectionString:database,max:12,connectionTimeoutMillis:5000,query_timeout:12000});
-pool.on('error',error=>console.error('PostgreSQL:',error.message));
 const store=new Store(pool);
 const lease=await pool.connect();
 const {rows:[lock]}=await lease.query('SELECT pg_try_advisory_lock(38482058) AS locked');
@@ -55,14 +56,17 @@ const adapters={
   binance:binanceAdapter({...binanceTransport,rest:process.env.BINANCE_REST??binanceTransport.rest,ws:process.env.BINANCE_WS??binanceTransport.ws}),
   bybit:bybitAdapter({...bybitTransport,rest:process.env.BYBIT_REST??bybitTransport.rest,ws:process.env.BYBIT_WS??bybitTransport.ws}),
 };
-const native=mode==='live'?sharedNativeRequests((id,before,limit,frame,signal)=>{
+const native=mode==='live'?sharedNativeRequests((id,before,limit,frame,signal,request)=>{
   const [exchange,,symbol]=id.split(':');
   const adapter:Adapter=exchange==='binance'?adapters.binance:adapters.bybit;
-  return adapter.loadChartBars?.(symbol,before,limit,AbortSignal.any([stop.signal,...(signal?[signal]:[]),AbortSignal.timeout(12_000)]),frame)??Promise.resolve([]);
+  return adapter.loadChartBars?.(symbol,before,limit,signal?AbortSignal.any([stop.signal,signal]):stop.signal,frame,request)??Promise.resolve([]);
 }):undefined;
 const archive=native?((id:string,before:number,limit:number,signal?:AbortSignal)=>native(id,before,limit,'3m',signal)):undefined;
 const chartCurrentCache=new Map<string,{expires:number;value:Promise<{bars:Bar[];asOf:number}|null>}>();
-const app=createApp({origin,ownerHash,secureCookie,sessions:store,ready:async()=>{await pool.query('SELECT 1');},data:{
+const app=createApp({origin,ownerHash,secureCookie,trustedProxyIp:process.env.TRUSTED_PROXY_IP,sessions:store,ready:async()=>{
+  await pool.query('SELECT 1');
+  if(mode==='live') checkMarketHealth(engine);
+},data:{
   bootstrap:()=>engine.bootstrap(),
   chart:(...args)=>engine.chart(...args),
   chartArchive:(id,before,limit,view)=>engine.chart(id,before,limit,{days:30,load:archive,native,...view}),
@@ -86,6 +90,11 @@ const app=createApp({origin,ownerHash,secureCookie,sessions:store,ready:async()=
   },
   feed:(...args)=>store.feed(...args),feedCursor:()=>store.feedCursor(),
 }});
+pool.on('error',err=>app.log.error({err},'Ошибка PostgreSQL'));
+lease.on('notification',event=>{
+  if(event.channel==='kontur_sessions_revoked') app.revokeAllSessions();
+});
+await lease.query('LISTEN kontur_sessions_revoked');
 engine=new Engine(store,await store.currentSettings(),app);
 engine.invalidateHistory=id=>native?.invalidate?.(id);
 app.get('/api/chart-cache',async()=>({history:native?.stats?.()??{enabled:false},publicReads:store.chartReadStats}));
@@ -102,43 +111,39 @@ if(trace) {
 registerOwnerRoutes(app,store,engine,createInstrumentMetrics(store,native,mode==='live'
   ?exchange=>adapters[exchange].loadFunding(AbortSignal.any([stop.signal,AbortSignal.timeout(12_000)])):undefined));
 registerWatchlistRoutes(app,store,adapters,stop.signal,native);
+registerJournalRoutes(app,pool,mode==='live'?process.env.JOURNAL_ENCRYPTION_KEY:undefined);
 const listings=registerListings(app,pool);
 const webRoot=fileURLToPath(new URL('../../web/dist/',import.meta.url));
 await access(webRoot);
-await app.register(staticFiles,{root:webRoot,cacheControl:true,maxAge:0});
+await registerStatic(app,webRoot);
 await app.listen({host,port});
-console.log('Контур · '+origin+' · '+mode);
+app.log.warn({event:'started',mode,port},'Контур запущен');
 if(mode==='live') listings.start();
 const telegramWork=mode==='live'?telegram.start(stop.signal):Promise.resolve();
-void telegramWork.catch(()=>console.error('Telegram: фоновая задача остановилась'));
+void telegramWork.catch(err=>app.log.error({err},'Telegram: фоновая задача остановилась'));
 const background=mode==='replay' ? (async()=>{
   await sleep(Number(process.env.REPLAY_DELAY_MS??7000),undefined,{signal:stop.signal});
   await runReplay(engine,{startAt:process.env.REPLAY_START_AT?Number(process.env.REPLAY_START_AT):bucket(Date.now()),
     speed:Number(process.env.REPLAY_SPEED??1),path:process.env.REPLAY_FILE,signal:stop.signal});
-})() : Promise.allSettled([
-  supervise(adapters.binance,engine,stop.signal,cap||symbol?{cap,symbol}:undefined),
-  supervise(adapters.bybit,engine,stop.signal),
+})() : Promise.all([
+  supervise(adapters.binance,engine,stop.signal,cap||symbol?{cap,symbol}:undefined,app.log),
+  supervise(adapters.bybit,engine,stop.signal,undefined,app.log),
 ]);
-void background.catch(error=>{if(!stop.signal.aborted) console.error('Сканер:',error.message);});
+void background.catch(err=>{if(!stop.signal.aborted) app.log.error({err},'Ошибка сканера');});
 let maintenance=Promise.resolve();
 let maintaining=false;
-let pruneAt=Date.now()+60_000;
-let pruneSignalsAt=pruneAt;
+const pruneSignals=schedulePrune(now=>store.pruneSignals(now),60_000,err=>app.log.error({err},'Ошибка очистки сигналов'));
+const pruneArchive=schedulePrune(now=>store.prune(now,barDays,panelDays),3600_000,err=>app.log.error({err},'Ошибка очистки архива'));
 const ticker=setInterval(()=>{
+  const now=Date.now();
+  if(mode==='live') {
+    pruneSignals.tick(now);
+    pruneArchive.tick(now);
+  }
   if(maintaining) return;
   maintaining=true;
-  const now=Date.now();
-  maintenance=(async()=>{
-    await engine.maintenance(now,mode==='live');
-    if(mode==='live'&&now>=pruneSignalsAt) {
-      pruneSignalsAt=now+60_000;
-      await store.pruneSignals(now);
-    }
-    if(mode==='live'&&now>=pruneAt) {
-      pruneAt=now+60*60_000;
-      await store.prune(now,barDays,panelDays);
-    }
-  })().catch(error=>console.error('Хранилище:',error.message)).finally(()=>{maintaining=false;});
+  maintenance=engine.maintenance(now,mode==='live')
+    .catch(err=>app.log.error({err},'Ошибка хранилища')).finally(()=>{maintaining=false;});
 },1000).unref();
 async function shutdown() {
   if(stop.signal.aborted) return;
@@ -146,14 +151,16 @@ async function shutdown() {
   clearInterval(ticker);
   await background.catch(()=>{});
   await telegramWork.catch(()=>{});
-  await maintenance;
+  await Promise.all([maintenance,pruneSignals.drain(),pruneArchive.drain()]);
   await engine.maintenance(Date.now(),false).catch(()=>{});
+  await engine.drainWrites();
   engine.clearOutput();
   await trace?.close();
   await app.close();
   lease.release(true);
   await pool.end();
+  app.log.warn({event:'stopped'},'Контур остановлен');
 }
-lease.on('error',error=>{console.error('Потеря блокировки сканера:',error.message);void shutdown();});
+lease.on('error',err=>{app.log.error({err},'Потеря блокировки сканера');void shutdown();});
 process.once('SIGINT',()=>void shutdown());
 process.once('SIGTERM',()=>void shutdown());

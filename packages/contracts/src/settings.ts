@@ -29,7 +29,7 @@ export const settingsSchema = z.strictObject({
     .refine(x => +x.multiplier===0 || x.basisSec >= x.windowSec*3, 'Фон OI должен содержать несколько полных окон'),
   liq:toggle.extend({windowSec:seconds, minimum:decimalText, oiPercent:decimalText, rangeSec:seconds, rangePercent:decimalText}),
   pump:toggle.extend({windowSec:z.number().int().min(180).max(10800), percent:decimalText, volumeMultiplier:decimalText,
-    oiPercent:decimalText, minimum:decimalText, recheckSec:seconds, trackingSec:seconds, retracePercent:decimalText})
+    oiPercent:decimalText, minimum:decimalText, trackingSec:seconds, retracePercent:decimalText})
     .refine(x => +x.retracePercent>0 && +x.retracePercent<=100,'Откат от 0 до 100%'),
 });
 export type Settings = z.infer<typeof settingsSchema>;

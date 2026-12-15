@@ -1,9 +1,10 @@
 import type {ImportResult,ListingTerms} from './normalize.ts';
+import {listingFetch} from '../exchanges/rest.ts';
 export type OfficialImport=ImportResult&{articleUnavailable?:boolean};
 export type Item={id:string;url:string;title:string;publishTime:number|null};
 export async function request(url:string,signal:AbortSignal,fetcher:typeof fetch) {
   signal.throwIfAborted();
-  const response=await fetcher(url,{signal:AbortSignal.any([signal,AbortSignal.timeout(10_000)]),redirect:'error'});
+  const response=await listingFetch(url,{signal:AbortSignal.any([signal,AbortSignal.timeout(10_000)]),redirect:'error'},fetcher);
   if(!response.ok||!response.body) {await response.body?.cancel();throw Error('Анонсы HTTP '+response.status);}
   const reader=response.body.getReader(),decoder=new TextDecoder();let size=0,text='';
   try {for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;

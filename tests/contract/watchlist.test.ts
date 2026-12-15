@@ -78,3 +78,22 @@ it('calculates NATR for both exchanges when their watchlists are requested toget
     expect(bybit.json()[0].natr5m).toBeCloseTo(2);
   }finally{release();stop.abort();await app.close();}
 });
+
+it('reads just one trading instrument and distinguishes inactive from unknown symbols',async()=>{
+  const app=Fastify();
+  const id=instrumentId('bybit','BTCUSDT');
+  const chartInstrument=vi.fn().mockResolvedValueOnce({status:'trading',tickSize:'0.1',turnover24h:'12',priceChange24h:-3})
+    .mockResolvedValueOnce({status:'inactive'}).mockResolvedValueOnce(undefined);
+  const store={chartInstrument,watchlist:vi.fn()} as unknown as Store;
+  const adapter={} as Adapter;
+  registerWatchlistRoutes(app,store,{binance:adapter,bybit:adapter},new AbortController().signal);
+  try{
+    const path='/api/watchlist/instrument?instrumentId=';
+    expect((await app.inject(path+'gate:usdt-perp:BTCUSDT')).statusCode).toBe(400);
+    expect((await app.inject(path+id)).json()).toEqual({id,status:'trading',turnover24h:'12',priceChange24h:-3});
+    expect((await app.inject(path+id)).json()).toEqual({id,status:'inactive'});
+    expect((await app.inject(path+id)).json()).toEqual({id,status:'unknown'});
+    expect(chartInstrument.mock.calls).toEqual([[id],[id],[id]]);
+    expect(store.watchlist).not.toHaveBeenCalled();
+  }finally{await app.close();}
+});

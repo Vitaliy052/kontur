@@ -4,7 +4,7 @@ import type {Instrument,SourceState} from '../../../../packages/contracts/src/ma
 import type {Adapter,MarketObservation} from '../exchanges/adapter.ts';
 import {manageStream} from '../exchanges/handover.ts';
 import {TemporaryRestError} from '../exchanges/rest.ts';
-import {eligible} from './universe.ts';
+import {checkCatalogue,eligible} from './universe.ts';
 import type {Engine} from './engine.ts';
 import {defaultBtcGuard} from '../../../../packages/contracts/src/btc-guard.ts';
 
@@ -25,7 +25,36 @@ async function distribute<T>(items:T[],fn:(item:T)=>Promise<void>) {
 type Group={desired:Map<string,Instrument>;warmed:Set<string>;state:SourceState['state'];reason?:string;lastTrade:number;awaitingTrade:boolean;
   stop:AbortController;task?:Promise<void>};
 
-export async function supervise(adapter:Adapter,engine:Engine,outer:AbortSignal,diagnostic?:{cap?:number;symbol?:string}) {
+type Diagnostic={cap?:number;symbol?:string};
+type Log=Pick<import('fastify').FastifyBaseLogger,'error'|'warn'>;
+
+export function checkMarketHealth(engine:Engine,now=Date.now()) {
+  for(const exchange of engine.settings.value.exchanges) {
+    const source=engine.sources[exchange];
+    // A successful catalogue can legitimately yield no subscriptions.
+    const idle=source?.state==='warming' && source.active>0 && !source.selected && !source.unavailableIds;
+    const at=engine.lastStreamAt[exchange];
+    if(!source || now-source.at>60_000 || (!idle && (source.state!=='live' || at===undefined || now-at>60_000))) {
+      throw Error('Нет свежих данных '+exchange);
+    }
+  }
+}
+
+export async function supervise(adapter:Adapter,engine:Engine,outer:AbortSignal,diagnostic?:Diagnostic,log?:Log) {
+  while(!outer.aborted) {
+    const failure=new AbortController();
+    try {
+      await run(adapter,engine,AbortSignal.any([outer,failure.signal]),diagnostic,log,err=>failure.abort(err));
+      if(failure.signal.aborted) throw failure.signal.reason;
+    }catch(err){
+      if(outer.aborted) return;
+      log?.error({err,exchange:adapter.exchange},'Цикл биржи остановлен, повторный запуск через 5 с');
+      await sleep(5000,undefined,{signal:outer}).catch(()=>{});
+    }
+  }
+}
+
+async function run(adapter:Adapter,engine:Engine,outer:AbortSignal,diagnostic:Diagnostic|undefined,log:Log|undefined,fail:(err:unknown)=>void) {
   const exchange=adapter.exchange;
   const groups=new Set<Group>();
   const stopping=new Set<Promise<void>>();
@@ -90,7 +119,7 @@ export async function supervise(adapter:Adapter,engine:Engine,outer:AbortSignal,
     }
     for(const group of groups) {
       if(!group.desired.size) retire(group);
-      else if(!group.task) group.task=superviseGroup(adapter,engine,group,()=>scan,report,AbortSignal.any([outer,group.stop.signal]));
+      else if(!group.task) group.task=superviseGroup(adapter,engine,group,()=>scan,report,AbortSignal.any([outer,group.stop.signal]),log).catch(fail);
       for(const id of group.warmed) engine.setScanning(id,scan.has(id));
     }
   }
@@ -107,7 +136,10 @@ export async function supervise(adapter:Adapter,engine:Engine,outer:AbortSignal,
         const requestedWorkspace=engine.workspaceRevision;
         const requestedAlerts=engine.priceAlerts?.revision??0;
         try {
-          const universe=await adapter.loadUniverse(outer);
+          const universe=await adapter.loadUniverse(outer,(discarded,total)=>{
+            log?.warn({exchange,discarded,total},'Отфильтрованы строки каталога биржи');
+          });
+          checkCatalogue(universe.length,active);
           const workspace=await engine.store.workspace();
           await engine.store.saveInstruments(exchange,universe);
           if(outer.aborted) break;
@@ -131,6 +163,7 @@ export async function supervise(adapter:Adapter,engine:Engine,outer:AbortSignal,
         } catch(error) {
           if(outer.aborted) break;
           idle='recovering';
+          log?.warn({exchange,err:error},'Не удалось обновить каталог биржи');
           catalogueIssue=`Каталог ${exchange==='binance'?'Binance':'Bybit'} недоступен · ${error instanceof Error?error.message:String(error)}`;
           retryAt=Date.now()+restRetryMs;
         }
@@ -144,7 +177,7 @@ export async function supervise(adapter:Adapter,engine:Engine,outer:AbortSignal,
   }
 }
 
-async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=>ReadonlySet<string>,report:()=>void,outer:AbortSignal) {
+async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=>ReadonlySet<string>,report:()=>void,outer:AbortSignal,log?:Log) {
   const exchange=adapter.exchange;
   let delay=1000;
   let gaps:{at:number;ids:string[]}|undefined;
@@ -176,6 +209,21 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
     const temporaryRest=(error:unknown)=>!signal.aborted&&error instanceof TemporaryRestError;
     let buffered=0;
     let lastTrade=0;
+    const lost=new Map<string,number>();
+    function discard(event:MarketObservation) {
+      if(!lost.has(event.instrumentId)) lost.set(event.instrumentId,event.eventAt);
+      engine.metrics.drop(exchange,1);
+    }
+    async function recordLoss() {
+      const ids=[...lost.keys()].filter(id=>group.desired.has(id));
+      const from=Math.min(...lost.values());
+      lost.clear();
+      if(!ids.length) return;
+      const at=Date.now();
+      engine.reset(exchange,at,ids);
+      try {await engine.store.groupGap(exchange,Math.min(from,at),at,'Перегрузка очереди рынка',ids);}
+      catch(err){log?.warn({exchange,err},'Сбой записи пропусков при перегрузке');}
+    }
 
     function schedule() {
       if(!wake&&!pumping&&!signal.aborted) wake=setTimeout(()=>{wake=undefined;pump();},70);
@@ -184,21 +232,33 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
       if(pumping||!queue.length||signal.aborted) return;
       pumping=(async ()=>{
         while(queue.length&&!signal.aborted) {
-          const batch=queue.splice(0,Math.min(256,queue.length));
-          engine.metrics.queue(exchange,buffered+queue.length,Date.now()-batch[0].receivedAt);
+          const now=Date.now();
+          engine.metrics.queue(exchange,buffered+queue.length,now-queue[0].receivedAt);
+          let stale=0;
+          while(stale<queue.length && now-queue[stale].receivedAt>maxLag) discard(queue[stale++]);
+          if(stale) queue.splice(0,stale);
+          if(lost.size) await recordLoss();
+          const batch=queue.splice(0,256);
           batch.sort((a,b)=>a.eventAt-b.eventAt);
           for(const event of batch) {
             if(signal.aborted) break;
             if(!group.desired.has(event.instrumentId)) continue;
-            if(Date.now()-event.receivedAt>maxLag) throw Error('Возросло отставание обработки рынка');
+            const deadline=event.receivedAt+maxLag;
+            if(lost.size && Date.now()<=deadline) await recordLoss();
+            if(signal.aborted) break;
+            if(Date.now()>deadline || await engine.observe(event,deadline)===false) {
+              discard(event);
+              continue;
+            }
             if(event.kind==='trade') group.lastTrade=lastTrade=Math.max(lastTrade,event.eventAt);
-            await engine.observe(event);
             if(!signal.aborted&&event.kind==='trade'&&group.awaitingTrade) {
               group.awaitingTrade=false;
               report();
             }
           }
         }
+        if(lost.size) await recordLoss();
+        engine.metrics.queue(exchange,buffered+queue.length,0);
       })().catch(error=>{failure=String(error);controller.abort();}).finally(()=>{
         pumping=undefined;
         if(queue.length) schedule();
@@ -208,9 +268,16 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
       if(!selectedMap.has(event.instrumentId)||!group.desired.has(event.instrumentId)||signal.aborted||deferred.has(event.instrumentId)) return;
       event={...event,receivedMono:performance.now()};
       if(buffered+queue.length>=limit) {
-        failure='Переполнение очереди рынка';
-        controller.abort();
-        return;
+        if(queue.length) {
+          for(const old of queue.splice(0,Math.ceil(limit/10))) discard(old);
+        } else {
+          const pending=loading.values().next().value!;
+          const old=pending.shift()!;
+          if(!pending.length) loading.delete(old.instrumentId);
+          if(!skipped.has(old.instrumentId)) skipped.set(old.instrumentId,old.eventAt);
+          buffered--;
+          engine.metrics.drop(exchange,1);
+        }
       }
       if(warmed.has(event.instrumentId)){queue.push(event);schedule();return;}
       const pending=loading.get(event.instrumentId)??[];
@@ -218,6 +285,7 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
         if(!skipped.has(event.instrumentId)) skipped.set(event.instrumentId,pending[0].eventAt);
         pending.shift();
         buffered--;
+        engine.metrics.drop(exchange,1);
       }
       pending.push(event);
       loading.set(event.instrumentId,pending);
@@ -227,7 +295,7 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
       if(!selectedMap.size) break;
       update('subscribing');
       const symbols=()=>[...selectedMap.values()];
-      stream=manageStream((ids,deliver)=>adapter.subscribe(ids,deliver,signal,true),symbols().map(item=>item.symbol),observe);
+      stream=manageStream((ids,deliver)=>adapter.subscribe(ids,deliver,signal,true,()=>engine.metrics.badFrame(exchange)),symbols().map(item=>item.symbol),observe);
       void stream.done.then(reason=>{failure??=reason;controller.abort();});
       await stream.ready;
       const observedAt=Date.now();
@@ -305,7 +373,7 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
       if(loadOi) warmingOi=distribute(symbols().filter(x=>scan().has(x.id)&&warmed.has(x.id)),item=>warmOi(item,observedAt));
       const reportGroup=()=>update(warmed.size?'live':'warming',deferred.size?'Ожидают историю · '+deferred.size:undefined);
       reportGroup();
-      delay=1000;
+      let stableSince=Date.now();
       const rotationMs=adapter.grouping?.rotationMs??Infinity;
       const rotationJitter=Math.min(60_000,rotationMs/10);
       let rotateAt=observedAt+rotationMs-Math.random()*rotationJitter;
@@ -332,9 +400,11 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
                 if(!signal.aborted) await engine.restoreBars(item.id,bars.filter(bar=>bar.openAt>=range.first));
               }catch(error) {if(!signal.aborted) console.warn(exchange,'дозагрузка свечей:',error instanceof Error?error.message:String(error));}
             });
-          })().finally(()=>{repair=undefined;});
+          })().catch(err=>log?.warn({exchange,err},'Сбой восстановления свечей')).finally(()=>{repair=undefined;});
         }
         const now=Date.now();
+        if(!warmed.size || group.awaitingTrade) stableSince=now;
+        else if(now-stableSince>=60_000) delay=1000;
         const changed=selectedMap.size!==group.desired.size||[...group.desired.keys()].some(id=>!selectedMap.has(id));
         if(!replacement&&!warmRetry&&now>=replaceAfter&&(changed||now>=rotateAt)) {
           const next=new Map(group.desired);

@@ -1,6 +1,7 @@
-import Fastify from 'fastify';
+import Fastify,{LogController} from 'fastify';
 import cookie from '@fastify/cookie';
 import {createHash,randomBytes,timingSafeEqual} from 'node:crypto';
+import {isIP} from 'node:net';
 import {WebSocketServer,WebSocket} from 'ws';
 import {z} from 'zod';
 import {clientMessage} from '../../../../packages/contracts/src/wire.ts';
@@ -9,7 +10,8 @@ import {instrumentSchema} from '../../../../packages/contracts/src/market.ts';
 import type {ChartFrame} from '../../../../packages/contracts/src/time.ts';
 import type {Bar,Exchange,SourceState} from '../../../../packages/contracts/src/market.ts';
 import type {Bootstrap,Chart,LiqPoint,OiPoint,ServerMessage,Signal} from '../../../../packages/contracts/src/wire.ts';
-import {checkPassword, hashFormat} from '../auth/hash.ts';
+import {hashFormat} from '../auth/hash.ts';
+import {LoginLimit} from '../auth/login-limit.ts';
 
 import type {PriceAlertEvent} from '../../../../packages/contracts/src/price-alerts.ts';
 
@@ -18,6 +20,7 @@ export type SessionStore = {
   saveSession(hash:string, session:Session):Promise<void>;
   getSession(hash:string):Promise<Session|null>;
   deleteSession(hash:string):Promise<void>;
+  deleteAllSessions?():Promise<number>;
 };
 export type AppData = {
   bootstrap():Promise<Bootstrap>;
@@ -37,20 +40,75 @@ type Peer = {
   early:Signal[]; seq:number; charts:Set<string>; generation:number; timer:NodeJS.Timeout;
   alive:boolean; rate:{at:number;count:number};
 };
-export function createApp(options:{origin:string;ownerHash:string;secureCookie:boolean;sessions?:SessionStore;data?:AppData;ready?:()=>Promise<void>}) {
+export function createApp(options:{origin:string;ownerHash:string;secureCookie:boolean;sessions?:SessionStore;data?:AppData;ready?:()=>Promise<void>;
+  trustedProxyIp?:string;logStream?:{write(line:string):void}}) {
   if (!hashFormat.test(options.ownerHash)) throw Error('Некорректный OWNER_PASSWORD_HASH');
-  const app=Fastify({bodyLimit:128*1024});
+  if(options.trustedProxyIp && !isIP(options.trustedProxyIp)) throw Error('Нужен один IP-адрес TRUSTED_PROXY_IP');
+  const app=Fastify({
+    bodyLimit:128*1024,trustProxy:options.trustedProxyIp||false,
+    logController:new LogController({disableRequestLogging:true}),
+    logger:{
+      level:process.env.LOG_LEVEL||'warn',stream:options.logStream,
+      serializers:{
+        req:req=>({method:req.method,url:req.routeOptions?.url}),
+        // Messages, SQL details and nested causes can contain credentials.
+        err:err=>({
+          type:err?.name??'Error',message:'Ошибка сервера',code:err?.code,
+          stack:err?.stack?.split('\n').filter(line=>line.startsWith('    at ')).join('\n')??'',
+        }),
+      },
+    },
+  });
+  app.setErrorHandler<Error & {statusCode?:number;code?:string}>((error,request,reply)=>{
+    if(error.code==='FST_STATIC_FORBIDDEN_PATH') return reply.callNotFound();
+    const status=error?.statusCode;
+    if(status && Number.isInteger(status) && status>=400 && status<500) {
+      return reply.code(status).send(error);
+    }
+    request.log.error({err:error,method:request.method,route:request.routeOptions.url,status:500},'Ошибка обработки запроса');
+    return reply.code(500).send({error:'Внутренняя ошибка сервера'});
+  });
+  app.addHook('onResponse',async(request,reply)=>{
+    if(request.routeOptions.url==='/api/login' && reply.statusCode>=400) {
+      request.log.warn({ip:request.ip,status:reply.statusCode},'Неудачный вход');
+    }
+  });
   const wss=new WebSocketServer({noServer:true,maxPayload:8192});
   const peers=new Map<WebSocket,Peer>();
   const upgrades=new Map<string,Set<import('node:stream').Duplex>>();
-  const attempts=new Map<string,{at:number;count:number}>();
-  let verifying=0;
+  const loginLimit=new LoginLimit();
+  const cache=new Map<string,{until:number;session:Session}>();
+  const pendingReads=new Set<{hash:string}>();
   void app.register(cookie);
-  const getSession = async (token:string|undefined) => {
+  const getSession = async (token:string|undefined,fresh=false) => {
     if (!token || !/^[0-9a-f]{64}$/.test(token)) return null;
-    const session=await options.sessions?.getSession(cookieDigest(token));
-    return session && session.expiresAt>Date.now() ? session : null;
+    const hash=cookieDigest(token),hit=cache.get(hash),now=Date.now();
+    if(!fresh && hit && hit.until>now) return hit.session;
+    const read={hash};
+    pendingReads.add(read);
+    try {
+      const session=await options.sessions?.getSession(hash);
+      // A lookup started before logout must not restore a revoked session.
+      if(!pendingReads.has(read)) return null;
+      if(!session || !(session.expiresAt>Date.now())) {
+        cache.delete(hash);
+        return null;
+      }
+      if(cache.size>=512) cache.delete(cache.keys().next().value!);
+      cache.set(hash,{until:Math.min(session.expiresAt,now+2000),session});
+      return session;
+    } finally {pendingReads.delete(read);}
   };
+  function revokeSessions(token?:string) {
+    const hash=token && cookieDigest(token);
+    for(const read of pendingReads) if(!hash || read.hash===hash) pendingReads.delete(read);
+    if(hash) cache.delete(hash);
+    else cache.clear();
+    for(const [key,sockets] of upgrades) if(!token || key===token) {
+      for(const socket of sockets) socket.destroy();
+    }
+    for(const [ws,peer] of peers) if(!token || peer.token===token) ws.close(1008,'Session revoked');
+  }
   function send(ws:WebSocket,message:ServerMessage) {
     if (ws.readyState!==WebSocket.OPEN) return;
     if (ws.bufferedAmount>1024*1024) {
@@ -66,10 +124,11 @@ export function createApp(options:{origin:string;ownerHash:string;secureCookie:b
   }
 
   app.addHook('onRequest',async (request,reply) => {
-    const path=request.url.split('?')[0];
-    if (!path.startsWith('/api/')) return;
+    const route=request.routeOptions.url;
+    // @fastify/static registers GET and HEAD on /*.
+    if ((request.method==='GET' || request.method==='HEAD') && (route==='/health' || route==='/*')) return;
     reply.header('Cache-Control','no-store');
-    if (path==='/api/login') return;
+    if (request.method==='POST' && route==='/api/login') return;
     const session=await getSession(request.cookies[sessionKey]);
     if (!session) return reply.code(401).send({error:'Требуется вход'});
     if (['POST','PUT','DELETE','PATCH'].includes(request.method)) {
@@ -89,23 +148,14 @@ export function createApp(options:{origin:string;ownerHash:string;secureCookie:b
     if (request.headers.origin!==options.origin) return reply.code(403).send({error:'Недопустимый origin'});
     const body=bodySchema.safeParse(request.body);
     if (!body.success) return reply.code(400).send({error:'Укажи пароль'});
-    const now=Date.now();
-    for (const [ip,attempt] of attempts) if (now-attempt.at>60_000) attempts.delete(ip);
-    const attempt=attempts.get(request.ip)??{at:now,count:0};
-    if (attempt.count>=5 || verifying>=2 || (!attempts.has(request.ip) && attempts.size>=2048)) {
-      return reply.code(429).header('Retry-After','60').send({error:'Подожди минуту перед повторным входом'});
+    const valid=await loginLimit.verify(request.ip,body.data.password,options.ownerHash);
+    if(typeof valid==='object') {
+      return reply.code(429).header('Retry-After',valid.retryAfter).send({error:'Повтори вход через '+valid.retryAfter+' с'});
     }
-    attempt.count++;
-    attempts.set(request.ip,attempt);
-    verifying++;
-    let valid:boolean;
-    try { valid=await checkPassword(body.data.password,options.ownerHash); }
-    finally { verifying--; }
     if (!valid) return reply.code(401).send({error:'Неверный пароль'});
     if (!options.sessions) return reply.code(503).send({error:'Хранилище недоступно'});
-    attempts.delete(request.ip);
     const token=randomBytes(32).toString('hex');
-    const session={expiresAt:now+sessionDuration,csrf:randomBytes(32).toString('hex')};
+    const session={expiresAt:Date.now()+sessionDuration,csrf:randomBytes(32).toString('hex')};
     await options.sessions.saveSession(cookieDigest(token),session);
     return reply.setCookie(sessionKey,token,{path:'/',httpOnly:true,secure:options.secureCookie,sameSite:'strict',maxAge:sessionDuration/1000}).send({csrf:session.csrf});
   });
@@ -113,8 +163,13 @@ export function createApp(options:{origin:string;ownerHash:string;secureCookie:b
   app.post('/api/logout',async (request,reply) => {
     const token=request.cookies[sessionKey]!;
     await options.sessions?.deleteSession(cookieDigest(token));
-    for(const socket of upgrades.get(token)??[])socket.destroy();
-    for (const [ws,peer] of peers) if (peer.token===token) ws.close(1008,'Session revoked');
+    revokeSessions(token);
+    return reply.clearCookie(sessionKey,{path:'/'}).send({ok:true});
+  });
+  app.post('/api/logout-all',async (_request,reply)=>{
+    if(!options.sessions?.deleteAllSessions) return reply.code(503).send({error:'Хранилище недоступно'});
+    await options.sessions.deleteAllSessions();
+    revokeSessions();
     return reply.clearCookie(sessionKey,{path:'/'}).send({ok:true});
   });
   app.get('/api/bootstrap',async (_request,reply) => options.data?.bootstrap()??reply.code(503).send({error:'Сканер запускается'}));
@@ -161,7 +216,7 @@ export function createApp(options:{origin:string;ownerHash:string;secureCookie:b
     upgrades.set(token,pending);pending.add(socket);
     const cleanup=()=>{pending.delete(socket);if(!pending.size&&upgrades.get(token)===pending)upgrades.delete(token);};
     socket.once('close',cleanup);
-    void getSession(token).then(session => {
+    void getSession(token,true).then(session => {
       cleanup();socket.off('close',cleanup);
       if(socket.destroyed)return;
       if (!session || !token) return reject('401 Unauthorized');
@@ -231,6 +286,7 @@ export function createApp(options:{origin:string;ownerHash:string;secureCookie:b
   });
 
   return Object.assign(app,{
+    revokeAllSessions:()=>revokeSessions(),
     publishPriceAlert(event:PriceAlertEvent) {
       for(const [ws,peer] of peers) if(peer.subscribed) send(ws,{type:'price-alert.created',event});
     },

@@ -2,7 +2,7 @@ import type {Bar} from '../../../../../packages/contracts/src/market.ts';
 
 type Point={x:number;y:number};
 type Plot={left:number;top:number;width:number;height:number};
-export type PriceMeasurement={from:Point;to:Point;label:string;elapsed:string;turnover:string;direction:'up'|'down'|'flat';labelLeft:number;labelTop:number};
+export type PriceMeasurement={from:Point;to:Point;change:string;count:number;label:string;elapsed:string;turnover:string;direction:'up'|'down'|'flat';plot:Plot};
 
 const percent=new Intl.NumberFormat('ru-RU',{style:'percent',signDisplay:'exceptZero',minimumFractionDigits:2,maximumFractionDigits:2});
 const compact=new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:2});
@@ -27,9 +27,29 @@ export function rangeTurnover(bars:readonly Pick<Bar,'openAt'|'turnover'>[],star
   return total;
 }
 
+export function rulerLabelPosition({from,to,plot}:Pick<PriceMeasurement,'from'|'to'|'plot'>,width:number,height:number) {
+  const right=plot.left+plot.width,bottom=plot.top+plot.height;
+  const left=Math.max(plot.left,Math.min((from.x+to.x-width)/2,right-width));
+  const above=to.y-height-12,below=to.y+12;
+  const fitsAbove=above>=plot.top,fitsBelow=below+height<=bottom;
+  if(to.y>=from.y&&fitsBelow)return {left,top:below};
+  if(to.y<from.y&&fitsAbove)return {left,top:above};
+
+  // Keep the entire selection visible when the drag reaches a pane edge.
+  const top=Math.max(plot.top,Math.min(to.y-height/2,bottom-height));
+  const after=Math.max(from.x,to.x)+12,before=Math.min(from.x,to.x)-12-width;
+  if(after+width<=right)return {left:after,top};
+  if(before>=plot.left)return {left:before,top};
+  if(fitsAbove)return {left,top:above};
+  if(fitsBelow)return {left,top:below};
+  if(to.x+12+width<=right)return {left:to.x+12,top};
+  if(to.x-12-width>=plot.left)return {left:to.x-12-width,top};
+  return {left,top:to.y-plot.top>bottom-to.y?plot.top:Math.max(plot.top,bottom-height)};
+}
+
 export function bindPriceRuler(host:HTMLElement,plotBounds:()=>Plot|null,
     priceAt:(y:number)=>number|null,yAt:(price:number)=>number|null,timeAt:(x:number)=>number|null,xAt:(time:number)=>number|null,
-    turnoverBetween:(fromX:number,toX:number)=>number|null,show:(measurement:PriceMeasurement|null)=>void) {
+    turnoverBetween:(fromX:number,toX:number)=>number|null,show:(measurement:PriceMeasurement|null)=>void,interval=60_000,precision=()=>2) {
   let active:{id:number;price:number;time:number}|null=null;
   const listeners=new AbortController();
   const capture={capture:true,signal:listeners.signal};
@@ -54,16 +74,16 @@ export function bindPriceRuler(host:HTMLElement,plotBounds:()=>Plot|null,
     if(startX===null||startY===null||endPrice===null||endTime===null||!Number.isFinite(endPrice)) return;
     const to={x:offsetX+x,y:offsetY+y};
     const from={x:offsetX+clamp(startX,plot.width),y:offsetY+clamp(startY,plot.height)};
-    const top=Math.min(from.y,to.y)-offsetY;
-    const margin=Math.min(105,plot.width/2);
     const turnover=turnoverBetween(startX,x);
-    show({from,to,
+    const count=Math.round(Math.abs(endTime-active.time)/interval);
+    const digits=Math.min(15,precision());
+    const delta=Number((endPrice-active.price).toFixed(digits));
+    show({from,to,count,change:delta.toLocaleString('ru-RU',{signDisplay:'exceptZero',minimumFractionDigits:digits,maximumFractionDigits:digits}),
       label:priceChangeLabel(active.price,endPrice),
-      elapsed:elapsedLabel(active.time,endTime),
+      elapsed:elapsedLabel(0,count*interval),
       turnover:turnover===null?'—':compact.format(turnover),
       direction:endPrice>active.price?'up':endPrice<active.price?'down':'flat',
-      labelLeft:Math.max(offsetX+margin,Math.min((from.x+to.x)/2,offsetX+plot.width-margin)),
-      labelTop:offsetY+(top>=26?top-25:top+4),
+      plot:{left:offsetX,top:offsetY,width:plot.width,height:plot.height},
     });
   }
 

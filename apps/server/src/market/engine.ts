@@ -10,7 +10,7 @@ import type {MarketObservation} from '../exchanges/adapter.ts';
 import {createPump,trackPump} from '../rules/pump.ts';
 import type {PumpEpisode} from '../rules/pump.ts';
 import {MarketMetrics} from '../ops/metrics.ts';
-import type {Trace} from '../../../../tools/replay/session.ts';
+import type {Trace} from '../replay/session.ts';
 import {loadChartPage,loadNativeChartPage} from './chart-history.ts';
 import type {ArchiveSource,NativeChartSource} from './chart-history.ts';
 import {frameBucket,frameMs} from '../../../../packages/contracts/src/time.ts';
@@ -35,6 +35,7 @@ type Output = {
 };
 export class Engine {
   readonly sources:Partial<Record<Exchange,SourceState>>={};
+  readonly lastStreamAt:Partial<Record<Exchange,number>>={};
   readonly store:Store;
   readonly metrics=new MarketMetrics();
   priceAlerts?:PriceAlertService;
@@ -44,6 +45,8 @@ export class Engine {
   private barOutput=new Map<string,{at:number;bar:Bar;timer:NodeJS.Timeout}>();
   private output:Output;
   private operations:Promise<unknown>=Promise.resolve();
+  private barWrites=new Set<Promise<void>>();
+  private pendingAlerts=0;
   private pumps=new Map<string,PumpEpisode>();
   private pumpCool=new Map<string,number>();
   private persistedPumpAt=new Map<string,number>();
@@ -66,12 +69,12 @@ export class Engine {
   }
   async recover() {
     this.metrics.enable();
-    this.published=(await this.store.latest()).cursor;
+    this.published=await this.store.feedCursor();
     for(const entry of await this.store.openPumps()) this.pumps.set(entry.instrumentId,{...entry,coverageGap:true});
   }
   seed(id:string,history:Bar[],observedAt:number,oi:OiPoint[]=[],active:RuleId[]=[]) {
     this.invalidateHistory?.(id);
-    const candles=new CandleSeries(history,observedAt);
+    const candles=new CandleSeries(history,observedAt,()=>this.metrics.dedupOverflow(id.split(':')[0] as Exchange));
     this.states.set(id,{candles,episode:null,baseline:null,baselineAt:-1,rules:new RuleState(observedAt,oi,active),scanning:true,pumpBlocked:false,guardPumpBlocked:false});
   }
   async seedLive(id:string,history:Bar[],observedAt:number,oi:OiPoint[]=[]) {
@@ -118,17 +121,28 @@ export class Engine {
     const partial=candles.before(candles.current.openAt,Math.max(20,this.settings.value.volume.bars)).filter(bar=>bar.quality==='partial');
     return partial.length?{before:partial.at(-1)!.openAt+180000,first:partial[0].openAt}:null;
   }
+  private writeBars(id:string,bars:Bar[],retry:boolean) {
+    const work=this.store.saveBars(id,bars,retry).finally(()=>this.barWrites.delete(work));
+    this.barWrites.add(work);
+    return work;
+  }
+  async drainWrites() {
+    await this.operations;
+    await Promise.allSettled([...this.barWrites,this.priceAlerts?.drain()]);
+  }
   restoreBars(id:string,bars:Bar[],observedAt=Date.now()) {
     return this.serial(async ()=>{
       this.invalidateHistory?.(id);
       const state=this.states.get(id);
       if(!state) return;
       const restored=state.candles.mergeHistory(bars);
-      await this.store.saveBars(id,restored);
+      const saved=this.writeBars(id,restored,false);
       this.trace?.write({kind:'repair',at:observedAt,id,bars});
       state.baselineAt=-1;
       for(const bar of restored) this.output.publishBar(id,bar);
-    });
+      // The repair caller still awaits persistence, outside the trade queue.
+      return {saved};
+    }).then(result=>result?.saved);
   }
   drop(id:string) {
     this.invalidateHistory?.(id);
@@ -218,13 +232,14 @@ export class Engine {
     return result;
   }
   trade(trade:Trade) {return this.observe(trade);}
-  observe(input:MarketObservation) {
+  observe(input:MarketObservation,deadline?:number) {
     return this.serial(()=>{
+      if(deadline!==undefined && Date.now()>deadline) return Promise.resolve(false as const);
       if(this.trace) {
         const {receivedMono:_receivedMono,...event}=input;
         this.trace.write({kind:'input',at:Date.now(),event});
       }
-      return this.process(input);
+      return this.process(input).then(()=>true);
     });
   }
   async saveSettings(expectedVersion:number,value:Settings) {
@@ -250,10 +265,28 @@ export class Engine {
       return change;
     });
   }
+  private bufferPanel<T extends OiPoint|LiqPoint>(map:Map<string,T>,kind:'oi'|'liq',id:string,point:T) {
+    const key=id+'|'+point.time;
+    if(map.size>=20_000 && !map.has(key)) {
+      const oldest=map.keys().next().value!;
+      map.delete(oldest);
+      this.metrics.dropPanel(oldest.split(':')[0] as Exchange,kind);
+    }
+    map.set(key,point);
+  }
   private async process(input:MarketObservation) {
+    if(input.kind==='trade'||input.kind==='mark') {
+      const exchange=input.instrumentId.split(':')[0] as Exchange;
+      this.lastStreamAt[exchange]=Math.max(this.lastStreamAt[exchange]??0,Math.min(input.receivedAt,input.eventAt));
+    }
     if(input.kind==='trade') {
       this.btcGuard.observe(input);
-      await this.priceAlerts?.observe(input);
+      if(this.priceAlerts) {
+        this.pendingAlerts++;
+        const work=this.priceAlerts.observe(input).finally(()=>{this.pendingAlerts--;});
+        if(this.pendingAlerts>=8192) await work;
+        else void work.catch(error=>console.error('Ошибка обработки ценового алерта',input.instrumentId,error));
+      }
     }
     const state=this.states.get(input.instrumentId);
     if(!state) return;
@@ -267,13 +300,11 @@ export class Engine {
     }
     rules.consume(input,settings);
     if(rules.lastOi) {
-      if(this.pendingOi.size>=20_000) throw Error('Очередь записи OI переполнена');
-      this.pendingOi.set(input.instrumentId+'|'+rules.lastOi.time,rules.lastOi);
+      this.bufferPanel(this.pendingOi,'oi',input.instrumentId,rules.lastOi);
       this.output.publishPanels?.(input.instrumentId,{oi:rules.lastOi});
     }
     if(rules.lastLiq) {
-      if(this.pendingLiq.size>=20_000) throw Error('Очередь записи ликвидаций переполнена');
-      this.pendingLiq.set(input.instrumentId+'|'+rules.lastLiq.time,rules.lastLiq);
+      this.bufferPanel(this.pendingLiq,'liq',input.instrumentId,rules.lastLiq);
       this.output.publishPanels?.(input.instrumentId,{liq:rules.lastLiq});
     }
     if(state.scanning) {
@@ -290,7 +321,9 @@ export class Engine {
     for(const bar of bars) this.publish(trade.instrumentId,bar);
     const closed=bars.filter(bar=>bar.final);
     if(closed.length) {
-      await this.store.saveBars(trade.instrumentId,closed);
+      const work=this.writeBars(trade.instrumentId,closed,true);
+      if(this.barWrites.size>=2048) await work;
+      else void work.catch(error=>console.error('Ошибка записи закрытых свечей',trade.instrumentId,error));
       // Late trades can correct the preceding baseline without rolling this candle.
       state.baselineAt=-1;
     }

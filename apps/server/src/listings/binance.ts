@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {listingFetch} from '../exchanges/rest.ts';
 import {officialAnnouncementUrl} from './normalize.ts';
 import type {ImportResult,ListingMarket,ListingStatus} from './normalize.ts';
 
@@ -146,8 +147,8 @@ async function request(query:string,params:Record<string,string>,signal:AbortSig
   if((retryAfterByFetcher.get(fetcher)??0)>Date.now()) throw Error('Binance временно ограничил частоту запросов');
   const url=new URL(cms+query,origin);
   url.search=new URLSearchParams(params).toString();
-  const response=await fetcher(url,{signal:AbortSignal.any([signal,AbortSignal.timeout(8_000)]),redirect:'error',
-    headers:{accept:'application/json','accept-language':'en-US',clienttype:'web'}});
+  const response=await listingFetch(url,{signal:AbortSignal.any([signal,AbortSignal.timeout(8_000)]),redirect:'error',
+    headers:{accept:'application/json','accept-language':'en-US',clienttype:'web'}},fetcher);
   if(!response.ok||!response.body) {
     if(response.status===429||response.status===418) {
       const retry=response.headers.get('retry-after');

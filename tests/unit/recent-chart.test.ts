@@ -17,7 +17,7 @@ it('shares a pending preload and keeps live history separate from the signal sna
   expect(readRecentChart(id,'1m',60_000)).toBeUndefined();
   await fetchRecentChart(id,'1m',60_000);
   expect(readRecentChart(id,'1m',60_000)).toBe(snapshot);
-  expect(fetchChartArchive).toHaveBeenCalledWith(id,undefined,undefined,'1m',60_000,recentChartDepth,true);
+  expect(fetchChartArchive).toHaveBeenCalledWith(id,undefined,expect.any(AbortSignal),'1m',60_000,recentChartDepth,true);
   expect(fetchChartArchive).toHaveBeenCalledTimes(2);
 });
 
@@ -30,4 +30,20 @@ it('uses a panel chart for prices while leaving a price-only preload out of the 
   expect(readRecentChart(id,'5m',undefined,false)).toBe(chart);
   await fetchRecentChart(id,'5m');
   expect(readRecentChart(id,'5m')).toBe(chart);
+});
+
+it('cancels the shared archive only once its last visible reader leaves',async()=>{
+  const id='binance:usdt-perp:VISIBLEUSDT',first=new AbortController(),second=new AbortController();
+  const gate=Promise.withResolvers<Chart>();
+  vi.mocked(fetchChartArchive).mockReturnValueOnce(gate.promise);
+  const a=fetchRecentChart(id,'15m',undefined,true,first.signal);
+  const b=fetchRecentChart(id,'15m',undefined,false,second.signal);
+  const upstream=vi.mocked(fetchChartArchive).mock.calls.at(-1)![2]!;
+  first.abort();
+  await expect(a).rejects.toMatchObject({name:'AbortError'});
+  expect(upstream.aborted).toBe(false);
+  second.abort();
+  await expect(b).rejects.toMatchObject({name:'AbortError'});
+  expect(upstream.aborted).toBe(true);
+  gate.resolve({bars:[]} as unknown as Chart);
 });

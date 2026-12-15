@@ -1,0 +1,191 @@
+import {afterEach,expect,it,vi} from 'vitest';
+import {Engine} from '../../apps/server/src/market/engine.ts';
+import {checkMarketHealth,supervise} from '../../apps/server/src/market/supervisor.ts';
+import {createApp} from '../../apps/server/src/api/app.ts';
+import type {Adapter,MarketObservation} from '../../apps/server/src/exchanges/adapter.ts';
+import type {Store} from '../../apps/server/src/storage/store.ts';
+import {profile} from '../../packages/contracts/src/profile.ts';
+import type {Instrument} from '../../packages/contracts/src/market.ts';
+
+vi.mock('node:timers/promises',()=>({
+  setTimeout:(ms:number,_:unknown,{signal}:{signal:AbortSignal})=>new Promise<void>((resolve,reject)=>{
+    const timer=setTimeout(()=>{signal.removeEventListener('abort',stop);resolve();},ms);
+    function stop(){clearTimeout(timer);reject(signal.reason);}
+    if(signal.aborted) stop(); else signal.addEventListener('abort',stop,{once:true});
+  }),
+}));
+afterEach(()=>{vi.useRealTimers();vi.restoreAllMocks();});
+
+function fixture(){
+  const items:Instrument[]=['SOL','OP'].map(base=>({exchange:'binance',symbol:base+'USDT',base,
+    id:'binance:usdt-perp:'+base+'USDT',tickSize:'0.01',qtyStep:'1',price:'1',turnover24h:'9000000',updatedAt:Date.now()}));
+  const connections:{send:(event:MarketObservation)=>void;close:ReturnType<typeof vi.fn<()=>void>>}[]=[];
+  const adapter:Adapter={exchange:'binance',grouping:{size:1,rotationMs:Infinity},loadUniverse:async()=>items,
+    loadFunding:async()=>new Map(),loadHistory:async()=>[],subscribe(_symbols,send){
+      const ended=Promise.withResolvers<string>();
+      const close=vi.fn(()=>ended.resolve('closed'));
+      connections.push({send,close});
+      return {ready:Promise.resolve(),done:ended.promise,close};
+    }};
+  const store={workspace:async()=>({value:{pins:[]}}),saveInstruments:vi.fn(),saveBars:vi.fn(),groupGap:vi.fn(),
+    activeRules:async()=>[],loadPanels:async()=>({oi:[],liq:[]}),savePanels:vi.fn(),feed:async()=>[]};
+  const engine=new Engine(store as unknown as Store,{version:1,effectiveAt:0,value:structuredClone(profile)},
+    {publishBar(){},publishSignal(){},publishStatus(){}});
+  const stop=new AbortController();
+  function mark(i:number){
+    connections[i].send({kind:'mark',instrumentId:items[i].id,eventAt:Date.now(),receivedAt:Date.now(),price:'1'});
+  }
+  return {engine,adapter,stop,store,connections,items,mark};
+}
+
+it('logs and restarts a failed exchange loop, and stops retrying on shutdown',async()=>{
+  vi.useFakeTimers();
+  const {engine,adapter,stop,connections}=fixture();
+  const log={error:vi.fn(),warn:vi.fn()};
+  vi.spyOn(engine,'status').mockImplementationOnce(()=>{throw Error('report failed');});
+  const task=supervise(adapter,engine,stop.signal,undefined,log);
+  try{
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(log.error).toHaveBeenCalledWith(expect.objectContaining({exchange:'binance'}),expect.any(String));
+    expect(connections).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(connections).toHaveLength(2);
+  }finally{stop.abort();await task;engine.clearOutput();}
+  await vi.advanceTimersByTimeAsync(20000);
+  expect(connections).toHaveLength(2);
+});
+
+it('requires fresh processed market data per enabled venue, not just status updates',async()=>{
+  const {engine}=fixture();
+  const now=Date.now();
+  const app=createApp({origin:'http://localhost',secureCookie:false,ownerHash:'argon2id-v1$'+'0'.repeat(32)+'$'+'0'.repeat(64),
+    ready:async()=>checkMarketHealth(engine,now)});
+  try{
+    const health=async()=>(await app.inject('/health')).statusCode;
+    for(const exchange of ['binance','bybit'] as const) {
+      engine.status(exchange,{state:'live',at:now,active:1,selected:1,ready:1});
+    }
+    expect(await health()).toBe(503);
+    for(const exchange of ['binance','bybit'] as const) {
+      await engine.observe({kind:'mark',price:'1',instrumentId:exchange+':usdt-perp:OPUSDT',eventAt:now,receivedAt:now});
+    }
+    expect(await health()).toBe(200);
+    engine.lastStreamAt.bybit=now-60_001;
+    expect(await health()).toBe(503);
+    engine.settings.value.exchanges=['binance'];
+    expect(await health()).toBe(200);
+    engine.status('binance',{state:'warming',at:now,active:100,selected:0,ready:0});
+    expect(await health()).toBe(200);
+    engine.status('binance',{state:'warming',at:now-60001,active:100,selected:0,ready:0});
+    expect(await health()).toBe(503);
+  }finally{await app.close();engine.clearOutput();}
+});
+
+it('keeps subscriptions and the last good catalogue across partial or empty refreshes',async()=>{
+  vi.useFakeTimers();
+  const {engine,adapter,stop,store,items,connections}=fixture();
+  const log={warn:vi.fn(),error:vi.fn()};
+  adapter.loadUniverse=vi.fn<Adapter['loadUniverse']>().mockResolvedValueOnce(items).mockResolvedValueOnce([]).mockResolvedValue([items[0]]);
+  const task=supervise(adapter,engine,stop.signal,undefined,log);
+  try{
+    await vi.advanceTimersByTimeAsync(316_000);
+    expect(log.warn).toHaveBeenCalledTimes(2);
+    expect(store.saveInstruments).toHaveBeenCalledTimes(1);
+    expect(connections.every(c=>!c.close.mock.calls.length)).toBe(true);
+  }finally{stop.abort();await task;engine.clearOutput();}
+});
+
+it('backs off after repeated post-warmup failures until a full stable minute',async()=>{
+  vi.useFakeTimers();
+  vi.spyOn(Math,'random').mockReturnValue(0);
+  const {engine,adapter,stop,connections,items}=fixture();
+  adapter.loadUniverse=async()=>[items[0]];
+  const task=supervise(adapter,engine,stop.signal);
+  try {
+    await vi.advanceTimersByTimeAsync(0);
+    for(const delay of [1000,2000,4000]){
+      const count=connections.length;
+      connections.at(-1)!.close();
+      await vi.advanceTimersByTimeAsync(delay-1);
+      expect(connections).toHaveLength(count);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(connections).toHaveLength(count+1);
+    }
+    connections.at(-1)!.send({kind:'trade',instrumentId:items[0].id,eventAt:Date.now(),receivedAt:Date.now(),
+      price:'1',qtyBase:'1',quoteTurnover:'1',source:'aggTrade',quality:'complete',tradeId:'1'});
+    await vi.advanceTimersByTimeAsync(62_000);
+    connections.at(-1)!.close();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(connections).toHaveLength(5);
+  }finally{stop.abort();await task;engine.clearOutput();}
+});
+
+it('keeps both sockets after a blocked panel write and records lost coverage',async()=>{
+  vi.useFakeTimers();
+  const {engine,adapter,stop,store,connections,mark}=fixture();
+  const task=supervise(adapter,engine,stop.signal);
+  const gate=Promise.withResolvers<void>();
+  try {
+    await vi.advanceTimersByTimeAsync(0);
+    store.savePanels.mockReturnValueOnce(gate.promise);
+    const write=engine.maintenance(Date.now(),false);
+    for(let i=0;i<2;i++){mark(i);mark(i);}
+    await vi.advanceTimersByTimeAsync(21_000);
+    gate.resolve();
+    await write;
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(connections).toHaveLength(2);
+    expect(store.groupGap).toHaveBeenCalled();
+    expect(engine.metrics.snapshot().binance.queue).toMatchObject({dropped:4});
+    mark(0);mark(1);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(connections.every(c=>!c.close.mock.calls.length)).toBe(true);
+  } finally {gate.resolve();stop.abort();await task;engine.clearOutput();}
+});
+
+it('bounds a single overflowing group without another REST warmup',async()=>{
+  vi.useFakeTimers();
+  const {engine,adapter,stop,connections,mark,store}=fixture();
+  const task=supervise(adapter,engine,stop.signal);
+  try{
+    await vi.advanceTimersByTimeAsync(0);
+    for(let i=0;i<30_001;i++) mark(0);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(connections).toHaveLength(2);
+    expect(store.saveBars).toHaveBeenCalledTimes(2);
+    expect(engine.metrics.snapshot().binance.queue.peak).toBeLessThanOrEqual(30_000);
+  }finally{stop.abort();await task;engine.clearOutput();}
+},15000);
+
+it('keeps processing new OI after 20000 distinct pending samples',async()=>{
+  const {engine,items}=fixture(),id=items[0].id;
+  engine.seed(id,[],0);
+  engine.setScanning(id,false);
+  for(let time=1;time<=20_001;time++){
+    await engine.observe({kind:'oi',instrumentId:id,eventAt:time,receivedAt:time,point:{time,base:'1',mark:null,markAt:null}});
+  }
+  expect(engine.metrics.snapshot().binance).toMatchObject({droppedPanels:{oi:1,liq:0}});
+},10000);
+
+it('keeps liquidation bucket updates at capacity and evicts only for a new key',async()=>{
+  const {engine,store}=fixture();
+  const send=(instrumentId:string,time:number)=>engine.observe({kind:'liquidation',instrumentId,eventAt:time,receivedAt:time,
+    point:{time,long:'1',short:'0'}});
+  for(let i=0;i<100;i++){
+    const id='binance:usdt-perp:L'+i+'USDT';
+    engine.seed(id,[],0);
+    engine.setScanning(id,false);
+    for(let minute=0;minute<200;minute++) await send(id,minute*60_000);
+  }
+  const last='binance:usdt-perp:L99USDT';
+  await send(last,199*60_000+1);
+  expect(engine.metrics.snapshot().binance.droppedPanels.liq).toBe(0);
+  await send(last,200*60_000);
+  expect(engine.metrics.snapshot().binance.droppedPanels.liq).toBe(1);
+  store.savePanels.mockImplementationOnce(async(_oi,liq)=>{
+    expect(liq.size).toBe(20_000);
+    expect(liq.get(last+'|'+199*60_000).long).toBe('2');
+    expect(liq.get(last+'|'+200*60_000).long).toBe('1');
+  });
+  await engine.maintenance(Date.now(),false);
+},15000);

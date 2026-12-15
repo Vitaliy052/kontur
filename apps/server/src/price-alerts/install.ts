@@ -9,7 +9,10 @@ import {registerTelegramRoutes} from '../telegram/routes.ts';
 export async function installPriceAlertServices(app:ReturnType<typeof createApp>,engine:Engine,pool:Pool,token?:string){
   const telegram=new TelegramService(pool,token);
   await telegram.initialize();
-  const priceAlerts=new PriceAlertService(pool,{event:app.publishPriceAlert,change:app.publishPriceAlertChange},()=>telegram.destinationBinding());
+  const priceAlerts=new PriceAlertService(pool,{
+    event(event){telegram.notifyDelivery();app.publishPriceAlert(event);},
+    change:app.publishPriceAlertChange,
+  },()=>telegram.destinationBinding());
   await priceAlerts.recover();
   engine.priceAlerts=priceAlerts;
   registerPriceAlertRoutes(app,priceAlerts);

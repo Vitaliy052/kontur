@@ -10,8 +10,11 @@ export class CandleSeries {
   private seen=new Map<string,number>();
   private edges=new Map<number,{first:number;last:number}>();
   private lastCleanup=-1;
+  private forgottenThrough=-1;
+  private onOverflow?:()=>void;
 
-  constructor(history:Bar[],observedAt:number) {
+  constructor(history:Bar[],observedAt:number,onOverflow?:()=>void) {
+    this.onOverflow=onOverflow;
     this.observedAt=observedAt;
     this.mergeHistory(history);
   }
@@ -42,15 +45,32 @@ export class CandleSeries {
   apply(t:Trade):Bar[] {
     const at=bucket(t.eventAt);
     if(t.eventAt<this.observedAt && at!==bucket(this.observedAt)) return [];
-    if(this.seen.has(t.tradeId)) return [];
-    if(this.seen.size>=200_000) throw Error('Лимит дедупликации сделок');
-    this.seen.set(t.tradeId,t.eventAt);
+    if(this.seen.has(t.tradeId) || at<this.lastCleanup-2*intervalMs) return [];
     if(at>this.lastCleanup){
       this.lastCleanup=at;
       for(const [id,time] of this.seen) if(time<at-2*intervalMs) this.seen.delete(id);
       for(const time of this.bars.keys()) if(time<at-1200*intervalMs) this.bars.delete(time);
       for(const time of this.edges.keys()) if(time<at-2*intervalMs) this.edges.delete(time);
     }
+    // Bound memory during bursts. Outside the retained window a late fill
+    // cannot be distinguished from a replay, so defer correction to REST.
+    if(this.seen.size>=200_000) {
+      for(const [id,time] of this.seen) {
+        this.forgottenThrough=Math.max(this.forgottenThrough,time);
+        this.seen.delete(id);
+        if(this.seen.size<=180_000) break;
+      }
+      this.onOverflow?.();
+    }
+    if(t.eventAt<=this.forgottenThrough) {
+      const bar=this.bars.get(at);
+      if(!bar || bar.quality==='partial' || (bar.final && bar.revision===0)) return [];
+      const partial={...bar,quality:'partial' as const,revision:bar.revision+1};
+      this.bars.set(at,partial);
+      if(this.current===bar) this.current=partial;
+      return [partial];
+    }
+    this.seen.set(t.tradeId,t.eventAt);
     if(t.eventAt<this.lastAt) return this.correct(t,at);
     this.lastAt=t.eventAt;
     const changed:Bar[]=[];

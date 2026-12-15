@@ -1,12 +1,8 @@
 import {extraAnnouncementUrl} from './venues.ts';
 import type {ListingExchange} from './venues.ts';
 export type {ListingExchange} from './venues.ts';
-export type ListingMarket = 'spot'|'perpetual';
-export type ListingStatus = 'announced'|'postponed'|'cancelled'|'launched';
-export type ListingTerms = {
-  market:ListingMarket; symbol:string; startsAt:number|null; depositsAt:number|null; status:ListingStatus;
-};
-export type Announcement = {id:string; url:string; title:string; publishTime:number|null};
+import type {Announcement,ListingMarket,ListingStatus,ListingTerms} from '../../../../packages/contracts/src/listings.ts';
+export type {Announcement,ListingMarket,ListingStatus,ListingTerms} from '../../../../packages/contracts/src/listings.ts';
 export type ImportResult = {announcement:Announcement; events:ListingTerms[]; review:string|null};
 
 export function officialAnnouncementUrl(exchange:ListingExchange,value:string) {

@@ -1,4 +1,4 @@
-import {afterEach,beforeAll,afterAll,expect,it} from 'vitest';
+import {vi,afterEach,beforeAll,afterAll,expect,it} from 'vitest';
 import {randomUUID,createHash} from 'node:crypto';
 import type {Pool} from 'pg';
 import {testDatabase} from '../../tools/replay/test-database.ts';
@@ -75,6 +75,18 @@ it('rejects expired links and replaces a previous unused link',async()=>{
   api.updates.push(...[old,current].map((link,i)=>({update_id:i+1,message:{text:'/start '+new URL(link.url).searchParams.get('start'),chat:{id:42,type:'private'}}})));
   start(service);await expect.poll(async()=>Number((await pool.query('SELECT update_offset FROM telegram_integration')).rows[0].update_offset)).toBe(3);
   expect(service.destination()).toBeNull();
+});
+it('backs off empty delivery checks and wakes up on committed work',async()=>{
+  const {service}=await paired();
+  const query=vi.spyOn(pool,'query');
+  try{
+    await new Promise(resolve=>setTimeout(resolve,1100));
+    const checks=()=>query.mock.calls.filter(([sql])=>String(sql).includes('telegram_attempts=telegram_attempts+1')).length;
+    expect(checks()).toBeLessThanOrEqual(1);
+    const id=await event();
+    service.notifyDelivery();
+    await expect.poll(async()=>(await delivery(id)).telegram_status,{timeout:350,interval:20}).toBe('sent');
+  }finally{query.mockRestore();}
 });
 it('sends a durable event with stable id and exact level then restores the binding on restart',async()=>{
   const {service,api}=await paired();const id=await event();

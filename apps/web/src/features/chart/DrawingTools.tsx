@@ -1,3 +1,4 @@
+import {storage} from '../../storage.ts';
 import {createContext,useCallback,useContext,useEffect,useMemo,useRef,useState} from 'react';
 import type {ReactNode} from 'react';
 import {api,mutation} from '../../api.ts';
@@ -14,7 +15,7 @@ const chartShortcutDefaults={gridZoom:'KeyZ',signalMarkers:'KeyM'} as const;
 const chartShortcutLabels={gridZoom:'Общий масштаб графиков',signalMarkers:'Метки сигналов в скринере'} as const;
 type ChartShortcut=keyof typeof chartShortcutDefaults;
 const chartShortcuts=Object.keys(chartShortcutDefaults) as ChartShortcut[];
-const chartTools=[...tools,'priceAlert'] as const;
+const chartTools=([...tools,'priceAlert'] as const).filter(tool=>import.meta.env?.MODE!=='browser'||tool!=='priceAlert');
 type ChartTool=typeof chartTools[number];
 const chartToolLabels={...toolLabels,priceAlert:'Сигнальный уровень'};
 const shortcuts=[...chartTools,...chartShortcuts] as const;
@@ -30,7 +31,7 @@ const DrawingContext=createContext<{
 
 function savedKeys():ShortcutKeys {
   try{
-    const value=JSON.parse(localStorage.getItem('kontur.drawingKeys')??'{}') as (ShortcutKeys&{level?:string})|null;
+    const value=JSON.parse(storage.getItem('kontur.drawingKeys')??'{}') as (ShortcutKeys&{level?:string})|null;
     const keys:ShortcutKeys=Object.fromEntries(shortcuts.flatMap(tool=>{
       const code=value?.[tool]??(tool==='ray'?value?.level:undefined);
       return code&&usableKey(code)?[[tool,code]]:[];
@@ -48,8 +49,8 @@ export function DrawingProvider({csrf,children}:{csrf:string;children:ReactNode}
   const loads=useRef(new Map<string,Promise<Drawing[]>>());
   const revisions=useRef(new Map<string,number>());
   const [keys,setKeys]=useState(savedKeys);
-  const [color,setColor]=useState<DrawingColor>(()=>localStorage.getItem('kontur.drawingColor')==='indigo'?'indigo':'white');
-  const [collapsed,setCollapsed]=useState(()=>localStorage.getItem('kontur.drawingCollapsed')==='true');
+  const [color,setColor]=useState<DrawingColor>(()=>storage.getItem('kontur.drawingColor')==='indigo'?'indigo':'white');
+  const [collapsed,setCollapsed]=useState(()=>storage.getItem('kontur.drawingCollapsed')==='true');
   const load=useCallback((id:string)=>{
     const existing=loads.current.get(id);
     if(existing) return existing;
@@ -92,14 +93,14 @@ export function DrawingProvider({csrf,children}:{csrf:string;children:ReactNode}
     const next={...keys};
     for(const kind of shortcuts) if(kind===tool||next[kind]===key) delete next[kind];
     if(key) next[tool]=key;
-    setKeys(next);localStorage.setItem('kontur.drawingKeys',JSON.stringify({...next,
+    setKeys(next);storage.setItem('kontur.drawingKeys',JSON.stringify({...next,
       gridZoom:next.gridZoom??null,signalMarkers:next.signalMarkers??null}));
   }
   function choose(next:DrawingColor) {
-    setColor(next);localStorage.setItem('kontur.drawingColor',next);
+    setColor(next);storage.setItem('kontur.drawingColor',next);
   }
   function toggle() {
-    setCollapsed(!collapsed);localStorage.setItem('kontur.drawingCollapsed',String(!collapsed));
+    setCollapsed(!collapsed);storage.setItem('kontur.drawingCollapsed',String(!collapsed));
   }
   return <DrawingContext.Provider value={{drawings,load,add,remove,edit,keys,bind,color,choose,collapsed,toggle}}>{children}</DrawingContext.Provider>;
 }
@@ -139,10 +140,11 @@ export function ChartHotkeySettings() {
 
 const symbols:Record<ChartTool,string>={ray:'→',trend:'╱',rectangle:'▭',priceAlert:'┄'};
 
+import {Snapshot} from './Snapshot.tsx';
 export function DrawingChart({id,...props}:{id:string}&Omit<MarketChartProps,'drawings'|'draft'|'onPoint'|'onRemove'|'onEdit'|'tools'>) {
   const {theme}=useTheme();
   const drawingColors=chartPalettes[theme].drawings;
-  const neutralLabel=theme==='light'?'Тёмный цвет':'Белый цвет';
+  const neutralLabel=theme==='light'||theme==='terminal'?'Тёмный цвет':'Белый цвет';
   const {drawings,load,add,remove,edit,keys,color,choose,collapsed,toggle}=useContext(DrawingContext)!;
   const rows=drawings[id]??empty;
   const priceAlerts=usePriceAlerts();
@@ -236,6 +238,7 @@ export function DrawingChart({id,...props}:{id:string}&Omit<MarketChartProps,'dr
         {!collapsed&&<>
           {chartTools.map(tool=><button type="button" key={tool} aria-label={chartToolLabels[tool]} aria-pressed={mode===tool}
             data-tooltip={chartToolLabels[tool]+(keys[tool]?' · '+hotkeyLabel(keys[tool]):'')} onClick={()=>select(mode===tool?undefined:tool)}>{symbols[tool]}</button>)}
+          {!props.expanded&&<Snapshot title={id.split(':')[2]+' · '+(props.frame??'3m')}/>}
           {(['white','indigo'] as const).map(choice=><button type="button" className="drawing-color" key={choice}
             aria-label={choice==='white'?neutralLabel:'Фиолетовый цвет'} data-tooltip={choice==='white'?neutralLabel:'Фиолетовый цвет'}
             aria-pressed={color===choice} onClick={()=>choose(choice)}><span style={{background:drawingColors[choice]}}/></button>)}

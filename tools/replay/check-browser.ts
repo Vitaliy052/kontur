@@ -21,12 +21,14 @@ let injectedAt=Math.max(Date.now(),replayAt+23000),injected=0;
 let engine:Engine|undefined;
 let historyFailure=false;
 const sourceCalls=new Map<string,number>();
+const listingAt=frameBucket(Date.now(),'1m')-4*frameMs('1m');
 const native=process.env.TEST_SHARED_HISTORY==='1'?sharedNativeRequests(async(_id,before,limit,frame)=>{
   const key=_id+'|'+frame;sourceCalls.set(key,(sourceCalls.get(key)??0)+1);
   if(historyFailure&&_id.startsWith('binance:'))throw Error('REST 429 · isolated fixture');
   if(frame==='1h')await new Promise(r=>setTimeout(r,1500));
   return Array.from({length:limit},(_,i)=>({openAt:before-(limit-i)*frameMs(frame),open:'100',high:'104',low:'99',close:'102',
-    turnover:'20000',quality:'complete' as const,revision:0,final:before-(limit-i-1)*frameMs(frame)<=Date.now()}));
+    turnover:'20000',quality:'complete' as const,revision:0,final:before-(limit-i-1)*frameMs(frame)<=Date.now()}))
+    .filter(bar=>!_id.endsWith(':NEWUSDT')||bar.openAt>=frameBucket(listingAt,frame));
 }):undefined;
 const app=createApp({origin,ownerHash:await hashPassword(password),secureCookie:false,sessions:store,
   data:{bootstrap:()=>engine!.bootstrap(),chart:(...args)=>engine!.chart(...args),
@@ -56,7 +58,7 @@ try {
   await app.register(fastifyStatic,{root:resolve(process.env.REPLAY_WEB_ROOT??'.pg/audit-web')});
   await engine.recover();
   await runReplay(engine,{startAt:replayAt,speed:Infinity});
-  if(native)await store.saveInstruments('binance',['SOLUSDT','CANCELUSDT'].map(symbol=>({id:'binance:usdt-perp:'+symbol,exchange:'binance',symbol,base:symbol.slice(0,-4),
+  if(native)await store.saveInstruments('binance',['SOLUSDT','CANCELUSDT','NEWUSDT'].map(symbol=>({id:'binance:usdt-perp:'+symbol,exchange:'binance',symbol,base:symbol.slice(0,-4),
     tickSize:'0.01',qtyStep:'0.01',price:'102',turnover24h:'1000000',updatedAt:Date.now()})));
   if(native)await store.saveInstruments('bybit',[{id:'bybit:usdt-perp:SOLUSDT',exchange:'bybit',symbol:'SOLUSDT',base:'SOL',
     tickSize:'0.01',qtyStep:'0.01',price:'102',turnover24h:'1000000',updatedAt:Date.now()}]);

@@ -1,13 +1,35 @@
 name: kontur
 
+x-runtime: &runtime
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs:
+    - /tmp:size=64m,mode=1777
+  logging:
+    driver: json-file
+    options:
+      max-size: "20m"
+      max-file: "5"
+
 services:
   postgres:
-    image: postgres:18-bookworm
+    <<: *runtime
+    image: postgres:18.7-bookworm@sha256:e742a2668255221388004f3a42b6150a2103f5054ab3a4a93ae9e4f01e551c35
+    cpus: 2.0
+    mem_limit: 2g
+    pids_limit: 256
+    # The official entrypoint prepares the data volume and switches to postgres.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /var/run/postgresql:size=16m,mode=3775,uid=999,gid=999
     environment:
       POSTGRES_USER: postgres
       POSTGRES_DB: ${KONTUR_DB_NAME:-kontur}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       KONTUR_DB_PASSWORD: ${KONTUR_DB_PASSWORD:?Set KONTUR_DB_PASSWORD in .env}
+      KONTUR_APP_PASSWORD: ${KONTUR_APP_PASSWORD:?Set KONTUR_APP_PASSWORD in .env}
       KONTUR_DB_NAME: ${KONTUR_DB_NAME:-kontur}
     volumes:
       - postgres-data:/var/lib/postgresql
@@ -23,17 +45,24 @@ services:
     stop_grace_period: 45s
 
   app:
+    <<: *runtime
+    cpus: 2.0
+    mem_limit: 2g
+    pids_limit: 128
     image: kontur:${KONTUR_IMAGE_TAG:-local}
     build:
       context: ..
       dockerfile: deploy/Dockerfile
     environment:
-      DATABASE_URL: &database-url "postgresql://kontur:${KONTUR_DB_PASSWORD:?Set KONTUR_DB_PASSWORD in .env}@postgres:5432/${KONTUR_DB_NAME:-kontur}"
+      DATABASE_URL: "postgresql://kontur_app:${KONTUR_APP_PASSWORD:?Set KONTUR_APP_PASSWORD in .env}@postgres:5432/${KONTUR_DB_NAME:-kontur}"
       OWNER_PASSWORD_HASH: ${OWNER_PASSWORD_HASH:-}
       PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-https://localhost}
+      TRUSTED_PROXY_IP: ${CADDY_INTERNAL_IP:-172.30.247.2}
+      LOG_LEVEL: ${LOG_LEVEL:-warn}
       HOST: 0.0.0.0
       PORT: "4178"
       KONTUR_MODE: ${KONTUR_MODE:-live}
+      JOURNAL_ENCRYPTION_KEY: ${JOURNAL_ENCRYPTION_KEY:-}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       BINANCE_REST: ${BINANCE_REST:-https://fapi.binance.com}
       BINANCE_WS: ${BINANCE_WS:-wss://fstream.binance.com/market/stream}
@@ -41,6 +70,8 @@ services:
       BYBIT_WS: ${BYBIT_WS:-wss://stream.bybit.com/v5/public/linear}
       BAR_RETENTION_DAYS: ${BAR_RETENTION_DAYS:-30}
       PANEL_RETENTION_DAYS: ${PANEL_RETENTION_DAYS:-14}
+      SHARED_CHART_HISTORY: ${SHARED_CHART_HISTORY:-1}
+      # BINANCE_DIAGNOSTIC_CAP and BINANCE_DIAGNOSTIC_SYMBOL are restricted to loopback launches.
     depends_on:
       postgres:
         condition: service_healthy
@@ -50,18 +81,22 @@ services:
       timeout: 5s
       retries: 5
       start_period: 20s
-    networks: [edge, database]
+    networks: [caddy_edge, database]
     init: true
     restart: unless-stopped
     stop_grace_period: 45s
 
   migrate:
+    <<: *runtime
+    cpus: 1.0
+    mem_limit: 512m
+    pids_limit: 64
     profiles: [maintenance]
     image: kontur:${KONTUR_IMAGE_TAG:-local}
     pull_policy: never
-    command: [node, apps/server/src/storage/migrate.ts]
+    command: [node, apps/server/src/storage/migrate.ts, --grant-app]
     environment:
-      DATABASE_URL: *database-url
+      DATABASE_URL: "postgresql://kontur:${KONTUR_DB_PASSWORD:?Set KONTUR_DB_PASSWORD in .env}@postgres:5432/${KONTUR_DB_NAME:-kontur}"
     depends_on:
       postgres:
         condition: service_healthy
@@ -69,7 +104,12 @@ services:
     restart: "no"
 
   proxy:
-    image: caddy:2-alpine
+    <<: *runtime
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    cpus: 1.0
+    mem_limit: 256m
+    pids_limit: 64
+    cap_add: [NET_BIND_SERVICE]
     environment:
       PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-https://localhost}
     ports:
@@ -82,11 +122,17 @@ services:
     depends_on:
       app:
         condition: service_healthy
-    networks: [edge]
+    networks:
+      caddy_edge:
+        ipv4_address: ${CADDY_INTERNAL_IP:-172.30.247.2}
     restart: unless-stopped
 
 networks:
-  edge:
+  caddy_edge:
+    ipam:
+      config:
+        - subnet: ${CADDY_SUBNET:-172.30.247.0/29}
+          ip_range: ${CADDY_DYNAMIC_RANGE:-172.30.247.4/30}
   database:
     internal: true
 

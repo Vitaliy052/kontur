@@ -1,0 +1,13 @@
+[Unit]
+Description=Kontur encrypted database backup
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=kontur
+WorkingDirectory=/opt/kontur
+EnvironmentFile=/etc/kontur/backup.conf
+UMask=0077
+ExecStart=/bin/bash ops/backup.sh /var/lib/kontur/backups ${AGE_RECIPIENT} ${BACKUP_REMOTE}

@@ -78,15 +78,16 @@ test('one saved candle depth controls the watchlist, grid, and expanded charts',
   const nav=page.getByRole('navigation',{name:'Разделы',exact:true});
   const watch=page.getByRole('region',{name:'Список наблюдения'});
   const single=page.getByRole('complementary',{name:'График инструмента'});
-  const count=watch.getByRole('button',{name:/^Количество графиков ·/});
+  const layoutSettings=watch.getByRole('button',{name:'Настройки списка наблюдения'});
   const plots=watch.locator('.watch-plot');
   const timeframe=(slot:number)=>watch.getByRole('button',{name:new RegExp('^Таймфрейм графика '+slot+' ·')});
   const frameOptions=(slot:number)=>watch.getByRole('group',{name:'Таймфрейм графика '+slot,exact:true});
   async function pickCount(label:string) {
-    await count.click();
-    const options=watch.getByRole('group',{name:'Количество графиков',exact:true});
+    await layoutSettings.click();
+    const options=watch.locator('.watch-layout-settings');
+    if(!await options.evaluate(el=>el.hasAttribute('open')))await options.locator('summary').click();
     await options.getByRole('button',{name:label,exact:true}).click();
-    await expect(options).toBeHidden();
+    await watch.getByRole('button',{name:'Закрыть настройки списка'}).click();
   }
   async function pickFrame(slot:number,label:string) {
     await timeframe(slot).click();
@@ -95,7 +96,7 @@ test('one saved candle depth controls the watchlist, grid, and expanded charts',
   }
   async function checkWatchlist(expected:number) {
     await nav.getByRole('button',{name:'Список наблюдения',exact:true}).click();
-    await expect(count).toHaveText('4 графика');
+    await expect(plots).toHaveCount(4);
     for(const frame of frames)
       await expect.poll(()=>candleCount(watch.getByRole('region',{name:frame,exact:true}))).toBe(expected);
     await watch.getByRole('button',{name:'Развернуть 1 час'}).click();
@@ -122,6 +123,7 @@ test('one saved candle depth controls the watchlist, grid, and expanded charts',
   await page.mouse.move(area.x+area.width*.6,area.y+area.height*.5);
   await page.mouse.wheel(0,-500);
   await expect.poll(()=>candleCount(single)).toBeLessThan(245);
+  await expect(single.locator('[data-zooming]')).toHaveCount(0);
   const zoomed=await candleCount(single);
   const pixels=()=>plot(single).evaluate(el=>(el as HTMLCanvasElement).toDataURL());
   const initial=await pixels();
@@ -168,7 +170,7 @@ test('one saved candle depth controls the watchlist, grid, and expanded charts',
   await pickFrame(4,'4 часа');
   await expect(timeframe(2)).toHaveText('5м');
   await expect.poll(()=>candleCount(plots.nth(1))).toBe(120);
-  await pickCount('1 график');
+  await pickCount('Один график');
   await expect(plots).toHaveCount(1);
   await expect(watch.locator('.watch-heading').getByRole('group',{name:'Показатели монеты'})).toBeVisible();
   await expect(plots.first().getByRole('group',{name:'Показатели монеты'})).toHaveCount(0);
@@ -178,16 +180,15 @@ test('one saved candle depth controls the watchlist, grid, and expanded charts',
   await watch.getByRole('button',{name:'Развернуть 5м'}).click();
   await expect(singleFrames.getByRole('button',{name:'5м',exact:true})).toHaveAttribute('aria-pressed','true');
   await single.getByRole('button',{name:'Закрыть',exact:true}).click();
-  await pickCount('2 графика');
+  await pickCount('Два рядом');
   await expect(plots).toHaveCount(2);
-  await pickCount('3 графика');
+  await pickCount('Один сверху и два снизу');
   await expect(plots).toHaveCount(3);
   await page.reload();
   await nav.getByRole('button',{name:'Список наблюдения',exact:true}).click();
-  await expect(count).toHaveText('3 графика');
   await expect(plots).toHaveCount(3);
   await expect(timeframe(1)).toHaveText('5м');
-  await pickCount('4 графика');
+  await pickCount('Четыре поровну');
   await expect(plots).toHaveCount(4);
   await expect(timeframe(4)).toHaveText('4 часа');
 });

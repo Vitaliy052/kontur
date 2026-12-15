@@ -8,7 +8,7 @@ import {setTimeout as sleep} from 'node:timers/promises';
 type Slot={bar?:Bar;received:number;checked:number;bucket:number;bytes:number;unknown?:boolean;used:number};
 type Flight={from:number;to:number;work:Promise<void>};
 type Series={id:string;slots:Map<number,Slot>;flights:Set<Flight>;valid:boolean;used:number};
-type Lane={active:number;pending:number;waiting:{priority:number;run:()=>void}[]};
+type Lane={active:number;pending:number;queueWaitMs:number;maxQueueWaitMs:number;rejected:number;restQueueWaitMs:number;maxRestQueueWaitMs:number;waiting:{priority:number;run:()=>void}[]};
 export class HistoryUnavailable extends Error {
   readonly bars:Bar[];
   constructor(bars:Bar[],cause:unknown) {super('History temporarily unavailable',{cause});this.bars=bars;}
@@ -23,7 +23,7 @@ export class SharedChartHistory {
   private maxSeries:number;
   private maxPending:number;
   private bytes=0;
-  private counters={hits:0,joins:0,loads:0,retries:0,barsReceived:0,sourceBytes:0,weight:0,errors:0,rejected:0,evictions:0,queueWaitMs:0};
+  private counters={hits:0,joins:0,loads:0,retries:0,barsReceived:0,sourceBytes:0,weight:0,errors:0,rejected:0,evictions:0,queueWaitMs:0,maxQueueWaitMs:0,restQueueWaitMs:0,maxRestQueueWaitMs:0};
   private load:NativeChartSource;
   constructor(load:NativeChartSource,options:{now?:()=>number;maxBytes?:number;maxSeries?:number;maxPending?:number}={}) {
     this.load=load;
@@ -33,7 +33,7 @@ export class SharedChartHistory {
   stats() {return {...this.counters,bytes:this.bytes,series:this.series.size,
     bars:[...this.series.values()].reduce((n,s)=>n+[...s.slots.values()].filter(v=>v.bar).length,0),
     pending:[...this.lanes.values()].reduce((n,l)=>n+l.pending,0),
-    exchanges:Object.fromEntries([...this.lanes].map(([key,l])=>[key,{active:l.active,pending:l.pending,queued:l.waiting.length,...this.sourceMetrics.get(key)}]))};}
+    exchanges:Object.fromEntries([...this.lanes].map(([key,{waiting,...lane}])=>[key,{...lane,queued:waiting.length,...this.sourceMetrics.get(key)}]))};}
   invalidate(id:string,from=-Infinity,to=Infinity) {
     for(const [key,s] of this.series)if(s.id===id) {
       // Generation replacement also fences results that started before the repair.
@@ -47,7 +47,7 @@ export class SharedChartHistory {
     const times=s?[...s.slots].filter(([at,v])=>at>=from&&at<before&&v.bar).map(([,v])=>v.received):[];
     return times.length?Math.min(...times):undefined;
   }
-  async read(id:string,before:number,limit:number,frame:ChartFrame,signal?:AbortSignal,view?:{fixed?:boolean}):Promise<Bar[]> {
+  async read(id:string,before:number,limit:number,frame:ChartFrame,signal?:AbortSignal,view?:{fixed?:boolean;background?:boolean}):Promise<Bar[]> {
     signal?.throwIfAborted();
     const step=frameMs(frame),to=frameBucket(before,frame),from=Math.max(0,to-limit*step),key=id+'|trade|'+frame;
     let s=this.series.get(key);
@@ -94,31 +94,78 @@ export class SharedChartHistory {
         const flight:Flight={from:start,to:end,work:Promise.resolve()};
         // Register synchronously before invoking the source (including queue admission).
         series.flights.add(flight);
-        flight.work=this.schedule(id.split(':')[0],end>=current?0:1,async()=>{
+        flight.work=this.schedule(id.split(':')[0],view?.background?2:end>=current?0:1,async lane=>{
           const exchange=id.split(':')[0];
           let metrics=this.sourceMetrics.get(exchange);
           if(!metrics){metrics={loads:0,bars:0,bytes:0,weight:0,errors:0,retries:0};this.sourceMetrics.set(exchange,metrics);}
-          const controller=new AbortController();let timer:NodeJS.Timeout;
-          const fetch=async()=>{
+          const onDispatch=(waitMs:number)=>{
+            lane.restQueueWaitMs+=waitMs;this.counters.restQueueWaitMs+=waitMs;
+            lane.maxRestQueueWaitMs=Math.max(lane.maxRestQueueWaitMs,waitMs);
+            this.counters.maxRestQueueWaitMs=Math.max(this.counters.maxRestQueueWaitMs,waitMs);
+          };
+          const loadPage=async(until:number,amount:number)=>{
+            // Bound stalled sources (including a prefix probe), excluding
+            // RestClient pacing and shared host cooldown from the deadline.
+            const controller=new AbortController();
+            const deadline=Promise.withResolvers<never>();
+            let timer:NodeJS.Timeout;
+            const arm=()=>{timer=setTimeout(()=>{
+              controller.abort();
+              deadline.reject(Error('History timeout'));
+            },13_000);};
+            arm();
+            try {
+              const page=this.load(id,until,amount,frame,controller.signal,{
+                background:view?.background,onQueued:()=>clearTimeout(timer),
+                onDispatch:ms=>{clearTimeout(timer);arm();onDispatch(ms);},
+              });
+              return await Promise.race([page,deadline.promise]);
+            } finally {clearTimeout(timer!);}
+          };
+          const fetch=async(until:number,amount:number)=>{
             for(let attempt=0;;attempt++) {
               this.counters.loads++;
-              const weight=id.startsWith('binance:')?(count<100?1:count<500?2:5):1;
+              const weight=id.startsWith('binance:')?(amount<100?1:amount<500?2:5):1;
               this.counters.weight+=weight;metrics.loads++;metrics.weight+=weight;
-              try {return await this.load(id,end,count,frame,controller.signal);}catch(error) {
+              try {return await loadPage(until,amount);}catch(error) {
                 metrics.errors++;
                 // Rate-limit cooldown remains owned by RestClient/Retry-After. A
                 // short transient retry is shared by all consumers of this flight.
-                if(attempt||controller.signal.aborted||!(error instanceof TemporaryRestError||error instanceof TypeError)||/429|418/.test(String(error)))throw error;
-                this.counters.retries++;metrics.retries++;await sleep(150+Math.random()*150,undefined,{signal:controller.signal});
+                if(attempt||!(error instanceof TemporaryRestError||error instanceof TypeError)||/429|418/.test(String(error)))throw error;
+                this.counters.retries++;metrics.retries++;await sleep(150+Math.random()*150);
               }
             }
           };
-          const batch=await Promise.race([fetch(),
-            new Promise<never>((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error('History timeout'));},13000);})])
-            .finally(()=>clearTimeout(timer));
+          const valid=(bar:Bar)=>bar.openAt>=start&&bar.openAt<end&&frameBucket(bar.openAt,frame)===bar.openAt;
+          let primary:Bar[]|undefined,observedAt:number|undefined;
+          const loadPages=async()=>{
+            const batch=await fetch(end,count);
+            primary=batch;observedAt=this.now();
+            const first=Math.min(...batch.filter(valid).map(bar=>bar.openAt));
+            let emptyPrefix=start;
+            // A short page alone cannot establish a listing boundary. Confirm
+            // its leading absence once, within this flight's queue slot.
+            // Never reinterpret an omitted known candle as empty.
+            if(first>start&&first<end) {
+              let known=false;
+              for(let at=start;at<first;at+=step)if(series.slots.get(at)?.bar){known=true;break;}
+              if(!known) {
+                const prefix=await fetch(first,(first-start)/step);
+                if(!prefix.length)emptyPrefix=first;
+                return {batch:[...batch,...prefix],emptyPrefix};
+              }
+            }
+            return {batch,emptyPrefix};
+          };
+          const {batch,emptyPrefix}=await loadPages().catch(error=>{
+            // Preserve the candles already received if only the bounded
+            // prefix check failed. Their omissions remain unknown below.
+            if(!primary?.length)throw error;
+            return {batch:primary,emptyPrefix:start};
+          });
           if(!series.valid)throw Error('History invalidated');
-          const received=this.now(),bucket=frameBucket(received,frame),incoming=new Map<number,Bar>();
-          for(const bar of batch)if(bar.openAt>=start&&bar.openAt<end&&frameBucket(bar.openAt,frame)===bar.openAt)
+          const received=observedAt??this.now(),bucket=frameBucket(received,frame),incoming=new Map<number,Bar>();
+          for(const bar of batch)if(valid(bar))
             incoming.set(bar.openAt,preferChartBar(incoming.get(bar.openAt),bar));
           this.counters.barsReceived+=batch.length;
           const sourceBytes=Buffer.byteLength(JSON.stringify(batch));
@@ -131,7 +178,8 @@ export class SharedChartHistory {
             const bytes=value?Buffer.byteLength(JSON.stringify(value))*2+160:96;
             this.bytes+=bytes-(old?.bytes??0);
             series.slots.set(at,{bar:value,received:preferred&&preferred===old?.bar?old.received:received,checked:received,
-              bucket:bar&&preferred&&preferred===old?.bar?old.bucket:bucket,bytes,unknown:!bar&&incoming.size>0,used:received});
+              bucket:bar&&preferred&&preferred===old?.bar?old.bucket:bucket,bytes,
+              unknown:!bar&&(!!old?.bar||incoming.size>0&&at>=emptyPrefix),used:received});
           }
         }).finally(()=>{series.flights.delete(flight);this.trim();});
         tasks.push(flight.work);
@@ -164,15 +212,19 @@ export class SharedChartHistory {
       this.series.delete(key);this.counters.evictions++;
     }
   }
-  private schedule(exchange:string,priority:number,run:()=>Promise<void>):Promise<void> {
-    let lane=this.lanes.get(exchange);if(!lane){lane={active:0,pending:0,waiting:[]};this.lanes.set(exchange,lane);}
+  private schedule(exchange:string,priority:number,run:(lane:Lane)=>Promise<void>):Promise<void> {
+    let lane=this.lanes.get(exchange);if(!lane){lane={active:0,pending:0,waiting:[],queueWaitMs:0,maxQueueWaitMs:0,rejected:0,restQueueWaitMs:0,maxRestQueueWaitMs:0};this.lanes.set(exchange,lane);}
     const l=lane;
-    if(l.pending>=this.maxPending){this.counters.rejected++;return Promise.reject(Error('History queue full'));}
+    if(l.pending>=this.maxPending){l.rejected++;this.counters.rejected++;return Promise.reject(Error('History queue full'));}
     l.pending++;const queued=performance.now();
     return new Promise<void>((resolve,reject)=>{
       const start=()=>{
-        l.active++;this.counters.queueWaitMs+=performance.now()-queued;
-        void Promise.resolve().then(run).then(resolve,reject).finally(()=>{
+        l.active++;
+        const waitMs=performance.now()-queued;
+        l.queueWaitMs+=waitMs;this.counters.queueWaitMs+=waitMs;
+        l.maxQueueWaitMs=Math.max(l.maxQueueWaitMs,waitMs);
+        this.counters.maxQueueWaitMs=Math.max(this.counters.maxQueueWaitMs,waitMs);
+        void Promise.resolve().then(()=>run(l)).then(resolve,reject).finally(()=>{
           l.active--;l.pending--;
           l.waiting.sort((a,b)=>a.priority-b.priority);l.waiting.shift()?.run();
         });

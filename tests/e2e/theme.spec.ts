@@ -103,7 +103,7 @@ test('switches the whole dashboard to light, persists it and restores the origin
   // A preference change from another tab recolors an existing chart in place.
   await page.evaluate(()=>window.dispatchEvent(new StorageEvent('storage',{key:'kontur.theme',newValue:'dark'})));
   await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
-  await expect.poll(()=>canvasBackground(page)).toEqual([19,25,32,255]);
+  await expect.poll(()=>canvasBackground(page)).toEqual([9,10,11,255]);
   await expect.poll(()=>drawingPixels(page,[238,242,250])).toBeGreaterThan(20);
   expect(await canvas!.evaluate(el=>el.isConnected)).toBe(true);
   await page.getByRole('button',{name:'Настройки',exact:true}).click();
@@ -130,5 +130,5 @@ test('uses dark by default for an invalid saved theme',async({page})=>{
   await setup(page);
   await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
   await expect(page.locator(plot).first()).toBeVisible();
-  await expect.poll(()=>canvasBackground(page)).toEqual([19,25,32,255]);
+  await expect.poll(()=>canvasBackground(page)).toEqual([9,10,11,255]);
 });

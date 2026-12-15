@@ -3,6 +3,18 @@ import {PriceAlertService} from '../../apps/server/src/price-alerts/service.ts';
 import {testDatabase} from '../../tools/replay/test-database.ts';
 import type {Trade} from '../../packages/contracts/src/market.ts';
 const instrumentId='binance:usdt-perp:BTCUSDT';
+it('can create and edit alerts while a settings save holds its lock',async()=>{
+ const {pool}=await testDatabase('alert_locks');
+ const client=await pool.connect();
+ const service=new PriceAlertService(pool);
+ try {
+  await client.query('BEGIN');
+  await client.query('SELECT pg_advisory_xact_lock(38482057)');
+  await pool.query("SET lock_timeout='500ms'");
+  const alert=await service.create({instrumentId,price:'100'});
+  expect(await service.update(alert.id,1,{price:'101'})).toMatchObject({price:'101',version:2});
+ } finally {await client.query('ROLLBACK');client.release();await pool.end();}
+});
 const trade=(price:string,eventAt:number,tradeId=String(eventAt)):Trade=>({kind:'trade',instrumentId,price,eventAt,receivedAt:eventAt,tradeId,source:'aggTrade',quality:'complete',qtyBase:'1',quoteTurnover:price});
 it('persists exact one-shot crossings, baselines, gaps, rearm, concurrency and versions',async()=>{
  const {pool}=await testDatabase('price_alerts');

@@ -1,4 +1,4 @@
-import {afterAll,beforeAll,describe,expect,it} from 'vitest';
+import {afterAll,beforeAll,describe,expect,it,vi} from 'vitest';
 import type {Pool} from 'pg';
 import {ListingStore} from '../../apps/server/src/listings/store.ts';
 import {readTradingListings,reconcileTradingListings} from '../../apps/server/src/listings/trading.ts';
@@ -109,4 +109,33 @@ describe.skipIf(!database)('stored trading reconciliation',()=>{
     await store.reconcileTrading('binance',confirmations,now+3);
     expect((await read()).map(row=>row.status)).toEqual(['launched','postponed','cancelled']);
   });
+});
+
+it('uses configured origins and caches only validated Binance spot data for 15 minutes',async()=>{
+  vi.useFakeTimers();
+  vi.stubEnv('BINANCE_REST','https://futures.example');
+  vi.stubEnv('BINANCE_SPOT_REST','https://spot.example');
+  vi.stubEnv('BYBIT_REST','https://bybit.example');
+  const signal=new AbortController().signal,calls:URL[]=[];
+  const fetcher:typeof fetch=async input=>{
+    const url=new URL(String(input));calls.push(url);
+    if(url.hostname==='bybit.example')return Response.json({retCode:0,result:{category:'spot',list:[]}});
+    if(calls.length===1)return Response.json({});
+    return Response.json({symbols:[{symbol:'NEWUSDT',status:'TRADING'}]});
+  };
+  try {
+    const read=()=>readTradingListings('binance',['spot','perpetual'],signal,fetcher);
+    expect((await read()).unavailableMarkets).toEqual(['spot']);
+    await read();
+    vi.advanceTimersByTime(14*60000);
+    expect((await read()).trading).toEqual([{market:'spot',symbol:'NEWUSDT'}]);
+    expect(calls.filter(url=>url.hostname==='spot.example')).toHaveLength(2);
+    vi.advanceTimersByTime(60000);
+    await read();
+    expect(calls.filter(url=>url.hostname==='spot.example')).toHaveLength(3);
+    expect(calls[0].searchParams.get('showPermissionSets')).toBe('false');
+    expect(calls.filter(url=>url.href==='https://futures.example/fapi/v1/exchangeInfo')).toHaveLength(4);
+    await readTradingListings('bybit',['spot'],signal,fetcher);
+    expect(calls.at(-1)?.origin).toBe('https://bybit.example');
+  } finally {vi.unstubAllEnvs();vi.useRealTimers();}
 });

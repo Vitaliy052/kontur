@@ -102,6 +102,7 @@ it('admits 32 of 40 distinct cold windows and leaves the other exchange availabl
   const work=Array.from({length:40},(_,i)=>cache.read(id+i,999*step,1,'1m'));
   const all=Promise.allSettled(work);
   expect(cache.stats().pending).toBe(32);expect(cache.stats().rejected).toBe(8);
+  expect(cache.stats().exchanges.binance).toMatchObject({rejected:8,pending:32,queued:28});
   await cache.read('bybit:usdt-perp:BTCUSDT',999*step,1,'1m');
   release();const results=await all;
   expect(results.filter(x=>x.status==='fulfilled')).toHaveLength(32);expect(cache.stats().pending).toBe(0);
@@ -143,4 +144,76 @@ it('keeps every supported native interval distinct and fills a long idle gap wit
   const bars=await cache.read(id,before,100,'1m');
   expect(bars).toHaveLength(100);expect(bars.every((v,i)=>!i||v.openAt-bars[i-1].openAt===step)).toBe(true);
   expect(load.mock.calls.at(-1)?.[2]).toBe(11);
+});
+it.each([1,2,5])('accepts a new listing with only %i candles after confirming its empty prefix',async(available)=>{
+  const {cache,load,advance,before}=fixture();
+  const listing=before-available*step;
+  load.mockImplementation(async(_id,end,count)=>Array.from({length:count},(_,i)=>bar(end-(count-i)*step)).filter(v=>v.openAt>=listing));
+  expect(await cache.read(id,before,120,'1m')).toHaveLength(available);
+  advance(8100);
+  expect(await cache.read(id,before,120,'1m')).toHaveLength(available);
+  // Empty prefix coverage expires: older candles subsequently supplied by the
+  // source must become visible rather than being treated as a permanent floor.
+  advance(31000);
+  load.mockImplementation(async(_id,end,count)=>Array.from({length:count},(_,i)=>bar(end-(count-i)*step)));
+  expect(await cache.read(id,before,120,'1m')).toHaveLength(120);
+});
+it('does not classify an internal hole as a listing boundary',async()=>{
+  const {cache,load,before}=fixture();
+  load.mockImplementation(async(_id,end,count)=>Array.from({length:count},(_,i)=>bar(end-(count-i)*step))
+    .filter(v=>v.openAt!==before-3*step));
+  await expect(cache.read(id,before,5,'1m')).rejects.toMatchObject({bars:expect.any(Array)});
+});
+it('keeps an omitted known prefix candle unavailable even if a prefix check is empty',async()=>{
+  const {cache,load,advance,before}=fixture();
+  await cache.read(id,before,3,'1m');
+  advance(2100);
+  load.mockImplementation(async(_id,end,count)=>Array.from({length:count},(_,i)=>bar(end-(count-i)*step))
+    .filter(v=>v.openAt>before-3*step));
+  await expect(cache.read(id,before,3,'1m')).rejects.toMatchObject({bars:expect.arrayContaining([bar(before-3*step)])});
+});
+it('retains known candles but reports an empty refresh as unavailable',async()=>{
+  const {cache,load,advance,before}=fixture();
+  await cache.read(id,before,3,'1m');
+  advance(2100);load.mockResolvedValue([]);
+  await expect(cache.read(id,before,3,'1m')).rejects.toMatchObject({bars:expect.arrayContaining([bar(before-3*step)])});
+});
+it('keeps the available listing candles when its prefix confirmation fails',async()=>{
+  const {cache,load,before}=fixture();
+  load.mockImplementation(async(_id,end)=>{
+    if(end<before)throw Error('prefix unavailable');
+    return Array.from({length:5},(_,i)=>bar(before-(5-i)*step));
+  });
+  await expect(cache.read(id,before,120,'1m')).rejects.toMatchObject({bars:expect.arrayContaining([bar(before-step)])});
+});
+it('does not confirm a listing boundary from a nonempty incomplete prefix',async()=>{
+  const {cache,load,before}=fixture();
+  load.mockImplementation(async(_id,end)=>end===before?
+    Array.from({length:5},(_,i)=>bar(before-(5-i)*step)):[bar(end-step)]);
+  await expect(cache.read(id,before,120,'1m')).rejects.toMatchObject({bars:expect.arrayContaining([bar(before-step)])});
+});
+it('shares the bounded listing-prefix check between concurrent viewers',async()=>{
+  const {cache,load,before}=fixture();
+  load.mockImplementation(async(_id,end)=>end===before?
+    Array.from({length:5},(_,i)=>bar(before-(5-i)*step)):[]);
+  const windows=await Promise.all([cache.read(id,before,120,'1m'),cache.read(id,before,120,'1m')]);
+  expect(windows.map(bars=>bars.length)).toEqual([5,5]);
+  expect(load).toHaveBeenCalledTimes(2);
+  expect(cache.stats().pending).toBe(0);
+});
+it('bounds a stalled prefix check and retains the candles already received',async()=>{
+  vi.useFakeTimers();
+  try {
+    const {cache,load,before}=fixture();
+    let finish!:(bars:Bar[])=>void;
+    load.mockImplementation(async(_id,end)=>end===before?
+      Array.from({length:5},(_,i)=>bar(before-(5-i)*step)):
+      new Promise<Bar[]>(resolve=>finish=resolve));
+    const result=cache.read(id,before,120,'1m');
+    const rejected=expect(result).rejects.toMatchObject({bars:expect.arrayContaining([bar(before-step)])});
+    await vi.advanceTimersByTimeAsync(13001);await rejected;
+    expect(cache.stats().pending).toBe(0);
+    finish([]);await vi.advanceTimersByTimeAsync(1);
+    expect(cache.stats().bars).toBe(5);
+  }finally {vi.useRealTimers();}
 });

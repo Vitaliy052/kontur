@@ -1,14 +1,16 @@
+import {api} from '../../api.ts';
+import {useVisibleEffect} from '../../visible-effect.ts';
 import {useCallback,useEffect,useRef,useState,useId} from 'react';
 import type {ReactNode} from 'react';
-import type {Listing,ListingCalendar} from '../../../../server/src/listings/store.ts';
-import type {ListingExchange,ListingMarket} from '../../../../server/src/listings/normalize.ts';
+import type {Listing,ListingCalendar,ListingMarket} from '../../../../../packages/contracts/src/listings.ts';
+import type {ListingExchange} from '../../../../../packages/contracts/src/exchanges.ts';
 import './listings.css';
 import {CopyTicker} from '../../components/CopyTicker.tsx';
 import {SelectMenu} from '../../components/SelectMenu.tsx';
 import {ListingDateCalendar} from './ListingCalendar.tsx';
-import {listingExchanges,listingExchangeLabels} from '../../../../server/src/listings/venues.ts';
+import {exchanges,listingExchanges,exchangeNames as exchangeLabel} from '../../../../../packages/contracts/src/exchanges.ts';
 import {ListingMarketInfo} from './ListingMarketInfo.tsx';
-import {listingCountdown,listingDayKey,listingDisplayStatus,compareListingDayEvents} from './listing-agenda.ts';
+import {marketLabel,statusLabel,listingCountdown,listingDayKey,listingDisplayStatus,compareListingDayEvents} from './listing-agenda.ts';
 
 const timeZone='Europe/Moscow';
 const days=new Intl.DateTimeFormat('ru-RU',{weekday:'long',day:'numeric',month:'long',timeZone});
@@ -17,9 +19,6 @@ const dates=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',timeZone
 const archiveDates=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',year:'numeric',timeZone});
 const times=new Intl.DateTimeFormat('ru-RU',{hour:'2-digit',minute:'2-digit',timeZone});
 const when=(at:number|null,withYear=false)=>at===null?'—':`${(withYear?archiveDates:dates).format(at)} · ${times.format(at)} МСК`;
-const exchangeLabel=listingExchangeLabels;
-const marketLabel={spot:'Спот',perpetual:'Фьючерсы'};
-const statusLabel={announced:'Запланирован',postponed:'Перенесён',cancelled:'Отменён',launched:'Торги открыты'};
 
 function dayGroups(items:Listing[],archive:boolean) {
   const groups=new Map<string,{heading:string;rows:Listing[]}>();
@@ -71,16 +70,7 @@ function ListingEventDialog({children,onClose,label='Выбранный лист
   </dialog>;
 }
 
-async function request<T>(url:string,options?:RequestInit):Promise<T> {
-  const response=await fetch(url,options);
-  if(!response.ok) {
-    const body=await response.json().catch(()=>null);
-    throw Error(body?.error??'Календарь временно недоступен');
-  }
-  return response.json();
-}
-
-export function Listings() {
+export function Listings({revision}:{revision:number}) {
   const [result,setResult]=useState<{query:string;data?:ListingCalendar;error?:string}|null>(null);
   const [refresh,setRefresh]=useState(0);
   const [period,setPeriod]=useState<'all'|'upcoming'|'archive'>('all');
@@ -95,7 +85,7 @@ export function Listings() {
   const [undated,setUndated]=useState(false);
   const [detailsOpen,setDetailsOpen]=useState(false);
   const [day,setDay]=useState<string|null>(()=>listingDayKey(Date.now()));
-  useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),15_000);return ()=>clearInterval(timer);},[]);
+  useVisibleEffect(()=>{setNow(Date.now());const timer=setInterval(()=>setNow(Date.now()),15_000);return ()=>clearInterval(timer);},[]);
   const params=new URLSearchParams({month:month??listingDayKey(now).slice(0,7)});
   if(exchange!=='all') params.set('exchange',exchange);
   if(market!=='all') params.set('market',market);
@@ -104,14 +94,14 @@ export function Listings() {
   const data=current?.data;
   const load=useCallback(async(signal:AbortSignal)=>{
     try {
-      const data=await request<ListingCalendar>('/api/listings?'+query,{signal});
+      const data=await api<ListingCalendar>('listings?'+query,{signal});
       if(!signal.aborted) setResult({query,data});
     } catch(e) {
       if(!signal.aborted) setResult(previous=>({query,data:previous?.query===query?previous.data:undefined,
         error:e instanceof Error?e.message:'Календарь временно недоступен'}));
     }
   },[query]);
-  useEffect(()=>{
+  useVisibleEffect(()=>{
     const controller=new AbortController();
     let timer:ReturnType<typeof setTimeout>;
     async function poll() {
@@ -120,7 +110,7 @@ export function Listings() {
     }
     void poll();
     return ()=>{controller.abort();clearTimeout(timer);};
-  },[load,refresh]);
+  },[load,refresh,revision]);
   function reload() {
     setNow(Date.now());
     setRefresh(value=>value+1);
@@ -138,13 +128,13 @@ export function Listings() {
   function mode(value:typeof period) {setPeriod(value);setDay(null);setSelectedId(null);setUndated(false);setDetailsOpen(false);}
   function reset() {setSearch('');setMarket('all');setExchange('all');setDay(listingDayKey(Date.now()));setSelectedId(null);setUndated(false);setMonth(listingDayKey(Date.now()).slice(0,7));setDetailsOpen(false);}
   const items=(period==='all'?[...(data?.upcoming??[]),...(data?.archive??[])]:((archive?data?.archive:data?.upcoming)??[])).filter(item=>item.startsAt!==null||['announced','postponed'].includes(item.status)).filter(item=>!search.trim()||item.symbol.toLowerCase().includes(search.trim().toLowerCase()))
-    .toSorted((a,b)=>a.startsAt===null?b.startsAt===null?a.symbol.localeCompare(b.symbol):1:b.startsAt===null?-1:archive?b.startsAt-a.startsAt:a.startsAt-b.startsAt);
+    .sort((a,b)=>a.startsAt===null?b.startsAt===null?a.symbol.localeCompare(b.symbol):1:b.startsAt===null?-1:archive?b.startsAt-a.startsAt:a.startsAt-b.startsAt);
   const visible=items.filter(item=>undated?item.startsAt===null:day===null||item.startsAt!==null&&listingDayKey(item.startsAt)===day);
   if(day!==null||undated)visible.sort(compareListingDayEvents);
   const selected=selectedId!==null?items.find(item=>item.id===selectedId):(day===null&&!undated?visible.find(item=>item.startsAt!==null&&item.startsAt>=now&&['announced','postponed'].includes(item.status)):undefined)??visible[0];
   const activeDay=undated?null:day??(selected?.startsAt!=null?listingDayKey(selected.startsAt):null);
   const showUndated=undated||activeDay===null&&selected?.startsAt===null;
-  const dayItems=items.filter(item=>showUndated?item.startsAt===null:activeDay!==null&&item.startsAt!==null&&listingDayKey(item.startsAt)===activeDay).toSorted(compareListingDayEvents);
+  const dayItems=items.filter(item=>showUndated?item.startsAt===null:activeDay!==null&&item.startsAt!==null&&listingDayKey(item.startsAt)===activeDay).sort(compareListingDayEvents);
   const calendarMonth=month??activeDay?.slice(0,7)??listingDayKey(now).slice(0,7);
   useEffect(()=>{
     const item=items.find(item=>item.id===selectedId);if(!item){if(data&&selectedId)setDetailsOpen(false);return;}
@@ -156,7 +146,7 @@ export function Listings() {
     media.addEventListener('change',close);return ()=>media.removeEventListener('change',close);
   },[]);
   const emptyMessage=archive?'В архиве пока нет листингов.':exchange!=='all'||market!=='all'?
-    'Листингов по этим фильтрам пока нет.':period==='all'?'Листингов пока нет.':data?.bybit.state==='available'?
+    'Листингов по этим фильтрам пока нет.':period==='all'?'Листингов пока нет.':(data?.sources?listingExchanges.some(id=>data.sources?.[id]?.state==='available'):exchanges.some(id=>data?.[id]?.state==='available'))?
       'Предстоящих листингов пока нет.':'Сохранённых предстоящих листингов пока нет.';
   const selectedDetails=selected?<ListingDetails item={selected} archive={archive} now={now}><ListingMarketInfo item={selected}/></ListingDetails>:null;
   return <section className="listing-page" aria-labelledby="listings-title">

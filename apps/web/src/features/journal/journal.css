@@ -1,0 +1,56 @@
+.journal{font-size:13px;font-variant-numeric:tabular-nums;max-width:1600px;margin:auto;width:100%;padding-bottom:32px}
+.journal h1{font-size:24px}.journal h2{font-size:16px}
+.j-stack{display:flex;flex-direction:column;gap:14px;min-width:0}
+.j-between,.j-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.j-between{justify-content:space-between}
+.j-grow{flex:1;min-width:145px;overflow-wrap:anywhere}
+.j-panel,.j-metrics>div,.j-dialog{padding:16px;background:var(--panel);border:1px solid var(--border);border-radius:10px;min-width:0}
+.journal p,.journal small,.j-metrics>div{color:var(--muted);line-height:1.55}
+.journal .error,.journal .j-down{color:var(--negative,#ff8493)}
+.journal a,.j-up,.journal .j-up{color:var(--positive,#54dfb5)}
+.j-gold{color:var(--warning,#f4c679)}
+.journal small{display:block;font-size:12px}
+.journal input:not([type=checkbox]),.journal select,.journal textarea{padding:8px 10px;background:var(--surface-input,#0f161d);border-radius:6px;border:1px solid var(--border);color:inherit;min-width:0;max-width:100%;font:inherit}
+.journal input:is([type=number],[type=search]){width:125px}
+.journal input[type=checkbox]{accent-color:var(--accent)}
+.journal select{max-width:min(100%,235px)}
+.journal label:not(.j-row)>:is(input:not([type=checkbox]),select,textarea){display:block;width:100%;max-width:100%;margin-top:5px}
+.journal .segment{flex-wrap:wrap}
+.journal details summary{color:var(--accent);cursor:pointer}
+.journal details[open] summary{margin-bottom:10px}
+.journal code{display:block;overflow-wrap:anywhere;margin-bottom:8px}
+.j-pair,.j-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.j-metrics{grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;align-items:stretch}
+.j-metrics>div{font-size:12px;overflow-wrap:anywhere;padding:12px}
+.j-metrics b{display:block;color:var(--text,#e8eef4);font-size:clamp(16px,1.35vw,23px);line-height:1.3;margin:4px 0}
+.j-curve{width:100%;height:145px;cursor:crosshair}
+.journal .j-rank{display:grid;grid-template-columns:1fr .65fr 1.4fr 1fr;width:100%;text-align:left;gap:8px;background:transparent;border:0;border-bottom:1px solid var(--border);padding:11px 0;border-radius:0;align-items:center;overflow-wrap:anywhere}
+.j-rank strong{text-align:right}.j-rank time,.j-rank span{color:var(--muted)}
+.journal .j-rank:hover,.j-click:hover{background:var(--surface-hover,#222d38);cursor:pointer}
+.j-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.journal .j-cell{padding:8px;min-height:84px;background:var(--surface-input,#0f161d);border-radius:6px;min-width:0;border:1px solid transparent;text-align:left;overflow-wrap:anywhere}
+.journal .j-cell:is(:hover,[aria-pressed=true]){border-color:currentColor}
+.journal .j-cell[aria-pressed=true]{box-shadow:inset 0 0 0 1px currentColor}
+.j-cell b,.j-cell small{display:block;text-align:center}.j-cell b{font-size:16px}
+.j-scroll{overflow:auto;max-height:55vh}
+.journal table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:12px}
+.journal th,.journal td{padding:8px;text-align:right;border-bottom:1px solid var(--border)}
+.journal th{position:sticky;top:0;background:var(--panel);color:var(--muted);font-weight:500;z-index:1}
+.journal :is(th,td):first-child{text-align:left}
+.journal td button{font-weight:600;padding:5px 8px}
+.j-dialog{width:min(900px,96vw);max-height:92dvh;color:inherit;overflow:auto}
+.j-dialog::backdrop{background:#050a12b8}
+.j-dialog canvas,.j-bars{display:block;width:100%;height:auto;border-radius:6px}
+.j-bars{background:var(--surface-input,#0f161d)}
+@media(max-width:1100px){
+  .j-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .j-pair{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:620px){
+  .j-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .j-panel,.j-dialog{padding:10px}
+  .journal .j-cell{padding:3px;font-size:11px;min-height:65px}
+  .j-calendar{gap:2px}.j-cell b,.journal .j-cell small{font-size:10px}
+  .journal .segment button{padding:6px 5px}
+  .journal .j-rank{font-size:11px;grid-template-columns:1fr .65fr 1fr 1fr}
+}

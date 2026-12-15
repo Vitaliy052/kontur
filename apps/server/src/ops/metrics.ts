@@ -7,6 +7,14 @@ function summary(values:number[]) {
   return {samples:sorted.length,p50:value(.5),p95:value(.95),p99:value(.99)};
 }
 export class MarketMetrics {
+  private losses={
+    binance:{badFrames:0,dropped:0,droppedPanels:{oi:0,liq:0},dedupOverflows:0},
+    bybit:{badFrames:0,dropped:0,droppedPanels:{oi:0,liq:0},dedupOverflows:0},
+  };
+  badFrame(exchange:Exchange) {this.losses[exchange].badFrames++;}
+  dedupOverflow(exchange:Exchange) {this.losses[exchange].dedupOverflows++;}
+  drop(exchange:Exchange,count:number) {this.losses[exchange].dropped+=count;}
+  dropPanel(exchange:Exchange,kind:'oi'|'liq') {this.losses[exchange].droppedPanels[kind]++;}
   private delays:Record<Exchange,{market:number[];processing:number[];cursor:number;signals:number;queue:number;peak:number;age:number}>={
     binance:{market:[],processing:[],cursor:0,signals:0,queue:0,peak:0,age:0},
     bybit:{market:[],processing:[],cursor:0,signals:0,queue:0,peak:0,age:0},
@@ -36,8 +44,10 @@ export class MarketMetrics {
   snapshot() {
     const exchange=(key:Exchange)=>{
       const d=this.delays[key];
+      const loss=this.losses[key];
       return {signals:d.signals,exchangeToServerMs:summary(d.market),serverProcessingMs:summary(d.processing),
-        queue:{depth:d.queue,peak:d.peak,ageMs:d.age}};
+        badFrames:loss.badFrames,dedupOverflows:loss.dedupOverflows,droppedPanels:{...loss.droppedPanels},
+        queue:{depth:d.queue,peak:d.peak,ageMs:d.age,dropped:loss.dropped}};
     };
     return {uptimeSec:Math.floor(process.uptime()),rssBytes:process.memoryUsage().rss,
       eventLoopP95Ms:this.started?this.eventLoop.percentile(95)/1e6:null,

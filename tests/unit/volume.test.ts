@@ -10,6 +10,18 @@ const history:Bar[]=Array.from({length:20},(_,i)=>({openAt:t+(i-20)*180000,open:
 const trade=(eventAt:number,tradeId:string,quoteTurnover:string):Trade=>({
   kind:'trade',instrumentId:'binance:usdt-perp:BTCUSDT',source:'aggTrade',quality:'complete',eventAt,receivedAt:eventAt,
   tradeId,price:'1',qtyBase:quoteTurnover,quoteTurnover});
+it('shortens the correction window at peak load without double-counting replays',()=>{
+  let overflows=0;
+  const series=new CandleSeries([],t,()=>overflows++);
+  for(let i=0;i<200_001;i++) series.apply(trade(t+Math.floor(i/2),String(i),'1'));
+  expect(overflows).toBe(1);
+  expect(series.current?.turnover).toBe('200001');
+  expect(series.apply(trade(t+100000,'200000','1'))).toEqual([]);
+  series.apply(trade(t,'0','1'));
+  expect(series.current).toMatchObject({turnover:'200001',quality:'partial'});
+  series.apply(trade(t+180000,'200001','2'));
+  expect(series.current).toMatchObject({turnover:'2',quality:'complete'});
+},20000);
 it('triggers exactly at 400000 with median 20000 before close',()=>{
   const series=new CandleSeries(history,t);
   series.apply(trade(t+10_000,'1','399999'));

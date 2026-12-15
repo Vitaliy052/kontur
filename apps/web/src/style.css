@@ -3,9 +3,11 @@
 *{box-sizing:border-box}
 body{margin:0;min-width:320px}
 button,input,select{font:inherit}
-button{border:1px solid var(--border);background:var(--surface-raised,#18212a);color:inherit;border-radius:7px;padding:8px 12px;cursor:pointer}
-button:hover{border-color:var(--line-strong,#587083);background:var(--surface-hover,#222d38)}
-button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.coinglass-link{display:inline-flex;align-items:center;justify-content:center;gap:5px;text-decoration:none;white-space:nowrap}
+.coinglass-link strong{font-size:11px;letter-spacing:-.3px}
+button,.coinglass-link{border:1px solid var(--border);background:var(--surface-raised,#18212a);color:inherit;border-radius:7px;padding:8px 12px;cursor:pointer}
+button:hover,.coinglass-link:hover{border-color:var(--line-strong,#587083);background:var(--surface-hover,#222d38)}
+button:focus-visible,.coinglass-link:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 button[aria-pressed=true],button.active{background:var(--selected-bg,#1e3733);color:var(--selected-text,#84efd0);border-color:var(--selected-border,#356b5d)}
 button:disabled{opacity:.55;cursor:wait}
 h1,h2,p{margin:0}
@@ -79,14 +81,12 @@ h1,h2,p{margin:0}
 .signal-filters button[aria-pressed="false"]{color:var(--muted);background:none;border-style:dashed}
 .timeframe-selector{flex-wrap:wrap;max-width:100%}
 .timeframe-selector button{white-space:nowrap}
-.chart-ruler{position:absolute;inset:0;z-index:1;pointer-events:none;color:var(--warning,#e8dbab)}
+.chart-ruler{position:absolute;inset:0;z-index:3;pointer-events:none;color:var(--warning,#e8dbab)}
 .chart-ruler.up{color:var(--positive,#79e5c1)}
 .chart-ruler.down{color:var(--negative,#ff9ba6)}
-.chart-ruler-area,.chart-ruler-line,.chart-ruler-point,.chart-ruler output{position:absolute}
+.chart-ruler-area,.chart-ruler output{position:absolute}
 .chart-ruler-area{box-shadow:inset 0 0 0 1px currentColor;background:color-mix(in srgb,currentColor 12%,transparent)}
-.chart-ruler-line{border-top:1px dashed currentColor;opacity:.7;transform-origin:0 0}
-.chart-ruler-point{width:6px;height:6px;border-radius:50%;background:currentColor;transform:translate(-50%,-50%)}
-.chart-ruler output{display:flex;align-items:center;gap:6px;transform:translateX(-50%);padding:3px 6px;border:1px solid currentColor;
+.chart-ruler output{width:max-content;border:1px solid currentColor;
   border-radius:4px;background:var(--surface-raised,#18212a);font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .chart-ruler output span{color:var(--text-secondary,#dbe5ec)}
 .shell-chart-tabs .tiles{flex:1;min-height:0;grid-template-columns:repeat(var(--grid-columns),minmax(0,1fr));grid-template-rows:repeat(var(--grid-rows),minmax(0,1fr))}
@@ -115,7 +115,7 @@ h1,h2,p{margin:0}
   .card-head{min-height:34px;padding:3px 8px;gap:6px}
   .identity{gap:5px}
   .identity .ticker{font-size:14px}
-  .card-head .chart-open-actions button{width:24px;height:24px}
+  .card-head .chart-open-actions :is(button,.coinglass-link){width:24px;height:24px}
   .evidence{font-size:11px}
   .signal-card footer{padding:4px 7px;font-size:10px}
 }
@@ -123,11 +123,25 @@ h1,h2,p{margin:0}
 .empty{min-height:280px;display:grid;place-content:center;text-align:center;padding:20px}
 .empty h2{color:var(--text,#dee8ee);font-size:19px}
 .waiting-icon{font:36px/1 system-ui;color:var(--accent);height:45px}
+.chart-open-actions button:not(.watch-flag) svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.card-actions button,.chart-open-actions button{display:inline-grid;place-items:center}
 .chart-open-actions{display:inline-flex;align-items:center;gap:4px;flex-shrink:0}
-.chart-open-actions button{width:28px;height:28px;padding:0;line-height:1;font-size:16px}
+.chart-open-actions :is(button,.coinglass-link){width:28px;height:28px;padding:0;line-height:1;font-size:16px}
 .instrument-metrics-row{display:flex;padding:7px 16px}
 .expanded-instrument{width:min(1480px,97vw);max-height:96dvh;padding:14px;background:var(--surface,#111820);color:inherit;
   border:1px solid var(--line-strong,#41525f);border-radius:var(--chart-radius);overflow:auto}
+@keyframes open-chart{from{opacity:0;transform:translateY(9px) scale(.977)}to{opacity:1;transform:none}}
+@keyframes open-panel{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+@keyframes shade-chart{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:no-preference){
+  .expanded-instrument[open]{animation:open-chart 215ms cubic-bezier(.18,.75,.22,1)}
+  .expanded-instrument[open]::backdrop{animation:shade-chart 185ms ease-out}
+  .inspector{animation:open-panel 195ms cubic-bezier(.18,.75,.22,1)}
+  .watch-flag .watch-flag-banner{transition:fill .14s,color .14s}
+}
+.expanded-instrument-head>div:first-child{margin-right:auto}
+button.snapshot{position:relative;display:inline-grid;place-items:center;margin-left:auto}
+.snapshot span{position:absolute;z-index:3;top:100%;right:0;background:var(--panel);font-size:12px;padding:5px;border:1px solid var(--border);white-space:nowrap}
 .expanded-instrument::backdrop,.settings-dialog::backdrop{background:#05090ed9}
 .expanded-instrument-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
 .expanded-instrument-head h2{margin-bottom:5px}
@@ -154,8 +168,14 @@ h1,h2,p{margin:0}
 @media(max-width:630px){.tiles,.tiles.grid-4{grid-template-columns:minmax(0,1fr)}.top{gap:10px;padding:9px 12px;flex-wrap:wrap}.top button{padding:5px 8px}.top-end{gap:8px}.content{padding:16px 12px}.chart{height:216px}
   .screener-toolbar>div:last-child{margin-left:0}}
 .card-actions{display:flex;align-items:center;gap:5px}
-.card-actions button{border:none;background:transparent;padding:4px 5px;color:var(--muted)}
-.card-actions button:hover{color:var(--accent)}
+.card-actions :is(button,.coinglass-link){border:none;background:transparent;padding:4px 5px;color:var(--muted)}
+.card-actions :is(button,.coinglass-link):hover{color:var(--accent);background:var(--surface-hover,#222d38)}
+.card-actions .chart-open-actions .watch-flag[aria-pressed=true]{color:var(--negative,#f06e78)}
+@media(prefers-reduced-motion:no-preference){
+  .signal-card,.market-grid-card,.watch-plot{transition:border-color 150ms ease}
+  .chart-open-actions>*{transition:background-color 120ms,color 120ms}
+}
+.shell :is(.signal-card,.market-grid-card,.watch-plot):hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--border))}
 .top .settings-toggle{display:grid;place-items:center;width:36px;height:36px;padding:0}
 .settings-dialog{width:min(1060px,calc(100vw - 32px));height:min(740px,calc(100dvh - 32px));max-width:none;max-height:none;
   padding:0;background:var(--surface,#111820);color:inherit;border:1px solid var(--line-strong,#41525f);border-radius:13px;

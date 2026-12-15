@@ -63,7 +63,7 @@ it.each(['oi','liq','pump'] as const)('suppresses a new %s episode before chart 
 });
 it('continues tracking an already open pump during the pause',async()=>{
   const f=fixture(),saved:unknown[]=[];
-  Object.assign(f.engine.store,{latest:async()=>({cursor:0,signals:[]}),
+  Object.assign(f.engine.store,{feedCursor:async()=>0,
     openPumps:async()=>[createPump('open-pump',instrument,epoch,'100','130',profile.pump)],
     savePump:async(p:unknown)=>{saved.push(p);}});
   try {

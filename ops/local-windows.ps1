@@ -126,6 +126,12 @@ try {
         throw 'Существующий .env не совпадает с конфигурацией локального Windows-стенда.'
     }
 
+    if (-not ($config -match '^JOURNAL_ENCRYPTION_KEY=')) {
+        $journalKey = & $node -p "require('node:crypto').randomBytes(32).toString('base64')"
+        if ($LASTEXITCODE -ne 0 -or $journalKey -notmatch '^[A-Za-z0-9+/]{43}=$') { throw 'Не удалось создать ключ шифрования дневника' }
+        [IO.File]::AppendAllText($envFile, [Environment]::NewLine + "JOURNAL_ENCRYPTION_KEY=$journalKey" + [Environment]::NewLine)
+    }
+
     if (-not $dbRunning) {
         if (Test-LocalDatabase) { throw "Порт $dbPort уже занят другим экземпляром PostgreSQL." }
         $dbStart = @{

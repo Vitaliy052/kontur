@@ -1,0 +1,19 @@
+.sessions .session-toggle{display:flex;align-items:center;text-align:left;gap:8px;padding:4px 10px;color:var(--accent);border-radius:24px;font-size:12px;line-height:1.2}
+.sessions small{display:block;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;margin-top:2px}
+#session-hours{inset:auto;margin:6px 0;position-area:bottom span-left;position-try-fallbacks:flip-inline;padding:14px;width:min(352px,96vw);border:1px solid var(--border);background:var(--panel);color:inherit;border-radius:12px;box-shadow:0 12px 40px #0005;font-size:13px}
+#session-hours header,#session-hours footer,#session-hours label{display:flex;align-items:center;gap:6px;justify-content:space-between}
+#session-hours header{margin:0 4px 12px;font-size:15px}
+#session-hours label{margin-top:12px;font-size:12px}
+#session-hours label:last-child{justify-content:flex-start}
+#session-hours p,#session-hours footer{color:var(--muted);font-size:11px}
+.session-row{display:flex;gap:12px;padding:9px;align-items:center;border-radius:6px;margin:2px 0}
+.session-row span:last-child{text-align:right;margin-left:auto}
+.session-row.open,.session-row.next{color:var(--accent);background:color-mix(in srgb,currentColor 8%,transparent)}
+.session-row.next{color:var(--warning,#edb451)}
+.session-track{height:30px;position:relative;overflow:hidden;margin-top:12px;background:linear-gradient(90deg,transparent 49.8%,var(--border) 50%,transparent 50.2%)}
+.session-track div{position:absolute;height:4px;background:var(--accent);border-radius:2px}
+.session-track div[data-index="4"]{background:var(--warning,#edb451)}
+@media(max-width:1210px){.shell .top{gap:10px;padding-inline:12px}.top .top-end{gap:8px}.top nav{gap:2px}.top nav button{padding-inline:7px}}
+@media(max-width:1080px){.sessions .session-toggle span{display:none}.sessions .session-toggle{padding:4px;gap:2px}}
+@media(max-width:970px){.shell .top{flex-wrap:wrap}.top nav{order:3;width:100%;overflow-x:auto}}
+@media(max-width:600px){#session-hours{position-area:none;inset:62px auto auto 50%;transform:translateX(-50%)}}

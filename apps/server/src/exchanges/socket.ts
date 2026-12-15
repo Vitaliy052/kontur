@@ -4,7 +4,8 @@ import type {Stream} from './adapter.ts';
 
 type Subscription = {
   url:string; commands:object[]; heartbeat?:object; freshMs:number; rotationMs:number;
-  process(raw:string,at:number):'ack'|'error'|'market'|'other';
+  process(raw:string,at:number):'ack'|'error'|'market'|'other'|'invalid';
+  onBadFrame?:()=>void;
 };
 export function openSocket(options:Subscription, signal:AbortSignal):Stream {
   let start!:()=>void;
@@ -17,6 +18,13 @@ export function openSocket(options:Subscription, signal:AbortSignal):Stream {
   let stopped=false;
   let subscribed=false;
   let healthAt=Date.now();
+  const anomalies:number[]=[];
+  function invalid(at:number) {
+    options.onBadFrame?.();
+    while(anomalies.length && at-anomalies[0]>=60_000) anomalies.shift();
+    anomalies.push(at);
+    if(anomalies.length>=5) finish('Серия некорректных ответов биржи');
+  }
   let acks=0;
   let commands:NodeJS.Timeout|undefined;
   let index=0;
@@ -60,17 +68,20 @@ export function openSocket(options:Subscription, signal:AbortSignal):Stream {
     }
   });
   socket.on('message',(raw:RawData)=>{
+    if(stopped) return;
+    const at=Date.now();
+    let result:ReturnType<Subscription['process']>;
     try {
-      const at=Date.now();
-      const result=options.process(raw.toString(),at);
-      if(result==='error') return finish('Биржа отклонила подписку');
-      if(result==='market') healthAt=at;
-      if(!subscribed&&result==='ack'&&++acks===options.commands.length) {
-        subscribed=true;
-        clearTimeout(deadline);
-        start();
-      }
-    } catch {finish('Некорректный ответ биржи');}
+      result=options.process(raw.toString(),at);
+    } catch {return invalid(at);}
+    if(result==='invalid') return invalid(at);
+    if(result==='error') return finish('Биржа отклонила подписку');
+    if(result==='market') healthAt=at;
+    if(!subscribed&&result==='ack'&&++acks===options.commands.length) {
+      subscribed=true;
+      clearTimeout(deadline);
+      start();
+    }
   });
   socket.on('error',err=>finish('Ошибка WS: '+err.message));
   socket.on('close',code=>finish('Разрыв WS '+code));

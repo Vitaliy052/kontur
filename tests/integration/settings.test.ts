@@ -21,6 +21,10 @@ it('returns 409 for a competing versioned save and keeps existing work',async()=
   try{
     const login=await app.inject({method:'POST',url:'/api/login',headers:{origin},payload:{password:'settings-owner-test'}});
     const headers={origin,cookie:String(login.headers['set-cookie']).split(';')[0],'x-csrf-token':login.json().csrf};
+    const drawing={instrumentId:'bybit:usdt-perp:SOLUSDT',value:{kind:'level',price:'12.34'}};
+    const created=await app.inject({method:'POST',url:'/api/drawings',headers,payload:drawing});
+    expect(created.statusCode).toBe(201);
+    expect(created.json()).toMatchObject({version:1,value:drawing.value});
     const snapshot=(await app.inject({url:'/api/settings',headers})).json();
     const marketFilters={binance:{turnover24h:'4000000',priceCap:'1',exceptions:[]},
       bybit:{turnover24h:'1000000',priceCap:'1',exceptions:['SOLUSDT']}};

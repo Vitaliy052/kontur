@@ -134,6 +134,16 @@ for(const connected of [false,true])test(`price level places immediately, dims o
   await page.mouse.move(box.x+box.width*.8,box.y+box.height*.8);
   await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'levelStyles'))).toContain('#f59e0b');
   expect(await page.evaluate(()=>Reflect.get(window,'levelLabels'))).not.toEqual(expect.arrayContaining([expect.stringMatching(/Уровень|Сработал/)]));
+  if(connected){
+    const switchTheme=(newValue:string)=>page.evaluate(newValue=>{
+      window.dispatchEvent(new StorageEvent('storage',{key:'kontur.theme',newValue}));
+    },newValue);
+    await switchTheme('light');
+    await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'levelStyles'))).toContain('#b45309');
+    await page.mouse.move(box.x+box.width*.72,box.y+box.height*.4);
+    await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'levelStyles'))).toContain('#903707');
+    await switchTheme('dark');
+  }
   const price=alerts[0].price;expect(Number(price)).toBeGreaterThan(99);expect(Number(price)).toBeLessThan(104);
   const x=box.x+box.width*.72;
   await page.mouse.move(x,box.y+box.height*.4);

@@ -1,4 +1,5 @@
 import type {ImportResult,ListingTerms} from './normalize.ts';
+import {listingFetch} from '../exchanges/rest.ts';
 
 export type VenueImport=ImportResult&{articleUnavailable?:boolean};
 export function decode(value:string) {
@@ -18,7 +19,7 @@ export function eligibleTitle(title:string) {
 }
 export async function boundedRequest(url:string|URL,signal:AbortSignal,fetcher:typeof fetch,venue:string,limit=1_500_000) {
   const requestSignal=AbortSignal.any([signal,AbortSignal.timeout(10_000)]);
-  const response=await fetcher(url,{signal:requestSignal,redirect:'error'});
+  const response=await listingFetch(url,{signal:requestSignal,redirect:'error'},fetcher);
   if(!response.ok||!response.body) {await response.body?.cancel();throw Error(venue+' HTTP '+response.status);}
   const reader=response.body.getReader();const decoder=new TextDecoder();let size=0;let value='';
   try {

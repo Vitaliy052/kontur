@@ -1,3 +1,6 @@
+import {CoinGlassLink} from './CoinGlassLink.tsx';
+import {exchangeName} from '../../../../../packages/contracts/src/exchanges.ts';
+import {useVisibleEffect} from '../../visible-effect.ts';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import type {Chart,Signal} from '../../../../../packages/contracts/src/wire.ts';
 import type {RuleId} from '../../../../../packages/contracts/src/settings.ts';
@@ -7,6 +10,8 @@ import {DrawingChart} from './DrawingTools.tsx';
 import {chartArchiveDays,fetchChartArchive,mergeChartBars,mergeChartOi,mergeChartSnapshot,signalBars} from './chart-data.ts';
 import {Timeframes,frameLabels} from './Timeframes.tsx';
 import type {ChartFrame} from '../../../../../packages/contracts/src/time.ts';
+import {frameMs} from '../../../../../packages/contracts/src/time.ts';
+import {useChartVisibility,loadVisibleChart,retryDelay} from './chart-loading.ts';
 import {useChartHistory} from './use-chart-history.ts';
 import {useChartFallback,useFallbackBars,useInstrumentQuote} from './use-chart-fallback.tsx';
 import {useOiArchive} from './use-oi-archive.ts';
@@ -14,61 +19,90 @@ import {fetchRecentChart,readRecentChart,recentChartDepth,recentChartFrames} fro
 import {CardMetrics} from '../screener/CardMetrics.tsx';
 import {CopyTicker} from '../../components/CopyTicker.tsx';
 
+const noMarkers:Signal[]=[];
 const gapTime=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const shortNumber=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
 
-export function InstrumentPanel({id,chart,signal,revision,onClose,initialFrame='3m',startLive=false,hiddenRules,showSignalMarkers=true,initialDepth}:{
-  id:string;chart:Chart|undefined;signal?:Signal;revision:number;onClose:()=>void;initialFrame?:ChartFrame;startLive?:boolean;
+import {Snapshot} from './Snapshot.tsx';
+export function InstrumentPanel({id,onOpenExpanded,tradeAt,chart,signal,revision,onClose,initialFrame='3m',startLive=false,hiddenRules,showSignalMarkers=true,initialDepth}:{
+  onOpenExpanded:(frame:ChartFrame,historical:boolean)=>void;tradeAt?:number;id:string;chart:Chart|undefined;signal?:Signal;revision:number;onClose:()=>void;initialFrame?:ChartFrame;startLive?:boolean;
   hiddenRules?:ReadonlySet<RuleId>;showSignalMarkers?:boolean;initialDepth:number;
 }) {
+  const {visible,observe}=useChartVisibility();
+  const [status,setStatus]=useState('');
   const [frame,setFrame]=useState(initialFrame);
   const [context,setContext]=useState<Chart>();
-  const [archive,setArchive]=useState<{scope:string;chart:Chart}>();
+  const [archive,setArchive]=useState<{scope:string;chart:Chart;extended?:boolean;bridge?:{before:number;until:number}}>();
   const [archiveReady,setArchiveReady]=useState(false);
   const [loadingHistory,setLoadingHistory]=useState(false);
-  const [retry,setRetry]=useState<{before?:number}>();
+  const [retry,setRetry]=useState<{before?:number;failures:number}>();
   const historyRequest=useRef<AbortController|null>(null);
-  const [historical,setHistorical]=useState(Boolean(signal)&&!startLive);
+  const [historical,setHistorical]=useState(Boolean(signal||tradeAt)&&!startLive);
   const [error,setError]=useState('');
   const [summary,setSummary]=useState<Record<string,unknown>|null>(null);
-  const at=historical?signal?.marketAt:undefined;
+  const at=historical?(signal?.marketAt??tradeAt):undefined;
   const scope=frame+'|'+(at??'now')+'|'+initialDepth;
+  const loadedScope=useRef<string|undefined>(undefined);
   const activeScope=useRef(scope);
   activeScope.current=scope;
   const fastFrame=recentChartFrames.includes(frame)&&initialDepth===recentChartDepth;
   const warmed=fastFrame?readRecentChart(id,frame,at):undefined;
   const pages=archive?.scope===scope?archive.chart:warmed;
-  const quoteFeed=useInstrumentQuote(id,chart,!historical);
-  const fallback=useChartFallback(id,frame,!historical,frame==='3m'&&quoteFeed.rest);
-  const native=useChartHistory(id,frame,3,!historical&&frame!=='3m'&&!!pages,true,!fallback.degraded);
+  const quoteFeed=useInstrumentQuote(id,chart,visible&&!historical);
+  const fallback=useChartFallback(id,frame,visible&&!historical,frame==='3m'&&quoteFeed.rest);
   const archiveDays=chartArchiveDays(frame,initialDepth);
+  const native=useChartHistory(id,frame,initialDepth,!historical&&frame!=='3m'&&!!pages&&archiveReady,true,!fallback.degraded,undefined,archiveDays,visible);
+  useEffect(()=>{
+    const refreshed=native?.chart;
+    const first=refreshed?.bars[0]?.openAt,last=pages?.bars.at(-1)?.openAt;
+    // Keep an explicitly paginated archive and its viewport. A separate
+    // cursor fills the missing interval before continuing older pagination.
+    if(refreshed&&!native?.unavailable&&first!==undefined&&last!==undefined&&first>last+frameMs(frame)) {
+      setArchive(previous=>{
+        if(previous?.scope!==scope||!previous.extended)return {scope,chart:refreshed};
+        return {...previous,bridge:{before:first,until:previous.bridge?.until??last+frameMs(frame)},chart:{...refreshed,
+          history:previous.chart.history,bars:mergeChartBars(previous.chart.bars,refreshed.bars),
+          oi:mergeChartOi(previous.chart.oi,refreshed.oi),signals:[...previous.chart.signals,...refreshed.signals],
+          gaps:[...(previous.chart.gaps??[]),...(refreshed.gaps??[])]}};
+      });
+    }
+  },[native?.chart,native?.unavailable,pages,scope,frame]);
   const loadHistory=useCallback(async(before?:number)=>{
-    if(historyRequest.current) return;
+    if(!visible||historyRequest.current) return;
     const request=new AbortController();
     historyRequest.current=request;
+    if(before!==undefined)setArchive(previous=>previous?.scope===scope?{...previous,extended:true}:previous);
     setLoadingHistory(true);
     setError('');
     try{
-      const data=before===undefined&&fastFrame?await fetchRecentChart(id,frame,at):
-        await fetchChartArchive(id,before,request.signal,frame,at,before===undefined?initialDepth:250,true,archiveDays);
+      const data=await loadVisibleChart(id,request.signal,setStatus,()=>before===undefined&&fastFrame?fetchRecentChart(id,frame,at,true,request.signal):
+        fetchChartArchive(id,before,request.signal,frame,at,before===undefined?initialDepth:250,true,archiveDays));
       if(request.signal.aborted||activeScope.current!==scope) return;
       setArchive(prev=>{
         if(before===undefined) return data.history?.unavailable&&prev?.scope===scope?prev:{scope,chart:data};
         if(prev?.scope!==scope) return {scope,chart:data};
         const previous=prev.chart;
-        return {scope,chart:{...data,bars:mergeChartBars(data.bars,previous.bars),signals:[...data.signals,...previous.signals],
+        const fillsBridge=prev.bridge?.before===before;
+        const cursor=data.history?.nextBefore??null;
+        const bridge=fillsBridge&&!data.history?.unavailable
+          ?cursor!=null&&cursor>prev.bridge!.until?{...prev.bridge!,before:cursor}:undefined:prev.bridge;
+        // A pre-recovery request may still complete after a bridge was
+        // created. Only its own cursor can advance; neither overwrites the other.
+        const nextBefore=before===previous.history?.nextBefore?cursor:previous.history?.nextBefore??null;
+        return {scope,extended:true,bridge,chart:{...data,history:data.history&&{...data.history,nextBefore},
+          bars:mergeChartBars(data.bars,previous.bars),signals:[...data.signals,...previous.signals],
           oi:mergeChartOi(data.oi,previous.oi),gaps:[...(data.gaps??[]),...(previous.gaps??[])]}};
       });
       if(data.history?.unavailable) {
-        setRetry({before});
+        setRetry(prev=>({before,failures:(prev?.failures??0)+1}));
         setError('Биржа временно не отдала часть истории. Можно повторить запрос.');
       } else {
         setRetry(undefined);
-        if(before===undefined) setArchiveReady(true);
+        if(before===undefined) {loadedScope.current=scope;setArchiveReady(true);}
       }
     }catch(e){
       if(!request.signal.aborted&&activeScope.current===scope) {
-        setRetry({before});
+        setRetry(prev=>({before,failures:(prev?.failures??0)+1}));
         setError((e as Error).message);
       }
     }finally{
@@ -77,18 +111,28 @@ export function InstrumentPanel({id,chart,signal,revision,onClose,initialFrame='
         if(!request.signal.aborted) setLoadingHistory(false);
       }
     }
-  },[id,frame,at,scope,fastFrame,initialDepth,archiveDays]);
+  },[id,frame,at,scope,fastFrame,initialDepth,archiveDays,visible]);
   useEffect(()=>{
     const seed=fastFrame?readRecentChart(id,frame,at):undefined;
     if(seed) setArchive({scope,chart:seed});
     setArchiveReady(Boolean(seed));
     setRetry(undefined);
-    void loadHistory();
+    loadedScope.current=undefined;
+    setStatus('');
+  },[id,frame,at,scope,fastFrame]);
+  useEffect(()=>{
+    if(!visible)setLoadingHistory(false);
+    else if(loadedScope.current!==scope)void loadHistory();
     return ()=>{
       historyRequest.current?.abort();
       historyRequest.current=null;
     };
-  },[loadHistory,id,frame,at,scope,fastFrame]);
+  },[loadHistory,scope,visible]);
+  useVisibleEffect(()=>{
+    if(!visible||!retry||retry.before!==undefined||loadingHistory)return;
+    const timer=setTimeout(()=>void loadHistory(),retryDelay(retry.failures));
+    return ()=>clearTimeout(timer);
+  },[retry,visible,loadingHistory,loadHistory]);
   useEffect(()=>{
     if(!signal) return;
     let stopped=false;
@@ -106,20 +150,27 @@ export function InstrumentPanel({id,chart,signal,revision,onClose,initialFrame='
     [at,pages,liveBars,context?.bars,frame]);
   const asOf=Math.max(pages?.history?.asOf??0,native?.chart?.history?.asOf??0);
   const bars=useFallbackBars(mergedBars,frame,fallback.bars,quoteFeed.quote,asOf);
-  const backfill=useOiArchive(id,frame,bars[0]?.openAt,at);
+  const backfill=useOiArchive(id,frame,visible?bars[0]?.openAt:undefined,at);
   const liveOi=historical||frame==='3m'?undefined:chart?.oi;
   const oi=useMemo(()=>mergeChartOi(backfill,mergeChartOi(mergeChartOi(pages?.oi,current?.oi),liveOi))
     .filter(point=>at===undefined||point.time<=at),[backfill,pages?.oi,current?.oi,liveOi,at]);
-  const gaps=[...new Map([...(pages?.gaps??[]),...(current?.gaps??[])].map(gap=>[gap.startAt+':'+gap.endAt,gap])).values()];
-  const nextBefore=pages?.history?.nextBefore;
-  const markers=historical?(signal?[signal]:[]):[...chart?.signals??[],...current?.signals??[],...pages?.signals??[]]
-    .filter(item=>!hiddenRules?.has(item.ruleId));
+  const gaps=useMemo(()=>[...new Map([...(pages?.gaps??[]),...(current?.gaps??[])].map(gap=>[gap.startAt+':'+gap.endAt,gap])).values()],[pages?.gaps,current?.gaps]);
+  const nextBefore=(archive?.scope===scope?archive.bridge?.before:undefined)??pages?.history?.nextBefore;
+  const markers=useMemo(()=>{
+    if(!showSignalMarkers)return noMarkers;
+    if(historical)return signal?[signal]:noMarkers;
+    return [...chart?.signals??[],...current?.signals??[],...pages?.signals??[]]
+      .filter(item=>!hiddenRules?.has(item.ruleId));
+  },[showSignalMarkers,historical,signal,chart?.signals,current?.signals,pages?.signals,hiddenRules]);
   const earlier=nextBefore==null||retry?undefined:()=>void loadHistory(nextBefore);
   const ready=frame==='3m'?bars.length>=30||!!pages:!!pages&&(!pages.history?.unavailable||pages.bars.length>=30);
   const ticker=id.split(':')[2];
   const description=signal?.evidence;
   return <aside className="inspector" aria-label="График инструмента">
-    <div className="inspector-head"><div><h2 aria-label={ticker}><CopyTicker symbol={ticker}/></h2><span>{id.startsWith('binance:')?'Binance':'Bybit'} · {frameLabels[frame]} · МСК</span></div>
+    <div className="inspector-head"><div><h2 aria-label={ticker}><CopyTicker symbol={ticker}/></h2><span>{exchangeName(id)} · {frameLabels[frame]} · МСК</span></div>
+      <Snapshot title={ticker+' · '+frameLabels[frame]}/>
+      <button onClick={()=>onOpenExpanded(frame,historical)}>Мульти-ТФ</button>
+      <CoinGlassLink id={id}/>
       <button onClick={onClose}>Закрыть</button></div>
     <div className="instrument-metrics-row"><CardMetrics id={id} placement="header"/></div>
     {signal&&<div className="inspector-signal"><strong>{ruleLabels[signal.ruleId]}</strong><span>Сигнал {gapTime.format(signal.marketAt)} МСК · Версия {signal.settingsVersion} · За 24 ч {signal.count24h}</span>
@@ -134,17 +185,17 @@ export function InstrumentPanel({id,chart,signal,revision,onClose,initialFrame='
     <div className="inspector-actions">
       <Timeframes value={frame} label="Таймфрейм раскрытого графика" onChange={setFrame}/>
     </div>
-    {(signal||retry)&&<div className="inspector-actions">
-      {signal&&<><button aria-pressed={historical} onClick={()=>setHistorical(true)}>На момент события</button><button aria-pressed={!historical} onClick={()=>setHistorical(false)}>Сейчас</button></>}
+    {(signal||tradeAt||retry)&&<div className="inspector-actions">
+      {(signal||tradeAt)&&<><button aria-pressed={historical} onClick={()=>setHistorical(true)}>На момент события</button><button aria-pressed={!historical} onClick={()=>setHistorical(false)}>Сейчас</button></>}
       {retry&&<button disabled={loadingHistory} onClick={()=>void loadHistory(retry.before)}>
         {loadingHistory?'Загрузка…':'Повторить загрузку'}</button>}
     </div>}
-    {(ready||fallback.bars?.size)&&bars.length>0?<DrawingChart key={scope} id={id} bars={bars} signals={showSignalMarkers?markers:[]}
+    {(ready||fallback.bars?.size)&&bars.length>0?<DrawingChart visibilityRef={observe} key={scope} id={id} bars={bars} signals={markers}
       expanded tickSize={chart?.tickSize??pages?.tickSize??native?.chart?.tickSize}
       frame={frame} eventAt={at} windowBars={initialDepth} windowRevision={pages&&(warmed||archiveReady)?1:0}
       fitInitialWindow onEarlier={earlier} onZoomOut={earlier}
-      oi={oi}/>:<div className="chart expanded chart-placeholder" role="status">
-      {retry?'История временно недоступна':ready?'Свечей пока нет':'Загружаю свечи…'}
+      oi={oi}/>:<div ref={observe} className="chart expanded chart-placeholder" role="status">
+      {retry?(loadingHistory?'Повторяю запрос…':'История временно недоступна. Повторю через '+retryDelay(retry.failures)/1000+' с'):ready?'Свечей пока нет':status||'Загружаю свечи…'}
     </div>}
     <div className="panel-legend"><span>Объём · USDT</span><span>{oi.length?'OI · последний замер свечи':'OI · нет замеров'}</span></div>
     {gaps.length ? <details className="chart-help"><summary>Пробелы в данных · {gaps.length}</summary>

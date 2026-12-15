@@ -2,7 +2,7 @@ import {binanceBars,binanceCatalog,binanceTrade} from './normalize.ts';
 import {binanceFunding,binanceLiquidation,binanceMark,binanceOi,binanceOiHistory} from './auxiliary.ts';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {frameBucket,type ChartFrame} from '../../../../../packages/contracts/src/time.ts';
-import {RestClient} from '../rest.ts';
+import {RestClient,type ChartRequest} from '../rest.ts';
 import {batches,openSocket} from '../socket.ts';
 import type {Adapter} from '../adapter.ts';
 
@@ -14,10 +14,10 @@ export const binanceTransport = {
 export function binanceAdapter(config=binanceTransport):Adapter {
   const rest=new RestClient(config.rest,config.weightPerMin);
   const oiHistory=new RestClient(config.rest,config.historicalOiPerMinute);
-  function loadKlines(symbol:string,before:number,limit:number,signal:AbortSignal,frame:ChartFrame) {
+  function loadKlines(symbol:string,before:number,limit:number,signal:AbortSignal,frame:ChartFrame,request?:ChartRequest) {
     return rest.get<unknown[]>('/fapi/v1/klines?'+new URLSearchParams({
       symbol,interval:frame,endTime:String(before-1),limit:String(limit),
-    }),limit<100?1:limit<500?2:limit<=1000?5:10,signal);
+    }),limit<100?1:limit<500?2:limit<=1000?5:10,signal,request);
   }
   return {
     exchange:'binance',
@@ -25,20 +25,22 @@ export function binanceAdapter(config=binanceTransport):Adapter {
     async loadFunding(signal) {
       return binanceFunding(await rest.get<unknown[]>('/fapi/v1/premiumIndex',10,signal));
     },
-    async loadUniverse(signal) {
+    async loadUniverse(signal,onDiscard) {
       const info=await rest.get<{symbols:unknown[]}>('/fapi/v1/exchangeInfo',1,signal);
       const tickers=await rest.get<unknown[]>('/fapi/v1/ticker/24hr',40,signal);
-      return binanceCatalog(info.symbols,tickers,Date.now());
+      const items=binanceCatalog(info.symbols,tickers,Date.now());
+      if(items.length<info.symbols.length) onDiscard?.(info.symbols.length-items.length,info.symbols.length);
+      return items;
     },
     async loadHistory(symbol,before,limit,signal) {
       const rows=await loadKlines(symbol,before,limit,signal,'3m');
       return binanceBars(rows,before);
     },
-    async loadChartBars(symbol,before,limit,signal,frame) {
+    async loadChartBars(symbol,before,limit,signal,frame,request={}) {
       const cutoff=frameBucket(before,frame);
       if(cutoff<=0||limit<1) return [];
       const observedAt=Date.now();
-      const rows=await loadKlines(symbol,cutoff,Math.min(1500,limit),signal,frame);
+      const rows=await loadKlines(symbol,cutoff,Math.min(1500,limit),signal,frame,request);
       return binanceBars(rows,cutoff,frame,observedAt).slice(-limit);
     },
     async loadOiHistory(symbol,before,limit,signal,period='5m') {
@@ -67,7 +69,7 @@ export function binanceAdapter(config=binanceTransport):Adapter {
       }
       await Promise.allSettled(inFlight);
     },
-    subscribe(symbols,onEvent,signal,scoped=false) {
+    subscribe(symbols,onEvent,signal,scoped=false,onBadFrame) {
       const allowed=new Set(symbols);
       const streams=batches(symbols,config.streamsPerConnection).map((group,index)=>{
         const topics=group.flatMap(symbol=>{
@@ -80,25 +82,29 @@ export function binanceAdapter(config=binanceTransport):Adapter {
         const subscribeInUrl=url.pathname==='/market/stream'&&!url.searchParams.has('streams')&&!url.hash&&query.length<=7500;
         const commands=subscribeInUrl?[]:batches(topics,config.subscriptionBatch).map((params,i)=>({method:'SUBSCRIBE',params,id:i+1}));
         const waiting=new Set(commands.map(x=>x.id));
-        return openSocket({url:subscribeInUrl?query:config.ws,commands,freshMs:config.freshMs,rotationMs:config.rotationMs,
+        return openSocket({url:subscribeInUrl?query:config.ws,commands,freshMs:config.freshMs,rotationMs:config.rotationMs,onBadFrame,
           process(raw,at) {
             const frame=JSON.parse(raw) as {id?:number;result?:unknown;code?:number;data?:unknown};
             if(frame.code!==undefined) return 'error';
             if(frame.id!==undefined && frame.result===null && waiting.delete(frame.id)) return 'ack';
             const data=frame.data??frame;
             if(Array.isArray(data)) {
+              let recognized=false;
               for(const mark of data) if(allowed.has(mark?.s)) {
                 const event=binanceMark(mark,at);
-                if(event) onEvent(event);
+                if(event) {onEvent(event);recognized=true;}
               }
-              return 'other';
+              return recognized?'market':'other';
             }
-            const market=data as {s?:string;e?:string;o?:{s?:string}};
+            const market=data as {s?:string;e?:string;st?:number;o?:{s?:string}};
+            if(market.st===2) return 'other';
+            if(!['aggTrade','forceOrder','markPriceUpdate'].includes(market.e??'')) return 'other';
             const symbol=market?.s??market?.o?.s;
-            if(!symbol||!allowed.has(symbol)) return 'other';
+            if(!symbol) return 'invalid';
+            if(!allowed.has(symbol)) return 'other';
             const event=market.e==='aggTrade'?binanceTrade(raw,at):market.e==='forceOrder'?binanceLiquidation(market,at):binanceMark(market,at);
             if(event) onEvent(event);
-            return event?.kind==='trade'?'market':'other';
+            return event?'market':'invalid';
           }},signal);
       });
       const close=()=>{for(const stream of streams) stream.close();};

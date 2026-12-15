@@ -1,4 +1,5 @@
-import {useEffect,useState} from 'react';
+import {useVisibleEffect} from '../../visible-effect.ts';
+import {useState} from 'react';
 import type {ReactNode} from 'react';
 import type {InstrumentMetrics} from '../../../../../packages/contracts/src/market.ts';
 import {api} from '../../api.ts';
@@ -17,7 +18,7 @@ export function MetricHint({description,className,children}:{description:string;
 export function CardMetrics({id,count,status,placement='footer'}:{id:string;count?:number;status?:string;placement?:'footer'|'header'}) {
   const [metrics,setMetrics]=useState<InstrumentMetrics>();
   const [now,setNow]=useState(Date.now);
-  useEffect(()=>{
+  useVisibleEffect(()=>{
     const request=new AbortController();
     let next:ReturnType<typeof setTimeout>;
     async function refresh() {
@@ -41,7 +42,7 @@ export function CardMetrics({id,count,status,placement='footer'}:{id:string;coun
     return ()=>{clearTimeout(next);request.abort();};
   },[id]);
   const nextAt=metrics?.funding?.nextAt;
-  useEffect(()=>{
+  useVisibleEffect(()=>{
     if(nextAt==null) return;
     const timer=setInterval(()=>setNow(Date.now()),15_000);
     return ()=>clearInterval(timer);
@@ -59,11 +60,11 @@ export function CardMetrics({id,count,status,placement='footer'}:{id:string;coun
     <MetricHint description={'Оборот за 24 ч'+(turnover==null?'':' · '+exactAmount.format(+turnover)+' USDT')}>{turnover==null?'—':amount.format(+turnover)}</MetricHint>
     <MetricHint description="Изменение цены за 24 ч" className={change==null||change===0?undefined:change>0?'positive':'negative'}>
       {change==null?'—':signed.format(change)+'%'}</MetricHint>
-    {!inHeader&&<MetricHint description={count==null&&status?status:'Срабатывания этого правила за 24 ч'}>{count==null?'—':'×'+count}</MetricHint>}
-    <MetricHint description="Корреляция с BTCUSDT на этой бирже · изменения цены за 24 ч, шаг 5м">{correlation==null?'—':exactAmount.format(correlation)}</MetricHint>
+    {!inHeader&&<MetricHint description={count==null&&status?status:import.meta.env?.MODE==='browser'?'Срабатывания этого правила с открытия страницы':'Срабатывания этого правила за 24 ч'}>{count==null?'—':'×'+count}</MetricHint>}
+    {import.meta.env?.MODE!=='browser'&&<MetricHint description="Корреляция с BTCUSDT на этой бирже · изменения цены за 24 ч, шаг 5м">{correlation==null?'—':exactAmount.format(correlation)}</MetricHint>}
     <MetricHint className="metric-natr" description="NATR 5м (14) · волатильность закрытых пятиминутных свечей">{natr==null?'—':exactAmount.format(natr)+'%'}</MetricHint>
-    <MetricHint description="Ставка фандинга">{rate==null?'—':rateFormat.format(rate*100)+'%'}</MetricHint>
+    {import.meta.env?.MODE!=='browser'&&<><MetricHint description="Ставка фандинга">{rate==null?'—':rateFormat.format(rate*100)+'%'}</MetricHint>
     <MetricHint description={'До следующего фандинга'+(nextAt==null?'':' · '+fundingTime.format(nextAt)+' МСК')}>
-      {remaining==null?'—':timePart(Math.floor(remaining/60))+':'+timePart(remaining%60)}</MetricHint>
+      {remaining==null?'—':timePart(Math.floor(remaining/60))+':'+timePart(remaining%60)}</MetricHint></>}
   </Wrapper>;
 }

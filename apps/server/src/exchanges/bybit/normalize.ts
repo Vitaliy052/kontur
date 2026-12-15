@@ -81,13 +81,13 @@ const publicTrade=fill.extend({i:z.string().min(1).max(80)});
 const liquidation=fill.extend({S:z.enum(['Buy','Sell'])});
 const tickerUpdate=z.object({symbol:symbolSchema,markPrice:z.unknown().optional(),openInterest:z.unknown().optional()});
 type TickerState={eventAt:number;mark:string|null;markAt:number|null};
-type MessageKind='ack'|'error'|'market'|'other';
+type MessageKind='ack'|'error'|'market'|'other'|'invalid';
 
 export function bybitMessages(allowed:Set<string>,waiting:Set<string>,emit:(event:MarketObservation)=>void) {
   const tickerState=new Map<string,TickerState>();
   return (raw:string,receivedAt:number):MessageKind=>{
     const parsed=message.safeParse(JSON.parse(raw));
-    if(!parsed.success) return 'other';
+    if(!parsed.success) return 'invalid';
     const frame=parsed.data;
     if(frame.op==='subscribe') {
       if(frame.success===false) return 'error';
@@ -101,7 +101,7 @@ export function bybitMessages(allowed:Set<string>,waiting:Set<string>,emit:(even
     if(topic==='tickers') {
       const eventAt=frame.ts;
       const update=tickerUpdate.safeParse(frame.data);
-      if(eventAt===undefined||!update.success||update.data.symbol!==symbol) return 'other';
+      if(eventAt===undefined||!update.success||update.data.symbol!==symbol) return 'invalid';
       const previous=tickerState.get(symbol);
       if(previous&&eventAt<previous.eventAt) return 'other';
       if(frame.type!=='snapshot'&&(frame.type!=='delta'||!previous)) return 'other';
@@ -118,7 +118,8 @@ export function bybitMessages(allowed:Set<string>,waiting:Set<string>,emit:(even
         mark:state.mark,markAt:state.markAt}});
       return 'market';
     }
-    if(!Array.isArray(frame.data)||frame.type!=='snapshot') return 'other';
+    if(topic!=='publicTrade'&&topic!=='allLiquidation') return 'other';
+    if(!Array.isArray(frame.data)||frame.type!=='snapshot') return 'invalid';
     let recognized=false;
     if(topic==='publicTrade') {
       for(const rawTrade of frame.data) {
@@ -142,6 +143,6 @@ export function bybitMessages(allowed:Set<string>,waiting:Set<string>,emit:(even
         recognized=true;
       }
     }
-    return recognized?'market':'other';
+    return recognized?'market':frame.data.length?'invalid':'other';
   };
 }

@@ -22,8 +22,15 @@ class ExtremeWindow {
     }
   }
   at(time:number) {
-    this.prune(time);
-    return this.entries[this.head]?.price;
+    // Only add() expires observations. A shorter query must not shrink the next window.
+    let left=this.head,right=this.entries.length;
+    if(this.entries[left]?.time>=time)return this.entries[left].price;
+    while(left<right){
+      const middle=Math.floor((left+right)/2);
+      if(this.entries[middle].time<time)left=middle+1;
+      else right=middle;
+    }
+    return this.entries[left]?.price;
   }
 }
 export class PriceWindow {
@@ -54,7 +61,6 @@ export class PriceWindow {
   }
   range(from:number,to:number) {
     if(from<this.rangeFrom||(this.samples.last()?.time??Infinity)>to) return null;
-    this.rangeFrom=from;
     const low=this.low.at(from);
     const high=this.high.at(from);
     return low&&high?{low,high}:null;

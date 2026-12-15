@@ -125,7 +125,9 @@ test('all watchlist timeframes share one live price for an instrument outside th
         const frame=url.searchParams.get('frame') as '1m'|'5m'|'15m'|'1h';
         const last=frameBucket(at,frame),step=frameMs(frame);
         const stale=Array.from({length:64},(_,i)=>bar(last-(63-i)*step,'104',i<63));
-        return route.fulfill({json:{...chart(id,stale),status:'История',history:{nextBefore:null,asOf:at+30_000}}});
+        // This fixture represents history observed before the live quote.
+        // A later watermark would correctly protect its close from that quote.
+        return route.fulfill({json:{...chart(id,stale),status:'История',history:{nextBefore:null,asOf:at-1000}}});
       }
       case '/api/chart-current': {
         expect(url.searchParams.get('frame')).toBe('1m');

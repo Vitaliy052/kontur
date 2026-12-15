@@ -26,10 +26,35 @@ const response=(frame:ChartFrame,count:number,unavailable=false):Chart=>{
   open:'1',high:'1',low:'1',close:'1',turnover:'1',final:true,quality:'complete',revision:0}));
  return {instrumentId:id,bars,signals:[],oi:[],liq:[],status:'История',history:{nextBefore:null,unavailable}};
 };
-beforeEach(()=>{vi.useFakeTimers();vi.setSystemTime(epoch);vi.mocked(fetchChartArchive).mockReset();lifecycle.refs=[];lifecycle.states=[];});
-afterEach(()=>{for(const cleanup of lifecycle.cleanups.splice(0))cleanup();vi.useRealTimers();});
+beforeEach(()=>{vi.stubGlobal('document',Object.assign(new EventTarget(),{hidden:false}));vi.useFakeTimers();vi.setSystemTime(epoch);vi.mocked(fetchChartArchive).mockReset();lifecycle.refs=[];lifecycle.states=[];});
+afterEach(()=>{for(const cleanup of lifecycle.cleanups.splice(0))cleanup();vi.unstubAllGlobals();vi.useRealTimers();});
 const limits=()=>vi.mocked(fetchChartArchive).mock.calls.map(call=>call[5]);
 const latestState=()=>lifecycle.states[0].value as {chart:Chart;unavailable:boolean};
+
+it('suspends hidden history and repairs only after missing the tail horizon',async()=>{
+ const hide=(hidden:boolean)=>{
+  Object.assign(document,{hidden});
+  document.dispatchEvent(new Event('visibilitychange'));
+ };
+ vi.mocked(fetchChartArchive).mockImplementation(async()=>response('1m',99));
+ hide(true);
+ useChartHistory(id,'1m',100);
+ await vi.advanceTimersByTimeAsync(8000);
+ expect(limits()).toEqual([]);
+ hide(false);
+ await vi.advanceTimersByTimeAsync(0);
+ hide(true);
+ await vi.advanceTimersByTimeAsync(10000);
+ expect(limits()).toEqual([100]);
+ hide(false);
+ await vi.advanceTimersByTimeAsync(0);
+ hide(true);
+ await vi.advanceTimersByTimeAsync(240000);
+ expect(limits()).toEqual([100,3]);
+ hide(false);
+ await vi.advanceTimersByTimeAsync(8000);
+ expect(limits()).toEqual([100,3,100,3]);
+});
 
 it('replaces an unavailable HTTP200 history page after a successful full retry',async()=>{
  vi.mocked(fetchChartArchive).mockResolvedValueOnce(response('3m',0,true)).mockImplementation(async()=>response('3m',99));

@@ -52,7 +52,7 @@ it('warms liquidation coverage after a handover loses auxiliary messages while p
 it('preserves a running pump and price readiness when Engine resets only liquidations',async()=>{
   const value=only('price_fast'),saved:PumpEpisode[]=[];
   value.price_fast.percent='1000';
-  const store={latest:async()=>({cursor:0}),openPumps:async()=>[createPump('p',instrument,epoch,'100','130',profile.pump)],
+  const store={feedCursor:async()=>0,openPumps:async()=>[createPump('p',instrument,epoch,'100','130',profile.pump)],
     saveBars:async()=>{},savePump:async(p:PumpEpisode)=>{saved.push(p);}} as unknown as Store;
   const engine=new Engine(store,{version:1,effectiveAt:epoch,value},{publishBar(){},publishSignal(){},publishStatus(){}});
   try {

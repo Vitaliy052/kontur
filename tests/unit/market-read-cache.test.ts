@@ -57,7 +57,9 @@ it('shares catalogue and watchlist reads but refreshes them after catalogue repl
   expect(query).toHaveBeenCalledTimes(1);
   await Promise.all(Array.from({length:20},()=>store.chartInstrument('binance:usdt-perp:BTCUSDT')));
   expect(query).toHaveBeenCalledTimes(2);
-  await store.saveInstruments('binance',[]);
+  query.mockImplementation(async(sql:string)=>({rows:sql.startsWith('SELECT count')?[{count:1}]:[]}));
+  await store.saveInstruments('binance',[{id:'binance:usdt-perp:BTCUSDT',exchange:'binance',symbol:'BTCUSDT',
+    base:'BTC',tickSize:'0.1',qtyStep:'0.001',price:'90000',turnover24h:'1000000',updatedAt:Date.now()}]);
   const before=query.mock.calls.length;
   await store.watchlist('binance');await store.chartInstrument('binance:usdt-perp:BTCUSDT');
   expect(query.mock.calls.length-before).toBe(2);

@@ -1,9 +1,10 @@
 import {expect,test} from '@playwright/test';
 import type {WebSocketRoute} from '@playwright/test';
 import {profile} from '../../packages/contracts/src/profile.ts';
-import type {Signal} from '../../packages/contracts/src/wire.ts';
+import type {Chart,Signal} from '../../packages/contracts/src/wire.ts';
 
 const at=Date.now();
+const chart=(id:string):Chart=>({instrumentId:id,bars:[],signals:[],oi:[],liq:[],status:'Наблюдение',history:{nextBefore:null}});
 const signal=(symbol:string,seq:number):Signal=>({id:String(seq),seq,instrumentId:'binance:usdt-perp:'+symbol,
   ruleId:'volume',episodeKey:String(seq),marketAt:at,receivedAt:at,createdAt:at,settingsVersion:1,
   evidence:{multiple:'4',turnover:'500000'},previousAt:null,count24h:1});
@@ -36,6 +37,7 @@ test('previews alert choices and restarts the fading highlight on fresh signals'
       case '/api/session': return route.fulfill({json:{csrf:'test'}});
       case '/api/bootstrap': return route.fulfill({json:{cursor:1,settings:{version:1,effectiveAt:at,value:profile},
         workspace:{version:1,value:{pins:[],size:9,exchanges:['binance','bybit']}},sources:{},signals:[signal('SOLUSDT',1)]}});
+      case '/api/chart':return route.fulfill({json:chart(url.searchParams.get('instrumentId')!)});
       default: return route.fulfill({json:[]});
     }
   });
@@ -122,6 +124,7 @@ for(const preference of [{sound:'off',volume:1},{sound:'bell',volume:0}])test(`r
         workspace:{version:1,value:{pins:[],size:9,exchanges:['binance','bybit']}},sources:{},signals:[signal('SOLUSDT',1)]}});
       case '/api/listings':return route.fulfill({json:{upcoming:[],archive:[],hasMoreArchive:false,reviews:[],
         binance:{state:'available',lastSuccessAt:at,lastAttemptAt:at},bybit:{state:'available',lastSuccessAt:at,lastAttemptAt:at}}});
+      case '/api/chart':return route.fulfill({json:chart(url.searchParams.get('instrumentId')!)});
       default:return route.fulfill({json:[]});
     }
   });
@@ -173,6 +176,7 @@ test('background alerts respect rules and exchange without replaying old or dupl
     if(url.pathname==='/api/session')return route.fulfill({json:{csrf:'test'}});
     if(url.pathname==='/api/bootstrap')return route.fulfill({json:{cursor:1,settings:{version:1,effectiveAt:at,value:profile},
       workspace:{version:1,value:{pins:[],size:9,exchanges:['binance']}},sources:{},signals:[signal('SOLUSDT',1)]}});
+    if(url.pathname==='/api/chart')return route.fulfill({json:chart(url.searchParams.get('instrumentId')!)});
     return route.fulfill({json:[]});
   });
   await page.goto('/');

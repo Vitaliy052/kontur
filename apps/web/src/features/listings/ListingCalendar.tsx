@@ -1,5 +1,5 @@
-import type {Listing} from '../../../../server/src/listings/store.ts';
-import {listingExchangeLabels} from '../../../../server/src/listings/venues.ts';
+import type {Listing} from '../../../../../packages/contracts/src/listings.ts';
+import {exchangeNames as listingExchangeLabels} from '../../../../../packages/contracts/src/exchanges.ts';
 import {CopyTicker} from '../../components/CopyTicker.tsx';
 import {calendarCells,compareListingDayEvents,listingDayKey,shiftListingMonth} from './listing-agenda.ts';
 

@@ -58,7 +58,7 @@ export function registerOwnerRoutes(app:FastifyInstance,store:Store,engine:Engin
   app.post('/api/drawings',async(request,reply)=>{
     const body=z.object({instrumentId:instrumentSchema,value:drawingSchema}).safeParse(request.body);
     if(!body.success) return reply.code(400).send({error:'Проверь координаты'});
-    const {rows:[row]}=await store.pool.query('INSERT INTO drawings VALUES($1,$2,1,$3) RETURNING id,version,value',
+    const {rows:[row]}=await store.pool.query('INSERT INTO drawings(id,instrument_id,version,value) VALUES($1,$2,1,$3) RETURNING id,version,value',
       [randomUUID(),body.data.instrumentId,body.data.value]);
     return reply.code(201).send(row);
   });

@@ -1,6 +1,6 @@
 import type {IPrimitivePaneRenderer,ISeriesPrimitive} from 'lightweight-charts';
-import {drawingColors} from './annotations.ts';
-import type {Annotation,Coordinate,Drawing,DrawingDraft} from './annotations.ts';
+import {chartPalettes} from '../../theme.tsx';
+import type {Annotation,Coordinate,Drawing,DrawingColor,DrawingDraft} from './annotations.ts';
 
 type Pixel={x:number;y:number};
 type Shape={drawing:Drawing;from:Pixel;to:Pixel};
@@ -61,7 +61,7 @@ export function translateDrawing(target:DrawingTarget,dx:number,dy:number,timeAt
 }
 
 export function createDrawingLayer(project:(p:Coordinate)=>Pixel|null,priceY:(price:string)=>number|null,rightEdge:()=>number,
-  colors:()=>typeof drawingColors=()=>drawingColors) {
+  colors:()=>Record<DrawingColor,string>=()=>chartPalettes.dark.drawings) {
   let drawings:Drawing[]=[];
   const previews=new Map<string,Drawing>();
   let redraw:(()=>void)|undefined;

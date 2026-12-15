@@ -1,4 +1,5 @@
-import {useEffect,useRef,useState} from 'react';
+import {useVisibleEffect} from '../../visible-effect.ts';
+import {useRef,useState} from 'react';
 import type {ChartFrame} from '../../../../../packages/contracts/src/time.ts';
 import type {OiPoint} from '../../../../../packages/contracts/src/wire.ts';
 import {api} from '../../api.ts';
@@ -9,7 +10,7 @@ export function useOiArchive(id:string,frame:ChartFrame,from?:number,at?:number)
   const scope=id+'|'+frame+'|'+(at??'live');
   const [snapshot,setSnapshot]=useState<{scope:string;points:OiPoint[]}>();
   const loaded=useRef<{scope:string;from:number}|undefined>(undefined);
-  useEffect(()=>{
+  useVisibleEffect(()=>{
     if(from===undefined) return;
     const start=from;
     const request=new AbortController();
