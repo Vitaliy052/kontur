@@ -42,9 +42,10 @@ export function Flag() {
     <path d="M4 2.5V14" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round"/>
   </svg>;
 }
-export function FavoriteButton({id,onMark}:{id:string;onMark?:(id:string)=>void}){
+export function FavoriteButton({id,onMark,current=false}:{id:string;onMark?:(id:string)=>void;current?:boolean}){
   const marked=useFavorites().includes(id);
-  const title=marked?'Снять флажок ':'Отметить флажком ';
+  const title=current?(marked?'Снять флажок с текущего инструмента ':'Отметить флажком текущий инструмент '):
+    marked?'Снять флажок ':'Отметить флажком ';
   return <button type="button" className="watch-flag" aria-label={title+id.split(':')[2]} aria-pressed={marked}
     data-tooltip={marked?'Убрать из избранного':'В список наблюдения · Избранное'}
     onClick={event=>{

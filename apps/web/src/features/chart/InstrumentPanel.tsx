@@ -1,4 +1,5 @@
 import {CoinGlassLink} from './CoinGlassLink.tsx';
+import {FavoriteButton} from '../watchlist/Favorites.tsx';
 import {exchangeName} from '../../../../../packages/contracts/src/exchanges.ts';
 import {useVisibleEffect} from '../../visible-effect.ts';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
@@ -173,6 +174,7 @@ export function InstrumentPanel({id,onOpenExpanded,tradeAt,chart,signal,revision
   const description=signal?.evidence;
   return <aside className="inspector" aria-label="График инструмента">
     <div className="inspector-head"><div><h2 aria-label={ticker}><CopyTicker symbol={ticker}/></h2><span>{exchangeName(id)} · {frameLabels[frame]} · МСК</span></div>
+      <FavoriteButton id={id}/>
       <Snapshot title={ticker+' · '+frameLabels[frame]}/>
       <button onClick={()=>onOpenExpanded(frame,historical)}>Мульти-ТФ</button>
       <CoinGlassLink id={id}/>

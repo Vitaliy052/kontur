@@ -51,6 +51,7 @@ import {TooltipProvider} from './components/Tooltip.tsx';
 import {ThemeProvider} from './theme.tsx';
 import {Icon} from './components/Icon.tsx';
 import {FavoritesToggle,FavoriteRail} from './features/watchlist/FavoriteRail.tsx';
+import {FavoriteButton} from './features/watchlist/Favorites.tsx';
 import './theme.css';
 import './obsidian.css';
 
@@ -530,7 +531,7 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
           </div>
           {showPins&&<section className="pin-panel" id="screener-pins" aria-label="Закреплённые инструменты">
             <label>Найти инструмент<input value={ticker} onChange={e=>setTicker(normalizeSymbolQuery(e.target.value))} placeholder="Например, BTCUSDT"/></label>
-            <div className="pin-list">{pins.map((id,i)=><div key={id}><button type="button" onClick={()=>pin(id)}>Убрать {symbol(id)} · {exchangeName(id)}</button>
+            <div className="pin-list">{pins.map((id,i)=><div key={id}><FavoriteButton id={id}/><button type="button" onClick={()=>pin(id)}>Убрать {symbol(id)} · {exchangeName(id)}</button>
               {i>0&&<button type="button" onClick={()=>movePin(id)} aria-label={'Переместить выше '+symbol(id)}>↑</button>}</div>)}</div>
             <div className="pin-list">{matches.filter(({value})=>!pins.includes(value.id)).slice(0,12).map(({value,status})=><button type="button" key={value.id}
               onClick={()=>pin(value.id)}>+ {value.symbol} · {exchangeName(value.id)}{status==='trading'?'':' · архив'}</button>)}</div>

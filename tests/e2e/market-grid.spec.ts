@@ -47,6 +47,97 @@ async function mockMarket(page:Page,rows:Record<Exchange,WatchlistRow[]>,pins:st
   return subscriptions;
 }
 
+test('flag grid keeps both venues, supports unmarking and does not change pins',async({page})=>{
+  const [fast,drop]=markets.binance;
+  const subscriptions=await mockMarket(page,markets,[fast.id]);
+  const nav=page.getByRole('navigation',{name:'Разделы',exact:true});
+  const grid=()=>nav.getByRole('button',{name:'Сетка',exact:true}).click();
+  const cards=page.getByTestId('market-grid-card');
+  await grid();
+  await page.getByRole('button',{name:'Флажки',exact:true}).click();
+  await expect(cards).toHaveCount(0);
+  await expect(page.getByText(/Пока нет отмеченных/)).toBeVisible();
+  await nav.getByRole('button',{name:'Скринер',exact:true}).click();
+  const pinned=page.getByTestId('signal-card');
+  await pinned.getByRole('button',{name:'Отметить флажком FASTUSDT'}).click();
+  await nav.getByRole('button',{name:'Список наблюдения',exact:true}).click();
+  const watch=page.locator('.watchlist');
+  await watch.getByLabel('Поиск монеты').fill('DROP');
+  await watch.getByLabel('Поиск монеты').press('Enter');
+  await watch.locator('.watch-heading').getByRole('button',{name:/флажком.*DROPUSDT/}).click();
+  await watch.getByRole('button',{name:'Bybit',exact:true}).click();
+  await watch.getByLabel('Поиск монеты').fill('FAST');
+  await watch.locator('tbody').getByRole('button',{name:'Отметить флажком FASTUSDT'}).click();
+  await grid();
+  await expect(cards.getByRole('heading')).toHaveText(['FASTUSDT','DROPUSDT','FASTUSDT']);
+  await expect(cards.locator('.exchange')).toHaveText(['Binance','Binance','Bybit']);
+  await cards.first().getByRole('button',{name:'Снять флажок FASTUSDT'}).click();
+  await expect.poll(()=>subscriptions.at(-1)).toEqual([drop.id,markets.bybit[0].id]);
+  await nav.getByRole('button',{name:'Скринер',exact:true}).click();
+  await expect(pinned.getByRole('button',{name:'Открепить FASTUSDT'})).toBeVisible();
+});
+
+test('flag grid pages past 27 and subscribes only to visible flags',async({page})=>{
+  await page.setViewportSize({width:1500,height:1000});
+  const rows=Array.from({length:28},(_,index)=>row('binance','COIN'+index+'USDT',0,0,null));
+  await page.addInitScript(ids=>localStorage.setItem('kontur.watch.favorites',JSON.stringify(ids)),rows.map(r=>r.id));
+  const subscriptions=await mockMarket(page,{binance:rows,bybit:[]});
+  await page.getByRole('button',{name:'Сетка',exact:true}).click();
+  await page.getByRole('button',{name:'Флажки',exact:true}).click();
+  const cards=page.getByTestId('market-grid-card');
+  await expect(cards).toHaveCount(9);
+  const next=page.getByRole('button',{name:'Следующая страница'});
+  for(let i=0;i<3;i++)await next.click();
+  await expect(cards.getByRole('heading')).toHaveText(['COIN27USDT']);
+  await expect.poll(()=>subscriptions.at(-1)).toEqual([rows[27].id]);
+  await cards.getByRole('button',{name:'Снять флажок COIN27USDT'}).click();
+  await expect(cards.getByRole('heading')).toHaveText(rows.slice(18,27).map(r=>r.symbol));
+  expect(subscriptions.every(ids=>ids.length<=9)).toBe(true);
+});
+
+test('flagging a pin in settings only polls the venue with flags and stops on empty',async({page})=>{
+  const reads:string[]=[];
+  await page.clock.install();
+  page.on('request',req=>{
+    const url=new URL(req.url());
+    if(url.pathname==='/api/watchlist')reads.push(url.searchParams.get('exchange')!);
+  });
+  await mockMarket(page,markets,[markets.bybit[0].id]);
+  await page.getByRole('button',{name:'Настройки',exact:true}).click();
+  const dialog=page.getByRole('dialog',{name:'Настройки'});
+  await dialog.getByRole('button',{name:'Графики',exact:true}).click();
+  await dialog.getByRole('button',{name:'Закрепления',exact:true}).click();
+  await dialog.getByRole('button',{name:'Отметить флажком FASTUSDT'}).click();
+  await dialog.getByRole('button',{name:'Закрыть',exact:true}).click();
+  await page.getByRole('button',{name:'Сетка',exact:true}).click();
+  const cards=page.getByTestId('market-grid-card');
+  await expect(cards).toHaveCount(2);
+  await page.getByRole('button',{name:'Флажки',exact:true}).click();
+  await expect(cards.locator('.exchange')).toHaveText(['Bybit']);
+  reads.length=0;
+  await page.clock.fastForward(16_000);
+  await expect.poll(()=>reads).toEqual(['bybit']);
+  await cards.getByRole('button',{name:'Снять флажок FASTUSDT'}).click();
+  await expect(cards).toHaveCount(0);
+  reads.length=0;
+  await page.clock.fastForward(16_000);
+  expect(reads).toEqual([]);
+});
+
+test('flag controls work in single and multi-frame charts',async({page})=>{
+  await mockMarket(page,markets);
+  await page.getByRole('button',{name:'Сетка',exact:true}).click();
+  const card=page.getByTestId('market-grid-card').first();
+  await card.getByRole('button',{name:/Развернуть график/}).click();
+  const panel=page.getByRole('complementary',{name:'График инструмента'});
+  await panel.getByRole('button',{name:'Отметить флажком FASTUSDT'}).click({timeout:3500});
+  await panel.getByRole('button',{name:'Мульти-ТФ'}).click();
+  const dialog=page.getByRole('dialog',{name:'Расширенный график инструмента'});
+  await dialog.getByRole('button',{name:'Снять флажок FASTUSDT'}).click();
+  await dialog.getByRole('button',{name:'Закрыть',exact:true}).click();
+  await expect(card.getByRole('button',{name:'Отметить флажком FASTUSDT'})).toBeVisible();
+});
+
 test('ranks charts without signals and opens a market at the selected timeframe',async({page})=>{
   await page.addInitScript(()=>{
     Object.defineProperty(navigator,'clipboard',{value:{writeText:async(value:string)=>{

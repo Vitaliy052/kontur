@@ -6,6 +6,8 @@
 .market-grid-chart-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
 .market-grid-controls .segment{flex-wrap:wrap}
 .market-grid-rankings button{white-space:nowrap}
+.market-grid-rankings svg{vertical-align:-3px;margin-right:4px}
+.market-grid-rankings [aria-pressed=true] .watch-flag-banner{fill:currentColor}
 .market-grid>.error{margin-bottom:8px}
 .market-grid-plots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--chart-gap)}
 .shell-chart-tabs .market-grid{flex:1;min-height:0;display:flex;flex-direction:column}

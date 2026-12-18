@@ -170,6 +170,7 @@ export function Watchlist({selected,onSelect,charts,onOpen,initialDepth}:{
         <h1>{current?<button className="ticker watch-copy-ticker" type="button" data-tooltip="Копировать тикер"
           onClick={()=>void copyTicker(current)}>{current.symbol}<span aria-hidden="true">⧉</span></button>:'Список наблюдения'}</h1>
         {current&&<span className="exchange">{exchangeNames[current.exchange]}</span>}
+        {current&&<FavoriteButton id={current.id} current/>}
         {current&&<CardMetrics key={current.id} id={current.id} placement="header"/>}
         <span className="watch-copy-status" role="status">{copyStatus&&copyStatus.id===current?.id?copyStatus.message:''}</span>
         {current&&<CoinGlassLink id={current.id}/>}

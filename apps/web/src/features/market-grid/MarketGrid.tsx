@@ -13,6 +13,7 @@ import {CopyTicker} from '../../components/CopyTicker.tsx';
 import {ChartPages} from '../chart/ChartPages.tsx';
 import './market-grid.css';
 import {NatrCoverage} from '../watchlist/NatrCoverage.tsx';
+import {Flag} from '../watchlist/Favorites.tsx';
 const decimal=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
 const signed=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2,signDisplay:'exceptZero'});
 const compact=new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:2});
@@ -30,7 +31,7 @@ export function MarketGrid({rail,railToggle,market,charts,onOpen,onOpenExpanded,
       {railToggle}
       <div className="segment market-grid-rankings" role="group" aria-label="Критерий отбора">
         {(Object.keys(rankings) as Ranking[]).filter(key=>import.meta.env?.MODE!=='browser'||key!=='natr').map(key=><button key={key} data-tooltip={rankings[key].title}
-          aria-pressed={ranking===key} onClick={()=>market.changeRanking(key)}>{rankings[key].label}</button>)}
+          aria-pressed={ranking===key} onClick={()=>market.changeRanking(key)}>{key==='flags'&&<Flag/>}{rankings[key].label}</button>)}
       </div>
       <div className="market-grid-chart-controls">
         <Timeframes value={frame} label="Таймфрейм сетки" onChange={market.changeFrame}/>
@@ -65,7 +66,9 @@ export function MarketGrid({rail,railToggle,market,charts,onOpen,onOpenExpanded,
           <ScreenerChart onExpand={()=>onOpenExpanded(row.id,frame)} key={frame} id={row.id} chart={chart} frame={frame} initialDepth={initialDepth} overview sharedZoom={forChart(row.id)}/>}</LiveChart>
       </article>;
     })}</div>:<div className="empty market-grid-empty" role="status">
-      {pending?'Загружаю рынок…':failed.length&&!total?'Данные рынка временно недоступны':
+      {ranking==='flags'&&!market.flagCount?'Пока нет отмеченных инструментов. Нажмите флажок рядом с тикером.':
+        pending?'Загружаю рынок…':failed.length&&!total?'Данные рынка временно недоступны':
+        ranking==='flags'?'Отмеченные инструменты сейчас недоступны.':
         ranking==='natr'&&total?(market.scan?'Рассчитываю NATR по закрытым свечам…':'Нет рассчитанных монет. Для загрузки свечей включите «Весь рынок».'):'По этому критерию пока нет инструментов'}
     </div>}
     </div>
