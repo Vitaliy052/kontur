@@ -4,12 +4,14 @@ import type {Bar} from '../../../../packages/contracts/src/market.ts';
 import type {ChartHistory} from '../../../../packages/contracts/src/wire.ts';
 import {SharedChartHistory,HistoryUnavailable} from './shared-chart-history.ts';
 import {SharedRead} from './shared-read.ts';
+import {missingRanges} from './chart-ranges.ts';
 import {preferChartBar} from '../../../../packages/contracts/src/chart-bars.ts';
 
 type PageSource=(before:number,limit:number)=>Promise<Bar[]>;
 export type ArchiveSource=(id:string,before:number,limit:number,signal?:AbortSignal)=>Promise<Bar[]>;
 export type NativeChartSource=((id:string,before:number,limit:number,frame:ChartFrame,signal?:AbortSignal,view?:{fixed?:boolean}&import('../exchanges/rest.ts').ChartRequest)=>Promise<Bar[]>) & {
   asOf?:(id:string,before:number,limit:number,frame:ChartFrame)=>number|undefined;
+  peek?:(id:string,before:number,limit:number,frame:ChartFrame)=>Bar[];
   invalidate?:(id:string,from?:number,to?:number,frame?:ChartFrame)=>void;
   stats?:()=>unknown;
 };
@@ -17,7 +19,7 @@ export type NativeChartSource=((id:string,before:number,limit:number,frame:Chart
 export function sharedNativeRequests(load:NativeChartSource,network?:{signal:AbortSignal}):NativeChartSource {
   if(process.env.SHARED_CHART_HISTORY==='0')return queueNativeRequests(load,network);
   const cache=new SharedChartHistory(load,{network,maxPending:network?16:undefined});
-  return Object.assign(cache.read.bind(cache),{asOf:cache.asOf.bind(cache),invalidate:cache.invalidate.bind(cache),stats:cache.stats.bind(cache)});
+  return Object.assign(cache.read.bind(cache),{peek:cache.peek.bind(cache),asOf:cache.asOf.bind(cache),invalidate:cache.invalidate.bind(cache),stats:cache.stats.bind(cache)});
 }
 
 export async function loadChartPage(local:Bar[],options:{now:number;before?:number;limit:number;days:number;page?:PageSource}) {
@@ -28,18 +30,21 @@ export async function loadChartPage(local:Bar[],options:{now:number;before?:numb
   const inside=(bar:Bar)=>bar.openAt>=from&&bar.openAt<before;
   const bars=new Map(local.filter(inside).map(bar=>[bar.openAt,bar]));
   const closedBefore=Math.min(current,before);
-  const expected=Math.max(0,(closedBefore-from)/intervalMs);
-  let known=0;
+  const missing:number[]=[];
+  for(let t=from;t<closedBefore;t+=intervalMs){
+    const bar=bars.get(t);
+    if(!bar?.final||bar.quality==='partial')missing.push(t);
+  }
   let exhausted=false;
-  for(const bar of bars.values()) if(bar.final&&bar.quality!=='partial'&&bar.openAt<closedBefore) known++;
 
   const history:ChartHistory={nextBefore:null};
-  if(known<expected&&!options.page) history.unavailable=true;
-  if(known<expected&&options.page) {
+  if(missing.length&&!options.page) history.unavailable=true;
+  if(options.page)for(const {start,end} of missingRanges(missing,intervalMs)){
     try {
-      const upstream=await options.page(closedBefore,expected);
-      const closed=upstream.filter(bar=>bar.final&&bar.quality==='complete'&&bar.openAt<closedBefore);
-      exhausted=closed.length<expected;
+      const count=(end-start)/intervalMs;
+      const upstream=await options.page(end,count);
+      const closed=upstream.filter(bar=>bar.final&&bar.quality!=='partial'&&bar.openAt>=start&&bar.openAt<end);
+      if(start===from&&closed.length<count)exhausted=true;
       for(const bar of closed) if(inside(bar)) {
         const cached=bars.get(bar.openAt);
         if(!cached||cached.quality==='partial'||!cached.final) bars.set(bar.openAt,bar);
@@ -47,6 +52,7 @@ export async function loadChartPage(local:Bar[],options:{now:number;before?:numb
     } catch(error) {
       if(error instanceof HistoryUnavailable)for(const bar of error.bars)if(inside(bar))bars.set(bar.openAt,preferChartBar(bars.get(bar.openAt),bar));
       history.unavailable=true;
+      break;
     }
   }
 

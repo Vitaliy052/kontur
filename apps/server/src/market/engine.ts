@@ -1,7 +1,7 @@
 import {bucket} from '../../../../packages/contracts/src/market.ts';
 import type {Bar,Exchange,SourceState,Trade} from '../../../../packages/contracts/src/market.ts';
 import type {RuleId,Settings,SettingsVersion} from '../../../../packages/contracts/src/settings.ts';
-import type {Candidate,Chart,Evidence,LiqPoint,OiPoint,Signal} from '../../../../packages/contracts/src/wire.ts';
+import type {Candidate,Chart,ChartLayers,ChartMode,Evidence,LiqPoint,OiPoint,Signal} from '../../../../packages/contracts/src/wire.ts';
 import {CandleSeries} from './candles.ts';
 import {volumeBaseline,volumeEvidence} from '../rules/volume.ts';
 import type {Store} from '../storage/store.ts';
@@ -187,7 +187,7 @@ export class Engine {
     return {...recent,workspace,settings:this.settings,sources:this.sources};
   }
   async chart(id:string,before?:number,limit=this.settings.value.chartDepth,archive?:{
-    days:number;load?:ArchiveSource;native?:NativeChartSource;frame?:ChartFrame;at?:number;panels?:boolean;signal?:AbortSignal;
+    days:number;load?:ArchiveSource;native?:NativeChartSource;frame?:ChartFrame;at?:number;panels?:boolean;signal?:AbortSignal;mode?:ChartMode;
   }):Promise<Chart> {
     const frame=archive?.frame??'3m';
     const now=Math.min(Date.now(),archive?.at??Infinity);
@@ -202,29 +202,38 @@ export class Engine {
       byTime.set(bar.openAt,preferChartBar(byTime.get(bar.openAt),bar));
     }
     const eligible=instrument?.status==='trading';
+    const local=archive?.mode==='local';
+    const pageSource=archive&&(local||eligible&&(archive.native||frame==='3m'&&archive.load))?
+      async(end:number,count:number)=>{
+        archive.signal?.throwIfAborted();
+        if(local)return archive.native?.peek?.(id,end,count,frame)??[];
+        if(!archive.native)return archive.load!(id,end,count,archive.signal);
+        return archive.native(id,end,count,frame,archive.signal,{
+          fixed:archive.at!==undefined||before!==undefined,background:archive.mode==='mini',
+        });
+      }:undefined;
     const page=archive?(frame==='3m'
-      ?await loadChartPage([...byTime.values()],{now,before,limit:Math.min(limit,500),days:archive.days,
-        page:eligible&&(archive.load||archive.native)?(until,amount)=>archive.native?
-          archive.native(id,until,amount,frame,archive.signal,{fixed:archive.at!==undefined||before!==undefined}):archive.load!(id,until,amount,archive.signal):undefined})
-      :await loadNativeChartPage({now,before,limit,days:archive.days,frame,
-        page:eligible&&archive.native?(until,amount)=>archive.native!(id,until,amount,frame,archive.signal,{fixed:archive.at!==undefined||before!==undefined}):undefined})):undefined;
+      ?await loadChartPage([...byTime.values()],{now,before,limit:Math.min(limit,500),days:archive.days,page:pageSource})
+      :await loadNativeChartPage({now,before,limit,days:archive.days,frame,page:pageSource})):undefined;
     const bars=page?.bars??[...byTime.values()].sort((a,b)=>a.openAt-b.openAt).slice(-limit);
     archive?.signal?.throwIfAborted();
     if(page&&archive?.native?.asOf&&before===undefined) {
       page.history.asOf=archive.native.asOf(id,frameBucket(now,frame)+frameMs(frame),Math.min(3,limit),frame);
     }
-    const from=bars[0]?.openAt??until;
-    const wantPanels=archive?.panels!==false;
+    const price={instrumentId:id,bars,tickSize:instrument?.tickSize,history:page?.history,
+      status:state?(state.scanning?'Наблюдение':'Вне отбора'):'История'};
+    if(archive?.mode)return {...price,deferred:true,signals:[],oi:[],liq:[]};
+    return {...price,...await this.chartLayers(id,frame,bars[0]?.openAt??until,until,archive?.panels!==false)};
+  }
+  async chartLayers(id:string,frame:ChartFrame,from:number,until:number,wantPanels:boolean):Promise<ChartLayers>{
+    const state=this.states.get(id);
     const livePanels=wantPanels?state?.rules.panels(from,until):undefined;
     const panelsTask=wantPanels?this.store.loadChartPanels(id,from,until,frameMs(frame),
       livePanels??{oi:[],liq:[]},frame!=='3m'):{oi:[],liq:[]};
     const [signals,panels,gaps]=await Promise.all([this.store.markers(id,from,until),
       panelsTask,wantPanels?this.store.gaps(id,from,until):[]]);
     const merged=<T extends {time:number}>(a:T[],b:T[]=[])=>[...new Map([...a,...b].map(p=>[p.time,p])).values()].sort((a,b)=>a.time-b.time);
-    return {instrumentId:id,bars,signals,
-      oi:panels.oi,liq:frame==='3m'?merged(panels.liq,livePanels?.liq):panels.liq,gaps,
-      tickSize:instrument?.tickSize,history:page?.history,
-      status:state?(state.scanning?'Наблюдение':'Вне отбора'):'История'};
+    return {instrumentId:id,signals,oi:panels.oi,liq:frame==='3m'?merged(panels.liq,livePanels?.liq):panels.liq,gaps};
   }
   private serial<T>(action:()=>Promise<T>) {
     const result=this.operations.then(action);

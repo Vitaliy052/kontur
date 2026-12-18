@@ -73,6 +73,7 @@ const app=createApp({origin,ownerHash,secureCookie,trustedProxyIp:process.env.TR
 },data:{
   bootstrap:()=>engine.bootstrap(),
   chart:(...args)=>engine.chart(...args),
+  chartLayers:(...args)=>engine.chartLayers(...args),
   chartArchive:(id,before,limit,view)=>engine.chart(id,before,limit,{days:30,load:archive,native,...view}),
   chartCurrent:async(id,frame,signal)=>{
     if(!native) return null;

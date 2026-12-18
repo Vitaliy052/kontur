@@ -78,6 +78,72 @@ test('250 bars: paints the available snapshot and reopens four panels without ne
   expect(reads()).toBe(before);
 });
 
+test('stage 2: slow layers cannot hold back price, covered OI costs zero exchange calls',async({page})=>{
+  await setup(page);
+  const gate=Promise.withResolvers<void>();
+  const prices:string[]=[],layers:string[]=[],external:string[]=[];
+  await page.route('**/api/chart?*',route=>{
+    const q=new URL(route.request().url()).searchParams;
+    prices.push(q.get('mode')??'');
+    return route.fulfill({json:{...chart(q.get('frame') as ChartFrame,250),deferred:true}});
+  });
+  await page.route('**/api/chart-oi?*',route=>{external.push(route.request().url());return route.fulfill({json:[]});});
+  await page.route('**/api/chart-layers?*',async route=>{
+    const q=new URL(route.request().url()).searchParams;
+    const frame=q.get('frame') as ChartFrame;
+    layers.push(frame);
+    await gate.promise;
+    const oi=chart(frame,250).bars.map(b=>({time:b.openAt,base:'5000',mark:null,markAt:null}));
+    return route.fulfill({json:{instrumentId:id,signals:[],oi,liq:[],gaps:[]}});
+  });
+  try{
+    await page.getByTestId('signal-card').getByRole('button',{name:/^Развернуть график/}).click();
+    await page.getByRole('group',{name:'Таймфрейм раскрытого графика'}).getByRole('button',{name:'1 час',exact:true}).click();
+    await painted(page,'.inspector',1);
+    expect(prices).toContain('sync');
+    await expect.poll(()=>layers.includes('1h')).toBe(true);
+    expect(external).toHaveLength(0);
+  }finally{gate.resolve();}
+  await expect(page.locator('.inspector .panel-legend')).toContainText('последний замер');
+  await page.waitForTimeout(200);
+  expect(external).toHaveLength(0);
+});
+
+test('stage 2: favorites start cache-only, live mini charts are opt-in and limited to 68 candles',async({page})=>{
+  const {queries}=await setup(page);
+  await page.getByRole('button',{name:'Отметить флажком FASTUSDT'}).click();
+  await page.getByRole('button',{name:'Избранное',exact:true}).click();
+  const mini=()=>queries.filter(q=>q.searchParams.get('frame')==='5m');
+  await expect.poll(()=>mini().length).toBe(1);
+  expect(mini()[0].searchParams.get('mode')).toBe('local');
+  await page.getByRole('checkbox',{name:'Обновлять мини-графики с биржи'}).check();
+  await expect.poll(()=>mini().at(-1)?.searchParams.get('mode')).toBe('mini');
+  expect(mini().every(q=>q.searchParams.get('limit')==='68')).toBe(true);
+});
+
+test('stage 2: market NATR requires opt-in and reports partial coverage',async({page})=>{
+  await setup(page);
+  const requests:URL[]=[];
+  await page.route('**/api/watchlist?*',route=>{
+    const url=new URL(route.request().url());
+    requests.push(url);
+    return route.fulfill({json:url.searchParams.get('exchange')!=='binance'?[]:[id,id.replace('FAST','OTHER')].map((key,i)=>({
+      id:key,exchange:'binance',symbol:key.split(':')[2],priceChange24h:2,turnover24h:'10000',trades24h:4,
+      volatility24h:2,natr5m:i?null:1,natrAsOf:i?undefined:Date.now(),
+    }))});
+  });
+  await page.getByRole('button',{name:'Сетка',exact:true}).click();
+  await page.getByRole('button',{name:'NATR',exact:true}).click();
+  await expect(page.getByText(/NATR · 1 из 2/)).toBeVisible();
+  const scan=page.getByRole('checkbox',{name:'Рассчитывать NATR по всему рынку'});
+  await expect(scan).not.toBeChecked();
+  expect(requests.some(r=>r.searchParams.get('natr')==='market')).toBe(false);
+  await scan.check();
+  await expect.poll(()=>requests.some(r=>r.searchParams.get('natr')==='market')).toBe(true);
+  await scan.uncheck();
+  await expect.poll(()=>requests.at(-1)?.searchParams.get('natr')).toBe('visible');
+});
+
 test('marks a partial snapshot until the archive catches up',async({page})=>{
   await setup(page,-2500);
   const notice=page.getByTestId('signal-card').getByText('Обновляю историю…');

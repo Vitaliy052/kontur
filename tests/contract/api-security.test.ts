@@ -32,6 +32,28 @@ afterEach(async()=>{
   logs.length=0;
 });
 
+it('authenticates and bounds local chart layers and cannot expand the mini-chart budget',async()=>{
+  const instrumentId='binance:usdt-perp:ETHUSDT';
+  const layers=vi.fn(async()=>({instrumentId,signals:[],oi:[],liq:[],gaps:[]}));
+  const chart=vi.fn(async()=>({instrumentId,signals:[],oi:[],liq:[],bars:[],status:'ok'}));
+  app=createApp({origin,secureCookie:true,ownerHash,sessions,data:{
+    bootstrap:async()=>{throw Error('unused');},feed:async()=>[],chart,chartArchive:chart,chartLayers:layers,
+  }});
+  const headers={cookie,origin};
+  const url='/api/chart-layers?instrumentId='+instrumentId+'&frame=1m&from=60000&before=';
+  expect((await app.inject(url+'120000')).statusCode).toBe(401);
+  for(const end of ['60000','9999999999','NaN','120000&bogus=1'])
+    expect((await app.inject({url:url+end,headers})).statusCode).toBe(400);
+  expect(layers).not.toHaveBeenCalled();
+  expect((await app.inject({url:url+'120000&panels=0',headers})).statusCode).toBe(200);
+  expect(layers).toHaveBeenCalledExactlyOnceWith(instrumentId,'1m',60000,120000,false);
+  const mini='/api/chart?instrumentId='+instrumentId+'&archive=1&mode=mini&frame=5m&limit=';
+  expect((await app.inject({url:mini+'69',headers})).statusCode).toBe(400);
+  expect(chart).not.toHaveBeenCalled();
+  expect((await app.inject({url:mini+'68',headers})).statusCode).toBe(200);
+  expect(chart).toHaveBeenCalledWith(instrumentId,undefined,68,expect.objectContaining({mode:'mini'}));
+});
+
 it('protects diagnostics and restricts the immediate chart pause to authenticated same-origin mutations',async()=>{
   setup();
   const control=new ChartNetwork();

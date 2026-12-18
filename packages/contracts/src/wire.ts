@@ -15,8 +15,10 @@ export type ChartOiPoint = OiPoint & {span?:{firstAt:number;open:string;low:stri
 export type LiqPoint = {time:number; long:string; short:string};
 export type CoverageGap={startAt:number;endAt:number;reason:string};
 export type ChartHistory={nextBefore:number|null;unavailable?:boolean;asOf?:number};
+export type ChartMode='sync'|'local'|'mini';
+export type ChartLayers=Pick<Chart,'instrumentId'|'signals'|'oi'|'liq'|'gaps'>;
 export type Chart = {instrumentId:string; bars:Bar[]; signals:Signal[]; oi:ChartOiPoint[]; liq:LiqPoint[];
-  status:string;gaps?:CoverageGap[];tickSize?:string;history?:ChartHistory};
+  status:string;gaps?:CoverageGap[];tickSize?:string;history?:ChartHistory;deferred?:boolean};
 export type Bootstrap = {cursor:number; signals:Signal[]; signalAlternatives?:Signal[]; settings:SettingsVersion;
   workspace:{version:number; value:Workspace}; sources:Partial<Record<Exchange,SourceState>>};
 export const clientMessage = z.discriminatedUnion('type',[

@@ -12,6 +12,7 @@ import {SharedRead} from '../market/shared-read.ts';
 import {whileConnected} from './client-signal.ts';
 
 const watchQuery=z.object({exchange:exchangeSchema.default('binance'),
+  natr:z.enum(['visible','market']).default('visible'),
   priority:z.string().max(1100).default('').transform(value=>value?value.split(','):[]).pipe(z.array(instrumentSchema).max(18))});
 const instrumentQuery=z.object({instrumentId:instrumentSchema});
 const oiQuery=z.object({instrumentId:instrumentSchema,frame:z.enum(chartFrames),from:z.coerce.number().pipe(timeSchema),
@@ -30,11 +31,11 @@ export function registerWatchlistRoutes(app:FastifyInstance,store:Store,adapters
     while(active<2&&waiting.length) {
       const {id,before}=waiting.shift()!;
       active++;
-      void native(id,before,96,'5m',undefined,{background:true}).then(bars=>{
+      void native(id,before,96,'5m',AbortSignal.any([stop,AbortSignal.timeout(12_000)]),{background:true}).then(bars=>{
         natrCache.set(id,{before,value:natr5m(bars,before)});
         if(natrCache.size>2048) natrCache.delete(natrCache.keys().next().value!);
       }).catch(()=>{
-        natrCache.set(id,{before,value:natrCache.get(id)?.value??null,retryAt:Date.now()+30_000});
+        natrCache.set(id,{before,value:null,retryAt:Date.now()+30_000});
       }).finally(()=>{
         scheduled.delete(id);
         active--;
@@ -42,18 +43,28 @@ export function registerWatchlistRoutes(app:FastifyInstance,store:Store,adapters
       });
     }
   }
-  function requestNatr(exchange:Exchange,rows:Instrument[],priority:string[]) {
+  function requestNatr(exchange:Exchange,rows:Instrument[],priority:string[],market:boolean) {
     const now=Date.now();
+    const before=frameBucket(now,'5m');
+    // Reuse a complete 5m window from an open chart without queueing REST.
+    if(native?.peek)for(const {id} of rows){
+      const hit=natrCache.get(id);
+      if(hit?.before===before&&hit.value!==null)continue;
+      const local=native.peek(id,before,96,'5m');
+      if(local.length!==96||local.some(b=>!b.final||b.quality==='partial'))continue;
+      natrCache.set(id,{before,value:natr5m(local,before)});
+      if(natrCache.size>2048)natrCache.delete(natrCache.keys().next().value!);
+    }
+    if(!market&&!priority.length)return;
     // Leave room for the other exchange when the market grid requests both at once.
     let pending=[...scheduled].filter(id=>id.startsWith(exchange+':')).length;
     if(!native||stop.aborted||!rows.length||pending>=6||now-(admittedAt.get(exchange)??-Infinity)<6000) return;
-    admittedAt.set(exchange,now);
-    const before=frameBucket(now,'5m');
     const catalogue=new Set(rows.map(row=>row.id));
     function schedule(id:string) {
       const hit=natrCache.get(id);
       if(!catalogue.has(id)||scheduled.has(id)||hit?.before===before&&(!hit.retryAt||hit.retryAt>now)) return;
       scheduled.add(id);
+      admittedAt.set(exchange,now);
       pending++;
       waiting.push({id,before});
     }
@@ -61,6 +72,7 @@ export function registerWatchlistRoutes(app:FastifyInstance,store:Store,adapters
       if(pending>=3) break;
       schedule(id);
     }
+    if(!market){pump();return;}
     let index=(nextSymbol.get(exchange)??0)%rows.length;
     for(let scanned=0;scanned<rows.length&&pending<6;scanned++) {
       schedule(rows[index].id);
@@ -85,11 +97,17 @@ export function registerWatchlistRoutes(app:FastifyInstance,store:Store,adapters
     if(!query.success) return reply.code(400).send({error:'Некорректный фильтр списка наблюдения'});
     const {exchange,priority}=query.data;
     const market=await store.watchlist(exchange);
-    requestNatr(exchange,market,priority);
-    return market.map(({id,symbol,exchange,priceChange24h,trades24h,volatility24h,turnover24h}):WatchlistRow=>({
-      id,symbol,exchange,turnover24h:turnover24h??null,priceChange24h:priceChange24h??null,trades24h:trades24h??null,
-      volatility24h:volatility24h??null,natr5m:natrCache.get(id)?.value??null,
-    }));
+    if(!reply.raw.destroyed)requestNatr(exchange,market,priority,query.data.natr==='market');
+    // At six rows per batch the opt-in market scan can take longer than
+    // one candle. Preserve its progress with the original close timestamp.
+    const now=Date.now();
+    const cutoff=query.data.natr==='market'?now-15*60_000:frameBucket(now,'5m');
+    return market.map(({id,symbol,exchange,priceChange24h,trades24h,volatility24h,turnover24h}):WatchlistRow=>{
+      const hit=natrCache.get(id);
+      const natr5m=hit&&hit.before>=cutoff&&hit.before<=now?hit.value:null;
+      return {id,symbol,exchange,turnover24h:turnover24h??null,priceChange24h:priceChange24h??null,trades24h:trades24h??null,
+        volatility24h:volatility24h??null,natr5m,natrAsOf:natr5m==null?undefined:hit?.before};
+    });
   });
 
   const oiCache=new Map<string,{expires:number;points:SharedRead<OiPoint[]>}>();

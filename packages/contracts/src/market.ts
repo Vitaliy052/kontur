@@ -40,6 +40,7 @@ export type Instrument = {
   trades24h?:number|null; volatility24h?:number|null;
 };
 export type WatchlistRow=Pick<Instrument,'id'|'exchange'|'symbol'|'turnover24h'>&{
+  natrAsOf?:number;
   priceChange24h:number|null;trades24h:number|null;volatility24h:number|null;natr5m:number|null;
 };
 export function dailyPriceRange(high?:string,low?:string) {

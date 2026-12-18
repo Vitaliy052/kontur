@@ -6,7 +6,8 @@ import {WebSocketServer,WebSocket} from 'ws';
 import {whileConnected} from './client-signal.ts';
 import {z} from 'zod';
 import {clientMessage} from '../../../../packages/contracts/src/wire.ts';
-import {chartFrames} from '../../../../packages/contracts/src/time.ts';
+import {chartFrames,frameMs} from '../../../../packages/contracts/src/time.ts';
+import type {ChartLayers,ChartMode} from '../../../../packages/contracts/src/wire.ts';
 import {instrumentSchema} from '../../../../packages/contracts/src/market.ts';
 import type {ChartFrame} from '../../../../packages/contracts/src/time.ts';
 import type {Bar,Exchange,SourceState} from '../../../../packages/contracts/src/market.ts';
@@ -26,7 +27,8 @@ export type SessionStore = {
 export type AppData = {
   bootstrap():Promise<Bootstrap>;
   chart(id:string,before?:number,limit?:number):Promise<Chart>;
-  chartArchive?(id:string,before:number|undefined,limit:number|undefined,view:{frame:ChartFrame;at?:number;panels:boolean;days?:number;signal?:AbortSignal}):Promise<Chart>;
+  chartArchive?(id:string,before:number|undefined,limit:number|undefined,view:{frame:ChartFrame;at?:number;panels:boolean;days?:number;signal?:AbortSignal;mode?:ChartMode}):Promise<Chart>;
+  chartLayers?(id:string,frame:ChartFrame,from:number,before:number,panels:boolean):Promise<ChartLayers>;
   chartCurrent?(id:string,frame:ChartFrame,signal:AbortSignal):Promise<{bars:Bar[];asOf:number}|null>;
   feed(afterSeq:number,limit:number):Promise<Signal[]>;
   feedCursor?():Promise<number>;
@@ -187,16 +189,29 @@ export function createApp(options:{origin:string;ownerHash:string;secureCookie:b
       } catch{/* The bounded exchange request is retried by the visible chart. */}
       return reply.code(503).send({error:'Свежие свечи временно недоступны'});
     });
+    if(data.chartLayers)app.get('/api/chart-layers',async(request,reply)=>{
+      const q=z.object({instrumentId:instrumentSchema,frame:z.enum(chartFrames),
+        from:z.coerce.number().int().nonnegative(),before:z.coerce.number().int().positive(),
+        panels:z.enum(['0','1']).default('1')}).strict().safeParse(request.query);
+      if(!q.success)return reply.code(400).send({error:'Некорректные параметры слоёв'});
+      const {instrumentId,frame,from,before,panels}=q.data;
+      if(before<=from||before>Date.now()+frameMs(frame)||before-from>Math.min(501*86400000,1500*frameMs(frame)))
+        return reply.code(400).send({error:'Некорректный диапазон слоёв'});
+      return data.chartLayers!(instrumentId,frame,from,before,panels==='1');
+    });
     app.get('/api/chart',async (request,reply) => {
       const q=z.object({instrumentId:instrumentSchema,
         before:z.coerce.number().int().positive().optional(),limit:z.coerce.number().int().min(1).max(1500).optional(),
         archive:z.literal('1').optional(),frame:z.enum(chartFrames).default('3m'),
+        mode:z.enum(['local','sync','mini']).optional(),
         days:z.coerce.number().int().min(1).max(501).optional(),
         at:z.coerce.number().int().positive().max(8_640_000_000_000_000).optional(),panels:z.enum(['0','1']).default('1')}).safeParse(request.query);
       if(!q.success) return reply.code(400).send({error:'Некорректные параметры графика'});
-      const {instrumentId,before,limit,archive,frame,at,panels,days}=q.data;
+      const {instrumentId,before,limit,archive,frame,at,panels,days,mode}=q.data;
+      if(mode&&(archive!=='1'||!data.chartArchive||mode==='mini'&&(frame!=='5m'||!limit||limit>68||before||at)))
+        return reply.code(400).send({error:'Некорректный режим загрузки'});
       if(archive==='1'&&data.chartArchive) {
-        return whileConnected(reply,signal=>data.chartArchive!(instrumentId,before,limit,{frame,at,panels:panels==='1',...(days===undefined?{}:{days}),signal}));
+        return whileConnected(reply,signal=>data.chartArchive!(instrumentId,before,limit,{frame,at,panels:panels==='1',...(mode?{mode}:{}),...(days===undefined?{}:{days}),signal}));
       }
       if(frame!=='3m'||at!==undefined||days!==undefined||(limit??0)>500) return reply.code(400).send({error:'Выбери архивный режим для этого запроса'});
       return data.chart(instrumentId,before,limit);

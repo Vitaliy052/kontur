@@ -15,6 +15,7 @@ import {useChartVisibility,loadVisibleChart,retryDelay} from './chart-loading.ts
 import {useChartHistory} from './use-chart-history.ts';
 import {useChartFallback,useFallbackBars,useInstrumentQuote} from './use-chart-fallback.tsx';
 import {useOiArchive} from './use-oi-archive.ts';
+import {useChartLayers} from './use-chart-layers.ts';
 import {fetchRecentChart,readRecentChart} from './recent-chart.ts';
 import {CardMetrics} from '../screener/CardMetrics.tsx';
 import {CopyTicker} from '../../components/CopyTicker.tsx';
@@ -152,18 +153,20 @@ export function InstrumentPanel({id,onOpenExpanded,tradeAt,chart,signal,revision
     [at,pages,liveBars,context?.bars,frame]);
   const asOf=Math.max(pages?.history?.asOf??0,native?.chart?.history?.asOf??0);
   const bars=useFallbackBars(mergedBars,frame,fallback.bars,quoteFeed.quote,asOf);
-  const backfill=useOiArchive(id,frame,visible?bars[0]?.openAt:undefined,at);
+  const layers=useChartLayers(id,frame,at,bars,true,visible&&!!pages?.deferred);
   const liveOi=historical||frame==='3m'?undefined:chart?.oi;
-  const oi=useMemo(()=>mergeChartOi(backfill,mergeChartOi(mergeChartOi(pages?.oi,current?.oi),liveOi))
-    .filter(point=>at===undefined||point.time<=at),[backfill,pages?.oi,current?.oi,liveOi,at]);
-  const gaps=useMemo(()=>[...new Map([...(pages?.gaps??[]),...(current?.gaps??[])].map(gap=>[gap.startAt+':'+gap.endAt,gap])).values()],[pages?.gaps,current?.gaps]);
+  const localOi=useMemo(()=>mergeChartOi(mergeChartOi(pages?.oi,current?.oi),mergeChartOi(layers.data?.oi,liveOi)),
+    [pages?.oi,current?.oi,layers.data?.oi,liveOi]);
+  const backfill=useOiArchive(id,frame,visible&&pages&&(!pages.deferred||layers.ready)?bars[0]?.openAt:undefined,at,localOi);
+  const oi=useMemo(()=>mergeChartOi(backfill,localOi).filter(point=>at===undefined||point.time<=at),[backfill,localOi,at]);
+  const gaps=useMemo(()=>[...new Map([...(pages?.gaps??[]),...(current?.gaps??[]),...(layers.data?.gaps??[])].map(gap=>[gap.startAt+':'+gap.endAt,gap])).values()],[pages?.gaps,current?.gaps,layers.data?.gaps]);
   const nextBefore=(archive?.scope===scope?archive.bridge?.before:undefined)??pages?.history?.nextBefore;
   const markers=useMemo(()=>{
     if(!showSignalMarkers)return noMarkers;
     if(historical)return signal?[signal]:noMarkers;
-    return [...chart?.signals??[],...current?.signals??[],...pages?.signals??[]]
+    return [...chart?.signals??[],...current?.signals??[],...pages?.signals??[],...layers.data?.signals??[]]
       .filter(item=>!hiddenRules?.has(item.ruleId));
-  },[showSignalMarkers,historical,signal,chart?.signals,current?.signals,pages?.signals,hiddenRules]);
+  },[showSignalMarkers,historical,signal,chart?.signals,current?.signals,pages?.signals,layers.data?.signals,hiddenRules]);
   const earlier=nextBefore==null||retry?undefined:()=>void loadHistory(nextBefore);
   const ready=!!pages||mergedBars.length>0;
   const ticker=id.split(':')[2];
@@ -201,7 +204,9 @@ export function InstrumentPanel({id,onOpenExpanded,tradeAt,chart,signal,revision
       oi={oi}/>:<div ref={observe} className="chart expanded chart-placeholder" role="status">
       {retry?(loadingHistory?'Повторяю запрос…':'История временно недоступна. Повторю через '+retryDelay(retry.failures)/1000+' с'):ready?'Свечей пока нет':status||'Загружаю свечи…'}
     </div>}
-    <div className="panel-legend"><span>Объём · USDT</span><span>{oi.length?'OI · последний замер свечи':'OI · нет замеров'}</span></div>
+    {layers.failed&&pages?.deferred&&<p role="status" className="subtle">Не удалось обновить метки и данные панелей. Повторю автоматически.</p>}
+    <div className="panel-legend"><span>Объём · USDT</span><span>{oi.length?'OI · последний замер свечи':
+      layers.failed?'OI · временно недоступен':pages?.deferred&&!layers.ready?'OI · загружаю…':'OI · нет замеров'}</span></div>
     {gaps.length ? <details className="chart-help"><summary>Пробелы в данных · {gaps.length}</summary>
       <ul>{gaps.map(gap=><li key={gap.startAt+':'+gap.endAt}>
         {gapTime.format(gap.startAt)}–{gapTime.format(gap.endAt)} МСК · {gap.reason}

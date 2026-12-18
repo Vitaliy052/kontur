@@ -12,12 +12,22 @@ it('fills a day from the exchange when the local database has only 200 closed ba
   const live=make(current,'partial',false);
   const page=vi.fn(async(before:number,limit:number)=>Array.from({length:limit},(_,i)=>make(before-(limit-i)*intervalMs)));
   const result=await loadChartPage([...cached,live],{now,limit:500,days:30,page});
-  expect(page).toHaveBeenCalledWith(current,499);
+  expect(page).toHaveBeenCalledExactlyOnceWith(current-200*intervalMs,299);
   expect(result.bars).toHaveLength(500);
   expect(result.bars.at(-1)).toEqual(live);
   expect(result.history.nextBefore).toBe(current-499*intervalMs);
   const prior=await loadChartPage([],{now,before:result.history.nextBefore!,limit:500,days:30,page});
   expect(prior.bars.at(-1)?.openAt).toBe(result.bars[0].openAt-intervalMs);
+});
+it('fetches only the missing internal slots, latest first, without erasing confirmed prices',async()=>{
+  const rows=Array.from({length:250},(_,i)=>make(current-(250-i)*intervalMs));
+  const page=vi.fn(async(before:number,limit:number)=>rows.filter(b=>b.openAt>=before-limit*intervalMs&&b.openAt<before));
+  const {bars}=await loadChartPage(rows.filter((_,i)=>![13,14,220].includes(i)),{now,before:current,limit:250,days:30,page});
+  expect(page.mock.calls).toEqual([[rows[221].openAt,1],[rows[15].openAt,2]]);
+  expect(bars).toEqual(rows);
+  page.mockClear();
+  await loadChartPage(rows.filter((_,i)=>i%2===0),{now,before:current,limit:250,days:30,page});
+  expect(page.mock.calls.length).toBeLessThanOrEqual(3);
 });
 it('avoids REST for complete local pages and stops at the thirty-day boundary',async()=>{
   const floor=current-14400*intervalMs;

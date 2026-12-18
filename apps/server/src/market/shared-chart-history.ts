@@ -4,6 +4,7 @@ import {frameBucket,frameMs,type ChartFrame} from '../../../../packages/contract
 import type {NativeChartSource} from './chart-history.ts';
 import {TemporaryRestError} from '../exchanges/rest.ts';
 import {setTimeout as sleep} from 'node:timers/promises';
+import {missingRanges} from './chart-ranges.ts';
 
 type Slot={bar?:Bar;received:number;checked:number;bucket:number;bytes:number;unknown?:boolean;used:number};
 type Flight={from:number;to:number;work:Promise<void>;controller:AbortController;readers:number;promote?:()=>void};
@@ -43,6 +44,16 @@ export class SharedChartHistory {
       for(const [at,v] of s.slots)if(at>=from&&at<to)this.bytes-=v.bytes;
       this.series.set(key,{...s,slots,flights:new Set(),valid:true});
     }
+  }
+  peek(id:string,before:number,limit:number,frame:ChartFrame){
+    const s=this.series.get(id+'|trade|'+frame),bars:Bar[]=[];
+    if(!s)return bars;
+    const step=frameMs(frame),end=frameBucket(before,frame);
+    for(let t=Math.max(0,end-limit*step);t<end;t+=step){
+      const bar=s.slots.get(t)?.bar;
+      if(bar)bars.push({...bar});
+    }
+    return bars;
   }
   asOf(id:string,before:number,limit:number,frame:ChartFrame) {
     const s=this.series.get(id+'|trade|'+frame),from=before-limit*frameMs(frame);
@@ -96,9 +107,8 @@ export class SharedChartHistory {
       if(!missing.length)this.counters.hits++;
       else this.network?.signal.throwIfAborted();
       const tasks:Flight[]=[];
-      for(let i=0;i<missing.length;) {
-        const start=missing[i];let end=start+step;i++;
-        while(i<missing.length&&missing[i]===end&&(end-start)/step<500){end+=step;i++;}
+      const requested=new Set(missing);
+      for(const {start,end} of missingRanges(missing,step)) {
         const count=(end-start)/step,series=s;
         const flight:Flight={from:start,to:end,work:Promise.resolve(),controller:new AbortController(),readers:0};
         const stop=this.network?AbortSignal.any([flight.controller.signal,this.network.signal]):flight.controller.signal;
@@ -183,6 +193,7 @@ export class SharedChartHistory {
           const sourceBytes=Buffer.byteLength(JSON.stringify(batch));
           this.counters.sourceBytes+=sourceBytes;metrics.bars+=batch.length;metrics.bytes+=sourceBytes;
           for(let at=start;at<end;at+=step) {
+            if(!requested.has(at))continue;
             const old=series.slots.get(at),bar=incoming.get(at);
             // Successful omissions have finite negative freshness, never permanent coverage.
             const preferred=bar?preferChartBar(old?.bar,bar):old?.bar;

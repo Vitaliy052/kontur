@@ -2,7 +2,7 @@ import {frameBucket,type ChartFrame} from '../../../../../packages/contracts/src
 import type {Chart} from '../../../../../packages/contracts/src/wire.ts';
 import {fetchChartArchive} from './chart-data.ts';
 
-// The rail still requests 180 bars. Dashboard windows use their actual depth.
+// Default for callers without an explicit depth.
 export const recentChartDepth=180;
 type Entry={chart:Chart;loadedAt:number;size:number};
 const cache=new Map<string,Entry>();

@@ -30,6 +30,27 @@ for(const venue of ['binance','bybit']) for(const frame of ['1m','3m','5m','15m'
 import {Engine} from '../../apps/server/src/market/engine.ts';
 import type {Store} from '../../apps/server/src/storage/store.ts';
 import {profile} from '../../packages/contracts/src/profile.ts';
+it('returns prices without reading markers, gaps or OI and serves cached native candles without REST',async()=>{
+ const {sharedNativeRequests}=await import('../../apps/server/src/market/chart-history.ts');
+ const id='bybit:usdt-perp:ETHUSDT',step=frameMs('5m');
+ const markers=()=>{throw Error('slow markers');};
+ const store={chartInstrument:async()=>({status:'trading'}),markers,loadChartPanels:markers,gaps:markers} as unknown as Store;
+ const engine=new Engine(store,{version:1,effectiveAt:0,value:profile},{publishBar(){},publishSignal(){},publishStatus(){}});
+ let calls=0;
+ const native=sharedNativeRequests(async(_id,before,limit)=>{
+   calls++;return Array.from({length:limit},(_,i)=>bar(before-(limit-i)*step));
+ });
+ try{
+   const view={days:30,frame:'5m' as const,native};
+   expect((await engine.chart(id,undefined,50,{...view,mode:'local'})).bars).toHaveLength(0);
+   expect(calls).toBe(0);
+   const fresh=await engine.chart(id,undefined,50,{...view,mode:'sync'});
+   expect(fresh.bars).toHaveLength(50);
+   expect(fresh.deferred).toBe(true);
+   expect((await engine.chart(id,undefined,50,{...view,mode:'local'})).bars).toEqual(fresh.bars);
+   expect(calls).toBe(1);
+ }finally{engine.clearOutput();}
+});
 for(const venue of ['binance','bybit']) for(const frame of ['1m','3m','5m','15m'] as ChartFrame[]) {
  it(`${venue} ${frame}: Engine.chart repairs a stale local window using native history, and retains honest emptiness on REST failure`,async()=>{
   const now=frameBucket(Date.now(),frame),step=frameMs(frame),id=`${venue}:usdt-perp:ANYUSDT`;

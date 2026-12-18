@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('Start', 'Status', 'Stop')]
+    [ValidateSet('Start', 'Status', 'Stop', 'Migrate')]
     [string]$Action = 'Start'
 )
 
@@ -86,16 +86,18 @@ try {
     }
 
     if (Get-LocalApp) {
+        if ($Action -eq 'Migrate') { throw 'Перед миграцией останови локальный скринер.' }
         if (Test-LocalHealth) { Write-Output "Контур уже работает. $origin"; return }
         throw 'Процесс «Контур» запущен, но /health не отвечает. См. .pg/kontur-app.err.log.'
     }
     if (Test-LocalHealth) { throw "Адрес $origin уже занят другим экземпляром." }
-    if (-not (Test-Path -LiteralPath 'apps/web/dist/index.html')) { throw 'Собери интерфейс командой pnpm build.' }
+    if ($Action -eq 'Start' -and -not (Test-Path -LiteralPath 'apps/web/dist/index.html')) { throw 'Собери интерфейс командой pnpm build.' }
 
     if (-not (Test-Path -LiteralPath $envFile)) {
         if (Test-Path -LiteralPath (Join-Path $cluster 'PG_VERSION')) {
             throw 'Для существующей локальной БД нужен прежний .env. Проверь конфигурацию перед запуском.'
         }
+        if ($Action -ne 'Migrate') { throw 'Для первой установки требуется явный запуск с -Action Migrate.' }
         $dbSecret = & $node -p "require('node:crypto').randomBytes(24).toString('hex')"
         $ownerSecret = & $node -p "require('node:crypto').randomBytes(24).toString('base64url')"
         $ownerHash = $ownerSecret | & $node 'apps/server/src/auth/hash.ts'
@@ -170,8 +172,12 @@ try {
 '@ | & $node --env-file=.env --input-type=module -
     if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL не отвечает. См. .pg/kontur-db.err.log.' }
 
-    & $node --env-file=.env apps/server/src/storage/migrate.ts
-    if ($LASTEXITCODE -ne 0) { throw 'Миграции не применены' }
+    if ($Action -eq 'Migrate') {
+        & $node --env-file=.env apps/server/src/storage/migrate.ts
+        if ($LASTEXITCODE -ne 0) { throw 'Миграции не применены' }
+        Write-Output 'Миграции применены. Скринер не запускался.'
+        return
+    }
     $appStart = @{
         FilePath=$node; ArgumentList=@('--env-file=.env', 'apps/server/src/main.ts'); WorkingDirectory=$root; WindowStyle='Hidden'; PassThru=$true
         RedirectStandardOutput=(Join-Path $local 'kontur-app.out.log'); RedirectStandardError=(Join-Path $local 'kontur-app.err.log')

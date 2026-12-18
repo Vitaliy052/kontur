@@ -19,6 +19,7 @@ import {InstrumentPlots} from '../chart/InstrumentPlots.tsx';
 import {CardMetrics} from '../screener/CardMetrics.tsx';
 import {attentionFields,attentionKey,isAttentionDim,readAttention,validAttentionThreshold} from './watchlist-attention.ts';
 import './watchlist.css';
+import {NatrCoverage} from './NatrCoverage.tsx';
 
 const columns=[
   ['symbol','Монета','Сортировать по тикеру'],
@@ -52,6 +53,7 @@ export function Watchlist({selected,onSelect,charts,onOpen,initialDepth}:{
     attentionFields.map(({key})=>[key,String(attention.thresholds[key])])));
   const marked=useMemo(()=>new Set(favorites),[favorites]);
   const [onlyFavorites,setOnlyFavorites]=useState(false);
+  const [market,setMarket]=useState(false);
   const [sort,setSort]=useState<{column:Column;asc:boolean}>(()=>({column:marked.has(selected)?'favorites':'natr5m',asc:false}));
   const [minimum,setMinimum]=useState<Partial<Record<(typeof metrics)[number],string>>>({});
   const [error,setError]=useState('');
@@ -102,8 +104,7 @@ export function Watchlist({selected,onSelect,charts,onOpen,initialDepth}:{
       return direction*(typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y)));
     });
   },[candidates,sort,minimum.natr5m,marked]);
-  const uncalculated=minimum.natr5m?candidates.filter(row=>row.natr5m===null).slice(0,5):[];
-  priority.current=[...new Set([selected,...visible.slice(offset,offset+16).map(row=>row.id),...uncalculated.map(row=>row.id)]
+  priority.current=[...new Set([selected,...visible.slice(offset,offset+16).map(row=>row.id)]
     .filter(Boolean))].slice(0,18);
   useVisibleEffect(()=>{
     if(!active)return;
@@ -111,7 +112,7 @@ export function Watchlist({selected,onSelect,charts,onOpen,initialDepth}:{
     let timer:ReturnType<typeof setTimeout>;
     async function load() {
       try{
-        const params=new URLSearchParams({exchange,priority:priority.current.join(',')});
+        const params=new URLSearchParams({exchange,priority:priority.current.join(','),natr:market?'market':'visible'});
         const rows=await api<WatchlistRow[]>('watchlist?'+params,{signal:controller.signal});
         if(!controller.signal.aborted) {setSnapshot({exchange,rows});setError('');}
       }catch(error){
@@ -122,7 +123,7 @@ export function Watchlist({selected,onSelect,charts,onOpen,initialDepth}:{
     }
     void load();
     return ()=>{controller.abort();clearTimeout(timer);};
-  },[exchange,active]);
+  },[exchange,active,market]);
   useEffect(()=>{
     if(!current&&visible.length) onSelect(visible[0].id);
   },[current,visible,onSelect]);
@@ -167,7 +168,7 @@ export function Watchlist({selected,onSelect,charts,onOpen,initialDepth}:{
       <header><h2>Список наблюдения</h2>
         <div className="watch-sidebar-actions"><div className="segment watch-exchanges" role="group" aria-label="Биржа списка наблюдения">
           {exchanges.map(venue=><button type="button" key={venue} aria-pressed={exchange===venue}
-            onClick={()=>{setExchange(venue);scrollTop();}}>{exchangeNames[venue]}</button>)}
+            onClick={()=>{setMarket(false);setExchange(venue);scrollTop();}}>{exchangeNames[venue]}</button>)}
         </div><button type="button" className="watch-settings-toggle" aria-label="Настройки списка наблюдения"
           data-tooltip="Настройки списка наблюдения" popoverTarget={settingsId} aria-expanded={settingsOpen}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m9 3-.7 2.4-2.1 1L4 6l-2 3.5 1.8 1.7v2L2 15l2 3.5 2.2-.4 2.1 1L9 21h4l.7-2 2.1-1 2.2.4 2-3.5-1.8-1.7v-2L20 9.5 18 6l-2.2.4-2.1-1L13 3Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round"/><circle cx="11" cy="12" r="3" stroke="currentColor" strokeWidth="1.5"/></svg>
@@ -212,6 +213,7 @@ export function Watchlist({selected,onSelect,charts,onOpen,initialDepth}:{
         }}/>
         <button aria-pressed={onlyFavorites} onClick={()=>{setOnlyFavorites(!onlyFavorites);scrollTop();}}>Избранное</button>
       </div>
+      <NatrCoverage rows={rows} market={market} onMarket={setMarket}/>
       {error&&<p className="error watch-error" role="alert">{error}</p>}
       <div className="watch-table-scroll" ref={list} onScroll={event=>setOffset(Math.floor(event.currentTarget.scrollTop/34))}>
         <table className="watch-table">
@@ -240,7 +242,8 @@ export function Watchlist({selected,onSelect,charts,onOpen,initialDepth}:{
             <td className={isAttentionDim(attention,'trades24h',row.trades24h)?'attention-dim':''}
               data-tooltip={row.trades24h==null?'Биржа не передала число сделок':undefined}>{row.trades24h==null?'—':compact.format(row.trades24h)}</td>
             <td className={isAttentionDim(attention,'volatility24h',row.volatility24h)?'attention-dim':''}>{percent(row.volatility24h)}</td>
-            <td className={isAttentionDim(attention,'natr5m',row.natr5m)?'attention-dim':''}>{percent(row.natr5m)}</td>
+            <td title={row.natrAsOf?'Закрытие свечи · '+new Date(row.natrAsOf).toLocaleTimeString('ru-RU'):undefined}
+              className={isAttentionDim(attention,'natr5m',row.natr5m)?'attention-dim':''}>{percent(row.natr5m)}</td>
           </tr>)}</tbody>
         </table>
         {visible.length>limit&&<button type="button" className="watch-more" onClick={()=>{

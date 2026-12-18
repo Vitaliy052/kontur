@@ -75,6 +75,59 @@ it('requests coarser real OI snapshots for a wider chart and preserves the exclu
   }finally{await app.close();}
 });
 
+it('keeps catalogue reads local and limits NATR to explicit visible ids unless the market scan is enabled',async()=>{
+  const app=Fastify(),adapter={} as Adapter;
+  const rows=Array.from({length:510},(_,i)=>({id:instrumentId('binance','COIN'+i+'USDT'),exchange:'binance'}));
+  const store={watchlist:async()=>rows} as unknown as Store;
+  const load=vi.fn(async()=>[]);
+  registerWatchlistRoutes(app,store,{binance:adapter,bybit:adapter},new AbortController().signal,load);
+  try{
+    await app.inject('/api/watchlist?exchange=binance');
+    expect(load).not.toHaveBeenCalled();
+    await app.inject('/api/watchlist?exchange=binance&priority='+rows[417].id);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(load).toHaveBeenCalledWith(rows[417].id,expect.any(Number),96,'5m',expect.any(AbortSignal),{background:true});
+  }finally{await app.close();}
+});
+it('serves NATR from a covered window and advances the market scan in bounded batches',async()=>{
+  const app=Fastify(),adapter={} as Adapter;
+  const rows=Array.from({length:510},(_,i)=>({id:instrumentId('binance','COIN'+i+'USDT'),exchange:'binance'}));
+  const store={watchlist:async()=>rows} as unknown as Store;
+  const load=Object.assign(vi.fn(async()=>[]),{peek:(key:string,before:number)=>
+    key!==rows[0].id?[]:Array.from({length:96},(_,i):Bar=>({openAt:before-(96-i)*300_000,
+      open:'100',high:'101',low:'99',close:'100',turnover:'1',final:true,quality:'complete',revision:0}))});
+  registerWatchlistRoutes(app,store,{binance:adapter,bybit:adapter},new AbortController().signal,load);
+  try{
+    const url='/api/watchlist?exchange=binance';
+    const [cached]=(await app.inject(url+'&priority='+rows[0].id)).json();
+    expect(cached.natr5m).toBeCloseTo(2);
+    expect(cached.natrAsOf).toBeGreaterThan(0);
+    expect(load).not.toHaveBeenCalled();
+    await app.inject(url+'&natr=market');
+    await app.inject(url+'&natr=market');
+    expect(load).toHaveBeenCalledTimes(6);
+  }finally{await app.close();}
+});
+it('keeps scan progress over a 5m boundary, exposes its age and expires old results',async()=>{
+  const app=Fastify(),adapter={} as Adapter;
+  const id=instrumentId('binance','ETHUSDT');
+  const store={watchlist:async()=>[{id,exchange:'binance'}]} as unknown as Store;
+  const now=Date.UTC(2026,11,18,12,0,10);
+  const clock=vi.spyOn(Date,'now').mockReturnValue(now);
+  registerWatchlistRoutes(app,store,{binance:adapter,bybit:adapter},new AbortController().signal,async(_key,before)=>
+    Array.from({length:96},(_,i):Bar=>({openAt:before-(96-i)*300_000,open:'100',high:'101',low:'99',close:'100',
+      turnover:'1',final:true,quality:'complete',revision:0})));
+  const url='/api/watchlist?exchange=binance&natr=market';
+  try{
+    await app.inject(url);
+    clock.mockReturnValue(now+300_000);
+    const [row]=(await app.inject(url)).json();
+    expect(row.natr5m).toBeCloseTo(2);
+    expect(row.natrAsOf).toBe(now-10_000);
+    clock.mockReturnValue(now+21*60_000);
+    expect((await app.inject(url)).json()[0].natr5m).toBeNull();
+  }finally{clock.mockRestore();await app.close();}
+});
 it('calculates NATR for both exchanges when their watchlists are requested together',async()=>{
   const app=Fastify();
   const stop=new AbortController();
@@ -90,8 +143,8 @@ it('calculates NATR for both exchanges when their watchlists are requested toget
       turnover:'1',final:true,quality:'complete',revision:0}));
   });
   try{
-    await app.inject('/api/watchlist?exchange=binance');
-    await app.inject('/api/watchlist?exchange=bybit');
+    await app.inject('/api/watchlist?exchange=binance&natr=market');
+    await app.inject('/api/watchlist?exchange=bybit&natr=market');
     release();
     const binance=await app.inject('/api/watchlist?exchange=binance');
     const bybit=await app.inject('/api/watchlist?exchange=bybit');

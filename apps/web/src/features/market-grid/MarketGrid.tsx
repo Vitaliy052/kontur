@@ -12,6 +12,7 @@ import {MetricHint} from '../screener/CardMetrics.tsx';
 import {CopyTicker} from '../../components/CopyTicker.tsx';
 import {ChartPages} from '../chart/ChartPages.tsx';
 import './market-grid.css';
+import {NatrCoverage} from '../watchlist/NatrCoverage.tsx';
 const decimal=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
 const signed=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2,signDisplay:'exceptZero'});
 const compact=new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:2});
@@ -37,6 +38,7 @@ export function MarketGrid({rail,railToggle,market,charts,onOpen,onOpenExpanded,
       </div>
     </div>
     {failed.length>0&&<p className="error" role="status">Не удалось обновить данные · {failed.join(', ')}</p>}
+    {ranking==='natr'&&<NatrCoverage rows={market.roster} market={market.scan} onMarket={market.setScan}/>}
     <div className="board-body">{rail}
     {leaders.length>0?<div className="market-grid-plots" ref={market.layout.ref} style={market.layout.style}>{leaders.map(row=>{
       const exchange=exchangeNames[row.exchange];
@@ -64,7 +66,7 @@ export function MarketGrid({rail,railToggle,market,charts,onOpen,onOpenExpanded,
       </article>;
     })}</div>:<div className="empty market-grid-empty" role="status">
       {pending?'Загружаю рынок…':failed.length&&!total?'Данные рынка временно недоступны':
-        ranking==='natr'&&total?'Рассчитываю NATR по закрытым свечам…':'По этому критерию пока нет инструментов'}
+        ranking==='natr'&&total?(market.scan?'Рассчитываю NATR по закрытым свечам…':'Нет рассчитанных монет. Для загрузки свечей включите «Весь рынок».'):'По этому критерию пока нет инструментов'}
     </div>}
     </div>
     {leaders.length>0&&<ChartPages label="Страницы сетки" page={page} pageCount={pageCount} onChange={market.changePage}/>}

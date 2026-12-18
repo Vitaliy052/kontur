@@ -12,9 +12,10 @@ import {useChartVisibility,retryDelay} from './chart-loading.ts';
 import {useChartHistory} from './use-chart-history.ts';
 import {useChartFallback,useFallbackBars,useInstrumentQuote} from './use-chart-fallback.tsx';
 import {useOiArchive} from './use-oi-archive.ts';
+import {useChartLayers} from './use-chart-layers.ts';
 
 const empty:Bar[]=[];
-type History={bars:Bar[];oi:ChartOiPoint[];signals:Signal[];nextBefore:number|null};
+type History={bars:Bar[];oi:ChartOiPoint[];signals:Signal[];nextBefore:number|null;deferred?:boolean};
 
 type ScreenerChartProps={
   id:string;chart?:Chart;signals?:Signal[];recent?:Signal[];hiddenRules?:ReadonlySet<RuleId>;frame?:ChartFrame;withOi?:boolean;overview?:boolean;
@@ -48,11 +49,15 @@ function ScopedScreenerChart({id,chart,signals,recent,hiddenRules,frame='3m',wit
   },[frame,fetched,snapshot,at,initial?.chart]);
   const archived=useMemo(()=>history?.bars.length?mergeChartBars(history.bars,current):current,[history?.bars,current]);
   const bars=useFallbackBars(archived,frame,fallback.bars,at===undefined?quoteFeed.quote:undefined,initial?.chart?.history?.asOf);
-  const backfill=useOiArchive(id,frame,visible&&withOi?bars[0]?.openAt:undefined,at);
+  const deferred=initial?.chart?.deferred||history?.deferred;
+  const layers=useChartLayers(id,frame,at,bars,withOi,!!(deferred&&visible&&(withOi||showSignalMarkers)));
   const liveOi=at===undefined&&chart?.instrumentId===id?chart.oi:undefined;
-  const oi=useMemo(()=>withOi?mergeChartOi(backfill,
-    mergeChartOi(mergeChartOi(history?.oi,initial?.chart?.oi),liveOi)).filter(p=>at===undefined||p.time<=at):undefined,
-    [withOi,backfill,history?.oi,initial?.chart?.oi,liveOi,at]);
+  const localOi=useMemo(()=>mergeChartOi(mergeChartOi(history?.oi,initial?.chart?.oi),mergeChartOi(layers.data?.oi,liveOi)),
+    [history?.oi,initial?.chart?.oi,layers.data?.oi,liveOi]);
+  const oiReady=deferred?layers.ready:!needsHistory||!!initial?.chart||initial?.unavailable;
+  const backfill=useOiArchive(id,frame,visible&&withOi&&oiReady?bars[0]?.openAt:undefined,at,localOi);
+  const oi=useMemo(()=>withOi?mergeChartOi(backfill,localOi).filter(p=>at===undefined||p.time<=at):undefined,
+    [withOi,backfill,localOi,at]);
   const before=history?history.nextBefore:current[0]?.openAt;
   const markers=useMemo(()=>{
     if(!showSignalMarkers)return [];
@@ -61,9 +66,9 @@ function ScopedScreenerChart({id,chart,signals,recent,hiddenRules,frame='3m',wit
       const combined=[...chart?.signals??[],...recent.filter(item=>item.instrumentId===id)];
       overlay=[...new Map(combined.map(item=>[item.id,item])).values()];
     }
-    return [...history?.signals??[],...initial?.chart?.signals??[],...overlay??[]]
+    return [...history?.signals??[],...initial?.chart?.signals??[],...layers.data?.signals??[],...overlay??[]]
       .filter(signal=>!hiddenRules?.has(signal.ruleId)&&(at===undefined||signal.marketAt<=at));
-  },[showSignalMarkers,history?.signals,initial?.chart?.signals,signals,recent,chart?.signals,id,hiddenRules,at]);
+  },[showSignalMarkers,history?.signals,initial?.chart?.signals,layers.data?.signals,signals,recent,chart?.signals,id,hiddenRules,at]);
 
   async function loadEarlier() {
     if(!visible||before==null||request.current||Date.now()<retryAfter.current) return;
@@ -82,6 +87,7 @@ function ScopedScreenerChart({id,chart,signals,recent,hiddenRules,frame='3m',wit
         oi:withOi?mergeChartOi(page.oi,prior?.oi):[],
         signals:[...page.signals,...prior?.signals??[]],
         nextBefore:page.history?.nextBefore??null,
+        deferred:page.deferred,
       }));
     }catch{
       if(!controller.signal.aborted)retryAfter.current=Date.now()+retryDelay(++failures.current);

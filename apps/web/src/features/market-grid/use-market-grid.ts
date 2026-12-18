@@ -1,7 +1,7 @@
 import {exchanges,exchangeNames} from '../../../../../packages/contracts/src/exchanges.ts';
 import {useVisibleEffect} from '../../visible-effect.ts';
 import {storage} from '../../storage.ts';
-import {useEffect,useMemo,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import type {Exchange,WatchlistRow} from '../../../../../packages/contracts/src/market.ts';
 import {chartFrames} from '../../../../../packages/contracts/src/time.ts';
 import type {ChartFrame} from '../../../../../packages/contracts/src/time.ts';
@@ -23,6 +23,10 @@ type Snapshot={rows?:WatchlistRow[];at?:number;failed?:boolean};
 
 export function useMarketGrid(active:boolean,venue:Venue,initialDepth:number,railOpen=false) {
   const [ranking,setRanking]=useState<Ranking>('gain');
+  const [scanVenue,setScanVenue]=useState<Venue>();
+  const scan=active&&ranking==='natr'&&scanVenue===venue;
+  const visible=useRef<string[]>([]);
+  useEffect(()=>{if(!active||ranking!=='natr'||scanVenue!==venue)setScanVenue(undefined);},[active,ranking,scanVenue,venue]);
   const [page,setPage]=useState(1);
   const layout=useChartGridLayout(9);
   useEffect(()=>setPage(1),[layout.capacity]);
@@ -40,7 +44,10 @@ export function useMarketGrid(active:boolean,venue:Venue,initialDepth:number,rai
     async function refresh() {
       await Promise.all((source==='all'?exchanges:[source]).map(async exchange=>{
         try{
-          const rows=await api<WatchlistRow[]>('watchlist?exchange='+exchange,{signal:controller.signal});
+          const shown=active&&(venue==='all'||exchange===venue);
+          const priority=shown?visible.current.filter(id=>id.startsWith(exchange+':')).join(','):'';
+          const params=new URLSearchParams({exchange,priority,natr:shown&&scan?'market':'visible'});
+          const rows=await api<WatchlistRow[]>('watchlist?'+params,{signal:controller.signal});
           if(!controller.signal.aborted) setSnapshots(prev=>({...prev,[exchange]:{rows,at:Date.now()}}));
         }catch{
           if(!controller.signal.aborted) setSnapshots(prev=>({...prev,[exchange]:{...prev[exchange],failed:true}}));
@@ -50,7 +57,7 @@ export function useMarketGrid(active:boolean,venue:Venue,initialDepth:number,rai
     }
     void refresh();
     return ()=>{controller.abort();clearTimeout(timer);};
-  },[active,railOpen,source,interval]);
+  },[active,railOpen,source,interval,venue,scan]);
   const catalog=useMemo(()=>railOpen?exchanges.flatMap(exchange=>snapshots[exchange]?.rows??[]):[],[railOpen,snapshots]);
   const catalogLoading=exchanges.some(exchange=>!snapshots[exchange]);
   const catalogFailed=exchanges.some(exchange=>snapshots[exchange]?.failed);
@@ -76,13 +83,14 @@ export function useMarketGrid(active:boolean,venue:Venue,initialDepth:number,rai
   const pageCount=Math.max(1,Math.ceil(ranked.length/layout.capacity));
   const currentPage=Math.min(page,pageCount);
   const leaders=ranked.slice((currentPage-1)*layout.capacity,currentPage*layout.capacity);
+  visible.current=leaders.map(row=>row.id);
   useEffect(()=>setPage(previous=>Math.min(previous,pageCount)),[pageCount]);
   const dates=selected.flatMap(exchange=>snapshots[exchange]?.at??[]);
   const updatedAt=dates.length>0?Math.min(...dates):undefined;
   const pending=selected.some(exchange=>!snapshots[exchange]);
   const failed=selected.filter(exchange=>snapshots[exchange]?.failed).map(exchange=>exchangeNames[exchange]);
   return {catalog,catalogLoading,catalogFailed,venue,ranking,frame,page:currentPage,pageCount,leaders,pending,failed,updatedAt,natrCount,total:roster.length,
-    chartZoom,layout,
+    chartZoom,layout,roster,scan,setScan:(enabled:boolean)=>setScanVenue(enabled?venue:undefined),
     changeRanking:(next:Ranking)=>{
       if(next===ranking) return;
       setRanking(next);

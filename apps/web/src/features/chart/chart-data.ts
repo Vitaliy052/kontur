@@ -1,6 +1,6 @@
 import type {PriceFormatBuiltIn,UTCTimestamp} from 'lightweight-charts';
 import type {Bar} from '../../../../../packages/contracts/src/market.ts';
-import type {Chart,ChartOiPoint,LiqPoint,Signal} from '../../../../../packages/contracts/src/wire.ts';
+import type {Chart,ChartMode,ChartOiPoint,LiqPoint,Signal} from '../../../../../packages/contracts/src/wire.ts';
 import {frameBucket,frameMs} from '../../../../../packages/contracts/src/time.ts';
 import type {ChartFrame} from '../../../../../packages/contracts/src/time.ts';
 import {api} from '../../api.ts';
@@ -11,8 +11,8 @@ export function chartArchiveDays(frame:ChartFrame,depth:number) {
   return days>30?days:undefined;
 }
 
-export function fetchChartArchive(id:string,before?:number,signal?:AbortSignal,frame:ChartFrame='3m',at?:number,limit=500,panels=true,days?:number) {
-  const params=new URLSearchParams({instrumentId:id,archive:'1',limit:String(limit),frame});
+export function fetchChartArchive(id:string,before?:number,signal?:AbortSignal,frame:ChartFrame='3m',at?:number,limit=500,panels=true,days?:number,mode:ChartMode='sync') {
+  const params=new URLSearchParams({instrumentId:id,archive:'1',limit:String(limit),frame,mode});
   if(before!==undefined) params.set('before',String(before));
   if(at!==undefined) params.set('at',String(at));
   if(!panels) params.set('panels','0');
