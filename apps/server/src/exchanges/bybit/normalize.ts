@@ -5,6 +5,7 @@ import type {Bar,FundingQuote,Instrument} from '../../../../../packages/contract
 import {frameBucket,frameMs,type ChartFrame} from '../../../../../packages/contracts/src/time.ts';
 import type {OiPoint} from '../../../../../packages/contracts/src/wire.ts';
 import type {MarketObservation} from '../adapter.ts';
+import type {StreamKind} from '../stream-traffic.ts';
 
 const positiveDecimal=decimalText.refine(value=>/[1-9]/.test(value));
 const timeText=z.string().regex(/^\d+$/).transform(Number).pipe(timeSchema);
@@ -85,7 +86,7 @@ type MessageKind='ack'|'error'|'market'|'other'|'invalid';
 
 export function bybitMessages(allowed:Set<string>,waiting:Set<string>,emit:(event:MarketObservation)=>void) {
   const tickerState=new Map<string,TickerState>();
-  return (raw:string,receivedAt:number):MessageKind=>{
+  return (raw:string,receivedAt:number,classify?:(kind:StreamKind)=>void):MessageKind=>{
     const parsed=message.safeParse(JSON.parse(raw));
     if(!parsed.success) return 'invalid';
     const frame=parsed.data;
@@ -96,6 +97,7 @@ export function bybitMessages(allowed:Set<string>,waiting:Set<string>,emit:(even
     }
     if(!frame.topic) return 'other';
     const [topic,symbol,...tail]=frame.topic.split('.');
+    classify?.(topic==='publicTrade'?'trades':topic==='tickers'?'quotes':topic==='allLiquidation'?'liquidations':'other');
     if(!allowed.has(symbol)||tail.length) return 'other';
     const id=instrumentId('bybit',symbol);
     if(topic==='tickers') {

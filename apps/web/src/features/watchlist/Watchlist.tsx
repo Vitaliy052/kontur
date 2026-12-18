@@ -32,6 +32,11 @@ type Column='favorites'|(typeof columns)[number][0];
 const metrics=['priceChange24h','turnover24h','trades24h','volatility24h','natr5m'] as const;
 const filterLabels={priceChange24h:'Изменение от, %',turnover24h:'Объём 24 ч от, USDT',trades24h:'Сделок от',volatility24h:'Волатильность от, %',natr5m:'NATR от, %'};
 const pageSize=60;
+const turnoverKey='kontur.watch.turnover24h';
+function readTurnover(){
+  const value=storage.getItem(turnoverKey)??'';
+  return /^-?(?:\d+|\d*\.\d+)(?:e[+-]?\d+)?$/i.test(value)&&Number.isFinite(Number(value))?value:'';
+}
 const empty:WatchlistRow[]=[];
 const decimal=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
 const signed=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2,signDisplay:'exceptZero'});
@@ -55,7 +60,7 @@ export function Watchlist({selected,onSelect,charts,onOpen,initialDepth}:{
   const [onlyFavorites,setOnlyFavorites]=useState(false);
   const [market,setMarket]=useState(false);
   const [sort,setSort]=useState<{column:Column;asc:boolean}>(()=>({column:marked.has(selected)?'favorites':'natr5m',asc:false}));
-  const [minimum,setMinimum]=useState<Partial<Record<(typeof metrics)[number],string>>>({});
+  const [minimum,setMinimum]=useState<Partial<Record<(typeof metrics)[number],string>>>(()=>({turnover24h:readTurnover()}));
   const [error,setError]=useState('');
   const [copyStatus,setCopyStatus]=useState<{id:string;message:string}>();
   const priority=useRef<string[]>([]);
@@ -90,20 +95,30 @@ export function Watchlist({selected,onSelect,charts,onOpen,initialDepth}:{
     void check();
     return ()=>controller.abort();
   },[missing]);
-  const candidates=useMemo(()=>rows.filter(row=>row.symbol.includes(query)&&(!onlyFavorites||marked.has(row.id))&&
-    metrics.every(key=>key==='natr5m'||!minimum[key]||row[key]!=null&&Number(row[key])>=Number(minimum[key]))),
-  [rows,query,onlyFavorites,marked,minimum]);
+  useEffect(()=>{
+    function sync(event:StorageEvent){
+      if(event.key!==turnoverKey&&event.key!==null)return;
+      const turnover24h=readTurnover();
+      setMinimum(prev=>({...prev,turnover24h}));
+      scrollTop();
+    }
+    window.addEventListener('storage',sync);
+    return ()=>window.removeEventListener('storage',sync);
+  },[]);
   const visible=useMemo(()=>{
-    const matches=candidates.filter(row=>!minimum.natr5m||row.natr5m!==null&&row.natr5m>=Number(minimum.natr5m));
+    const matches=query?rows.filter(row=>row.symbol.includes(query)):rows.filter(row=>
+      (!onlyFavorites||marked.has(row.id))&&metrics.every(key=>!minimum[key]||row[key]!=null&&Number(row[key])>=Number(minimum[key])));
+    const exact=query&&(matches.find(row=>row.symbol===query)??matches.find(row=>row.symbol===query+'USDT'));
     const direction=sort.asc?1:-1;
     const column=sort.column;
     return matches.sort((a,b)=>{
+      if(exact&&(a===exact||b===exact))return Number(b===exact)-Number(a===exact);
       if(column==='favorites') return Number(marked.has(b.id))-Number(marked.has(a.id))||a.symbol.localeCompare(b.symbol);
       const x=a[column],y=b[column];
       if(x===null||y===null) return x===y?0:x===null?1:-1;
       return direction*(typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y)));
     });
-  },[candidates,sort,minimum.natr5m,marked]);
+  },[rows,query,onlyFavorites,minimum,marked,sort]);
   priority.current=[...new Set([selected,...visible.slice(offset,offset+16).map(row=>row.id)]
     .filter(Boolean))].slice(0,18);
   useVisibleEffect(()=>{
@@ -125,8 +140,8 @@ export function Watchlist({selected,onSelect,charts,onOpen,initialDepth}:{
     return ()=>{controller.abort();clearTimeout(timer);};
   },[exchange,active,market]);
   useEffect(()=>{
-    if(!current&&visible.length) onSelect(visible[0].id);
-  },[current,visible,onSelect]);
+    if(!query&&!current&&visible.length) onSelect(visible[0].id);
+  },[query,current,visible,onSelect]);
 
   useEffect(()=>{
     storage.setItem(attentionKey,JSON.stringify(attention));
@@ -186,7 +201,9 @@ export function Watchlist({selected,onSelect,charts,onOpen,initialDepth}:{
           <h3>Фильтры по показателям</h3>
           <div>{metrics.map(key=><label key={key}>{filterLabels[key]}
             <input type="number" step="any" value={minimum[key]??''} onChange={e=>{
-              setMinimum(prev=>({...prev,[key]:e.target.value}));scrollTop();
+              const value=e.target.value;
+              if(key==='turnover24h')storage.setItem(turnoverKey,value);
+              setMinimum(prev=>({...prev,[key]:value}));scrollTop();
             }}/></label>)}</div>
         </section>
         <section className="watch-thresholds watch-attention">
@@ -208,7 +225,11 @@ export function Watchlist({selected,onSelect,charts,onOpen,initialDepth}:{
         </section>
       </div>
       <div className="watch-filters">
-        <input aria-label="Поиск монеты" placeholder="Поиск монеты" value={query} onChange={e=>{
+        <input aria-label="Поиск монеты" placeholder="Поиск по всей бирже" value={query} onKeyDown={event=>{
+          if(event.key!=='Enter'||event.nativeEvent.isComposing||!query||!visible.length)return;
+          const first=visible[0];
+          if(visible.length===1||first.symbol===query||first.symbol===query+'USDT')onSelect(first.id);
+        }} onChange={e=>{
           setQuery(normalizeSymbolQuery(e.target.value));scrollTop();
         }}/>
         <button aria-pressed={onlyFavorites} onClick={()=>{setOnlyFavorites(!onlyFavorites);scrollTop();}}>Избранное</button>
@@ -233,7 +254,9 @@ export function Watchlist({selected,onSelect,charts,onOpen,initialDepth}:{
               onSelect(row.id);
             }}>
             <td className="watch-flag-cell"><FavoriteButton id={row.id}/></td>
-            <td><CopyTicker symbol={row.symbol} className="watch-ticker" aria-current={row.id===selected?'true':undefined}>{row.symbol.replace(/USDT$/,'')}</CopyTicker></td>
+            <td>{query?<><button type="button" className="watch-ticker" aria-label={'Открыть '+row.symbol}>
+              {row.symbol.replace(/USDT$/,'')}</button><CopyTicker symbol={row.symbol}>⧉</CopyTicker></>:
+              <CopyTicker symbol={row.symbol} className="watch-ticker" aria-current={row.id===selected?'true':undefined}>{row.symbol.replace(/USDT$/,'')}</CopyTicker>}</td>
             <td className={[
               row.priceChange24h==null||row.priceChange24h===0?'':row.priceChange24h>0?'positive':'negative',
               isAttentionDim(attention,'priceChange24h',row.priceChange24h)?'attention-dim':'',

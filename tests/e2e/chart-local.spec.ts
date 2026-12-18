@@ -30,6 +30,9 @@ async function setup(page:Page,delay=0,pins=[id]){
           localOnly=request.postDataJSON().localOnly;
         }
         return route.fulfill({json:{localOnly,active:0,queued:0,cancelled:0,rejected:0,
+          marketStream:{connections:3,bytes:40960,seconds:10,peak:5120,peakAt:1700000000000,
+            binance:{active:1,perSecond:1024,frameBytes:10240,trades:10000,quotes:240,liquidations:0,other:0},
+            bybit:{active:2,perSecond:2048,frameBytes:20480,trades:18500,quotes:12220,liquidations:0,other:0}},
           traffic:{charts:{requests:3,bytes:10240,errors:0,waitMs:450}}}});
       case '/api/chart':{
         queries.push(url);
@@ -176,6 +179,9 @@ test('the chart network switch takes effect immediately without saving a setting
   await expect(control).toBeVisible({timeout:3000});
   await page.getByText('Диагностика загрузки',{exact:true}).click();
   await expect(page.getByText(/Свечи · 3 запр.*10 КиБ.*150 мс/)).toBeVisible();
+  await expect(page.getByText(/Binance · 1 КиБ\/с/)).toBeVisible();
+  await expect(page.getByText(/Bybit · 2 КиБ\/с/)).toBeVisible();
+  await expect(page.getByText(/Пик за секунду · 5 КиБ/)).toBeVisible();
   await control.click();
   await expect.poll(()=>changes).toEqual([['test',{localOnly:true}]]);
   await expect(control).toBeChecked();

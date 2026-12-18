@@ -1,5 +1,6 @@
 import type {FastifyInstance} from 'fastify';
 import {z} from 'zod';
+import {StreamTraffic} from './stream-traffic.ts';
 
 const rate=64*1024,capacity=2*rate;
 const metric=()=>({requests:0,bytes:0,errors:0,waitMs:0,elapsedMs:0});
@@ -19,7 +20,8 @@ export class ChartNetwork {
   private cancelled=0;
   private rejected=0;
   private readonly since=Date.now();
-  readonly traffic={charts:metric(),background:metric(),oi:metric(),funding:metric(),scanner:metric()};
+  readonly streams=new StreamTraffic();
+  readonly traffic={charts:metric(),background:metric(),oi:metric(),funding:metric(),liveOi:metric(),scanner:metric()};
   get signal(){return this.stop.signal;}
   setLocalOnly(value:boolean){
     if(value===this.signal.aborted)return;
@@ -30,7 +32,7 @@ export class ChartNetwork {
   }
   stats(){
     return {since:this.since,localOnly:this.signal.aborted,active:this.active,queued:this.queue.length,
-      cancelled:this.cancelled,rejected:this.rejected,traffic:this.traffic};
+      cancelled:this.cancelled,rejected:this.rejected,traffic:this.traffic,marketStream:this.streams.snapshot()};
   }
   private refill(){
     const now=Date.now(),seconds=Math.max(0,now-this.updated)/1000;
@@ -95,11 +97,10 @@ export class ChartNetwork {
 }
 
 // Only counts public market data payloads, never private journal contents.
-export const marketStream={connections:0,messages:0,bytes:0};
 export const listingReads={requests:0,declaredBytes:0};
 
 export function registerChartNetwork(app:FastifyInstance,network:ChartNetwork){
-  const report=()=>({...network.stats(),marketStream,listingReads});
+  const report=()=>({...network.stats(),listingReads});
   app.get('/api/chart-network',async()=>report());
   app.put('/api/chart-network',async(request,reply)=>{
     const value=z.object({localOnly:z.boolean()}).strict().safeParse(request.body);

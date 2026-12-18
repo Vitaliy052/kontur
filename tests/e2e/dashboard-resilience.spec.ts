@@ -78,6 +78,71 @@ test('blocked storage, keyboard selection beyond row 60 and filtering without re
   expect(errors).toEqual([]);
 });
 
+test('watchlist retains turnover across sections and reload, including a cleared value',async({page})=>{
+  await setup(page);
+  await page.goto('/');
+  const nav=page.getByRole('navigation',{name:'Разделы',exact:true});
+  const open=()=>nav.getByRole('button',{name:'Список наблюдения',exact:true}).click();
+  const settings=page.getByRole('button',{name:'Настройки списка наблюдения',exact:true});
+  const volume=page.getByLabel('Объём 24 ч от, USDT');
+  await open();
+  await settings.click();
+  await volume.fill('2500000');
+  await page.keyboard.press('Escape');
+  await nav.getByRole('button',{name:'Сетка',exact:true}).click();
+  await open();
+  await settings.click();
+  await expect(volume).toHaveValue('2500000');
+  const second=await page.context().newPage();
+  await setup(second);
+  await second.goto('/');
+  await second.getByRole('button',{name:'Список наблюдения',exact:true}).click();
+  await second.getByRole('button',{name:'Настройки списка наблюдения'}).click();
+  const otherVolume=second.getByLabel('Объём 24 ч от, USDT');
+  await expect(otherVolume).toHaveValue('2500000');
+  await otherVolume.fill('3000000');
+  await expect(volume).toHaveValue('3000000');
+  await second.close();
+  await page.reload();
+  await open();
+  await settings.click();
+  await expect(volume).toHaveValue('3000000');
+  await volume.clear();
+  await page.reload();
+  await open();
+  await settings.click();
+  await expect(volume).toHaveValue('');
+});
+
+test('typed ticker opens outside watchlist thresholds and stays selected after clearing search',async({page})=>{
+  const {subscriptions}=await setup(page);
+  await page.goto('/');
+  await page.getByRole('button',{name:'Список наблюдения',exact:true}).click();
+  const watch=page.locator('.watchlist');
+  const table=watch.locator('tbody tr');
+  await expect(table).toHaveCount(60);
+  await watch.getByRole('button',{name:'Настройки списка наблюдения'}).click();
+  await watch.getByLabel('Объём 24 ч от, USDT').fill('2500000');
+  await watch.getByLabel('NATR от, %').fill('20');
+  await page.keyboard.press('Escape');
+  await watch.getByRole('button',{name:'Избранное',exact:true}).click();
+  await expect(table).toHaveCount(0);
+  const search=watch.getByLabel('Поиск монеты');
+  await search.fill('test1');
+  await search.press('Enter');
+  await expect(watch.locator('.watch-heading h1')).toContainText('TEST000USDT');
+  await search.fill('test120');
+  await expect(table).toHaveCount(1);
+  await search.press('Enter');
+  await expect.poll(()=>subscriptions.at(-1)).toEqual([rows[120].id]);
+  await search.fill('test119usdt');
+  await table.getByRole('button',{name:'Открыть TEST119USDT'}).click();
+  await search.clear();
+  await expect(table).toHaveCount(0);
+  await expect(watch.locator('.watch-heading h1')).toContainText('TEST119USDT');
+  await expect.poll(()=>subscriptions.at(-1)).toEqual([rows[119].id]);
+});
+
 test('hidden document pauses periodic requests and resumes each current view',async({page})=>{
   await page.clock.install();
   await page.clock.pauseAt(new Date(Date.now()+2000));

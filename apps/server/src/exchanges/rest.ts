@@ -123,7 +123,8 @@ export class RestClient {
       this.waiting.push(ticket);
       if(!this.running)void this.dispatch();
     });
-    const purpose=chart?(chart.purpose??(chart.background?'background':'charts')):'scanner';
+    const purpose=chart?(chart.purpose??(chart.background?'background':'charts')):
+      url.pathname==='/fapi/v1/openInterest'?'liveOi':'scanner';
     const metric=network?.traffic[purpose];
     const estimate=purpose==='funding'?128*1024:1024+160*Number(url.searchParams.get('limit')??100);
     const release=network&&chart?await network.acquire(signal,!!chart.background,estimate):undefined;

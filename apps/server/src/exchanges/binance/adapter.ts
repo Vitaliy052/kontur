@@ -83,12 +83,14 @@ export function binanceAdapter(config=binanceTransport,network?:import('../chart
         const commands=subscribeInUrl?[]:batches(topics,config.subscriptionBatch).map((params,i)=>({method:'SUBSCRIBE',params,id:i+1}));
         const waiting=new Set(commands.map(x=>x.id));
         return openSocket({url:subscribeInUrl?query:config.ws,commands,freshMs:config.freshMs,rotationMs:config.rotationMs,onBadFrame,
-          process(raw,at) {
+          exchange:'binance',traffic:network?.streams,
+          process(raw,at,classify) {
             const frame=JSON.parse(raw) as {id?:number;result?:unknown;code?:number;data?:unknown};
             if(frame.code!==undefined) return 'error';
             if(frame.id!==undefined && frame.result===null && waiting.delete(frame.id)) return 'ack';
             const data=frame.data??frame;
             if(Array.isArray(data)) {
+              classify('quotes');
               let recognized=false;
               for(const mark of data) if(allowed.has(mark?.s)) {
                 const event=binanceMark(mark,at);
@@ -99,6 +101,7 @@ export function binanceAdapter(config=binanceTransport,network?:import('../chart
             const market=data as {s?:string;e?:string;st?:number;o?:{s?:string}};
             if(market.st===2) return 'other';
             if(!['aggTrade','forceOrder','markPriceUpdate'].includes(market.e??'')) return 'other';
+            classify(market.e==='aggTrade'?'trades':market.e==='forceOrder'?'liquidations':'quotes');
             const symbol=market?.s??market?.o?.s;
             if(!symbol) return 'invalid';
             if(!allowed.has(symbol)) return 'other';

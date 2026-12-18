@@ -98,6 +98,7 @@ export function bybitAdapter(config=bybitTransport,network?:import('../chart-net
         const commands=batches(topics,config.subscriptionBatch).map((args,i)=>({op:'subscribe',req_id:String(i+1),args}));
         const waiting=new Set(commands.map(command=>command.req_id));
         return openSocket({
+          exchange:'bybit',traffic:network?.streams,
           url:config.ws,commands,heartbeat:{op:'ping'},rotationMs:config.rotationMs,freshMs:config.freshMs,onBadFrame,
           process:bybitMessages(new Set(symbolBatch),waiting,onEvent),
         },signal);

@@ -1,11 +1,14 @@
 import WebSocket from 'ws';
 import type {RawData} from 'ws';
 import type {Stream} from './adapter.ts';
-import {marketStream} from './chart-network.ts';
+import type {Socket} from 'node:net';
+import type {Exchange} from '../../../../packages/contracts/src/market.ts';
+import type {StreamKind,StreamTraffic} from './stream-traffic.ts';
 
 type Subscription = {
   url:string; commands:object[]; heartbeat?:object; freshMs:number; rotationMs:number;
-  process(raw:string,at:number):'ack'|'error'|'market'|'other'|'invalid';
+  exchange:Exchange;traffic?:StreamTraffic;
+  process(raw:string,at:number,classify:(kind:StreamKind)=>void):'ack'|'error'|'market'|'other'|'invalid';
   onBadFrame?:()=>void;
 };
 export function openSocket(options:Subscription, signal:AbortSignal):Stream {
@@ -16,6 +19,13 @@ export function openSocket(options:Subscription, signal:AbortSignal):Stream {
   void ready.catch(()=>{});
   const done=new Promise<string>(resolve=>{end=resolve;});
   const socket=new WebSocket(options.url,{handshakeTimeout:12_000,maxPayload:2*1024*1024});
+  const metrics=options.traffic?.[options.exchange];
+  let transport:Socket|undefined,opened=false;
+  let kind:StreamKind='other';
+  const classify=(value:StreamKind)=>{kind=value;};
+  // Count WS frames before permessage-deflate decoding, after the HTTP upgrade.
+  const receive=(chunk:Buffer)=>options.traffic?.receive(options.exchange,chunk.byteLength);
+  if(metrics)socket.once('upgrade',response=>{transport=response.socket;});
   let stopped=false;
   let subscribed=false;
   let healthAt=Date.now();
@@ -32,6 +42,8 @@ export function openSocket(options:Subscription, signal:AbortSignal):Stream {
   function finish(reason:string) {
     if(stopped) return;
     stopped=true;
+    if(opened&&metrics)metrics.active--;
+    transport?.off('data',receive);
     clearTimeout(deadline);
     clearTimeout(rotation);
     clearInterval(liveness);
@@ -52,7 +64,9 @@ export function openSocket(options:Subscription, signal:AbortSignal):Stream {
     if(socket.readyState===WebSocket.OPEN) socket.send(JSON.stringify(options.heartbeat));
   },20_000):undefined;
   socket.on('open',()=>{
-    marketStream.connections++;
+    if(stopped)return;
+    opened=true;
+    if(metrics){metrics.connections++;metrics.active++;transport?.on('data',receive);}
     clearTimeout(deadline);
     function sendNext() {
       if(stopped) return;
@@ -71,13 +85,20 @@ export function openSocket(options:Subscription, signal:AbortSignal):Stream {
   });
   socket.on('message',(raw:RawData)=>{
     if(stopped) return;
-    marketStream.messages++;
-    marketStream.bytes+=Array.isArray(raw)?raw.reduce((n,b)=>n+b.byteLength,0):raw.byteLength;
+    kind='other';
     const at=Date.now();
     let result:ReturnType<Subscription['process']>;
     try {
-      result=options.process(raw.toString(),at);
+      result=options.process(raw.toString(),at,classify);
     } catch {return invalid(at);}
+    finally{
+      if(metrics){
+        const bytes=Array.isArray(raw)?raw.reduce((n,b)=>n+b.byteLength,0):raw.byteLength;
+        metrics.messages++;
+        metrics.bytes+=bytes;
+        metrics[kind]+=bytes;
+      }
+    }
     if(result==='invalid') return invalid(at);
     if(result==='error') return finish('Биржа отклонила подписку');
     if(result==='market') healthAt=at;

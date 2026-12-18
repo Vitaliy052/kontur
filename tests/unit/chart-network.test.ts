@@ -6,6 +6,16 @@ import {bybitAdapter} from '../../apps/server/src/exchanges/bybit/adapter.ts';
 
 afterEach(()=>{vi.useRealTimers();vi.unstubAllGlobals();});
 const signal=new AbortController().signal;
+it('counts live Binance OI separately from scanner history even with charts paused',async()=>{
+  const network=new ChartNetwork();
+  network.setLocalOnly(true);
+  vi.stubGlobal('fetch',async()=>Response.json({}));
+  const client=new RestClient('https://test.example',600,network);
+  await client.get('/fapi/v1/openInterest?symbol=BTCUSDT',1,signal);
+  expect(network.stats().traffic).toMatchObject({
+    liveOi:{requests:1,bytes:2},scanner:{requests:0},oi:{requests:0},
+  });
+});
 it('blocks candles, chart OI and funding on both adapters without stopping scanner reads',async()=>{
   const network=new ChartNetwork();
   network.setLocalOnly(true);
