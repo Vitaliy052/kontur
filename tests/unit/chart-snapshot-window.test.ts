@@ -1,8 +1,16 @@
-import {expect,it} from 'vitest';
-import {mergeChartSnapshot,needsChartHistory} from '../../apps/web/src/features/chart/chart-data.ts';
+import {expect,it,vi} from 'vitest';
+import {fetchChartArchive,mergeChartSnapshot,needsChartHistory} from '../../apps/web/src/features/chart/chart-data.ts';
 import type {Bar} from '../../packages/contracts/src/market.ts';
 import type {Chart} from '../../packages/contracts/src/wire.ts';
 const step=180000,now=10000*step;
+it('rejects another instrument on older pages and tail reads before merging',async()=>{
+  vi.stubGlobal('fetch',async()=>Response.json(page([bar(now)])));
+  const id='binance:usdt-perp:ETHUSDT';
+  try{
+    await expect(fetchChartArchive(id,now,undefined,'1m')).rejects.toThrow('другого инструмента');
+    await expect(fetchChartArchive(id,undefined,undefined,'1m',undefined,3)).rejects.toThrow('другого инструмента');
+  }finally{vi.unstubAllGlobals();}
+});
 const bar=(openAt:number,options:Partial<Bar>={}):Bar=>({openAt,open:'900',high:'901',low:'899',close:'900',turnover:'1',final:true,quality:'complete',revision:0,...options});
 const page=(bars:Bar[],unavailable=false):Chart=>({instrumentId:'binance:usdt-perp:ANYUSDT',bars,oi:[],liq:[],signals:[],status:'История',history:{nextBefore:null,asOf:now,unavailable}});
 it('does not reintroduce the two-day-old snapshot before a successfully loaded recent window',()=>{

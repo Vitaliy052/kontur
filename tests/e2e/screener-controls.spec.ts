@@ -227,7 +227,8 @@ test('native timeframe candles render live, screener rules stay local, and cards
   page.on('pageerror',error=>errors.push(error.message));
   await page.route('**/api/**',async route=>{
     const url=new URL(route.request().url());
-    const chart={instrumentId:id,bars:[],signals:[signal,alternative],oi:[],liq:[],status:'Наблюдение'};
+    const requested=url.searchParams.get('instrumentId')??id;
+    const chart={instrumentId:requested,bars:[],signals:requested===id?[signal,alternative]:[],oi:[],liq:[],status:'Наблюдение'};
     switch(url.pathname) {
       case '/api/session': return route.fulfill({json:{csrf:'test'}});
       case '/api/bootstrap': return route.fulfill({json:{cursor:2,settings:{version:1,effectiveAt:at,value:{...profile,screenerChartDepth:recentChartDepth}},

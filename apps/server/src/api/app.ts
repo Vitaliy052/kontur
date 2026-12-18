@@ -3,6 +3,7 @@ import cookie from '@fastify/cookie';
 import {createHash,randomBytes,timingSafeEqual} from 'node:crypto';
 import {isIP} from 'node:net';
 import {WebSocketServer,WebSocket} from 'ws';
+import {whileConnected} from './client-signal.ts';
 import {z} from 'zod';
 import {clientMessage} from '../../../../packages/contracts/src/wire.ts';
 import {chartFrames} from '../../../../packages/contracts/src/time.ts';
@@ -26,7 +27,7 @@ export type AppData = {
   bootstrap():Promise<Bootstrap>;
   chart(id:string,before?:number,limit?:number):Promise<Chart>;
   chartArchive?(id:string,before:number|undefined,limit:number|undefined,view:{frame:ChartFrame;at?:number;panels:boolean;days?:number;signal?:AbortSignal}):Promise<Chart>;
-  chartCurrent?(id:string,frame:ChartFrame):Promise<{bars:Bar[];asOf:number}|null>;
+  chartCurrent?(id:string,frame:ChartFrame,signal:AbortSignal):Promise<{bars:Bar[];asOf:number}|null>;
   feed(afterSeq:number,limit:number):Promise<Signal[]>;
   feedCursor?():Promise<number>;
 };
@@ -181,7 +182,7 @@ export function createApp(options:{origin:string;ownerHash:string;secureCookie:b
       if(!query.success) return reply.code(400).send({error:'Некорректный инструмент или таймфрейм'});
       const {instrumentId,frame}=query.data;
       try {
-        const current=await data.chartCurrent?.(instrumentId,frame);
+        const current=data.chartCurrent&&await whileConnected(reply,signal=>data.chartCurrent!(instrumentId,frame,signal));
         if(current?.bars.length) return current;
       } catch{/* The bounded exchange request is retried by the visible chart. */}
       return reply.code(503).send({error:'Свежие свечи временно недоступны'});
@@ -195,11 +196,7 @@ export function createApp(options:{origin:string;ownerHash:string;secureCookie:b
       if(!q.success) return reply.code(400).send({error:'Некорректные параметры графика'});
       const {instrumentId,before,limit,archive,frame,at,panels,days}=q.data;
       if(archive==='1'&&data.chartArchive) {
-        const controller=new AbortController();
-        const close=()=>{if(!reply.raw.writableFinished)controller.abort();};
-        reply.raw.once('close',close);
-        try {return await data.chartArchive(instrumentId,before,limit,{frame,at,panels:panels==='1',...(days===undefined?{}:{days}),signal:controller.signal});}
-        finally {reply.raw.removeListener('close',close);}
+        return whileConnected(reply,signal=>data.chartArchive!(instrumentId,before,limit,{frame,at,panels:panels==='1',...(days===undefined?{}:{days}),signal}));
       }
       if(frame!=='3m'||at!==undefined||days!==undefined||(limit??0)>500) return reply.code(400).send({error:'Выбери архивный режим для этого запроса'});
       return data.chart(instrumentId,before,limit);

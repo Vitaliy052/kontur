@@ -1,5 +1,6 @@
 import {useVisibleEffect} from '../../visible-effect.ts';
-import {useState} from 'react';
+import {useContext,useState} from 'react';
+import {ChartScreenActive} from '../chart/chart-loading.ts';
 import type {ReactNode} from 'react';
 import type {InstrumentMetrics} from '../../../../../packages/contracts/src/market.ts';
 import {api} from '../../api.ts';
@@ -17,8 +18,10 @@ export function MetricHint({description,className,children}:{description:string;
 
 export function CardMetrics({id,count,status,placement='footer'}:{id:string;count?:number;status?:string;placement?:'footer'|'header'}) {
   const [metrics,setMetrics]=useState<InstrumentMetrics>();
+  const active=useContext(ChartScreenActive);
   const [now,setNow]=useState(Date.now);
   useVisibleEffect(()=>{
+    if(!active)return;
     const request=new AbortController();
     let next:ReturnType<typeof setTimeout>;
     async function refresh() {
@@ -40,7 +43,7 @@ export function CardMetrics({id,count,status,placement='footer'}:{id:string;coun
     }
     void refresh();
     return ()=>{clearTimeout(next);request.abort();};
-  },[id]);
+  },[id,active]);
   const nextAt=metrics?.funding?.nextAt;
   useVisibleEffect(()=>{
     if(nextAt==null) return;

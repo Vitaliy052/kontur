@@ -3,6 +3,7 @@ import type {Bar,Exchange,FundingQuote,InstrumentMetrics} from '../../../../pack
 import {frameBucket,frameMs} from '../../../../packages/contracts/src/time.ts';
 import type {Store} from '../storage/store.ts';
 import type {NativeChartSource} from './chart-history.ts';
+import {SharedRead} from './shared-read.ts';
 
 export function natr5m(bars:Bar[],before:number):number|null {
   const period=14;
@@ -50,28 +51,28 @@ export function btcCorrelation(instrument:Bar[],bitcoin:Bar[],before:number):num
 }
 
 export function createInstrumentMetrics(store:Store,native?:NativeChartSource,
-  loadFunding?:(exchange:Exchange)=>Promise<Map<string,FundingQuote>>) {
-  const candles=new Map<string,{before:number;value:Promise<Bar[]>}>();
-  const funding=new Map<Exchange,{expires:number;value:Promise<Map<string,FundingQuote>>}>();
+  loadFunding?:(exchange:Exchange,signal:AbortSignal)=>Promise<Map<string,FundingQuote>>) {
+  const candles=new Map<string,{before:number;value:SharedRead<Bar[]>}>();
+  const funding=new Map<Exchange,{expires:number;value:SharedRead<Map<string,FundingQuote>>}>();
 
-  function bars(id:string,before:number) {
+  function bars(id:string,before:number,signal?:AbortSignal) {
     if(!native) return Promise.resolve([]);
     const existing=candles.get(id);
-    if(existing?.before===before) return existing.value;
-    const value=native(id,before,correlationPeriods+1,'5m',undefined,{background:true}).catch(()=>{
+    if(existing?.before===before&&!existing.value.cancelled) return existing.value.read(signal);
+    const value=new SharedRead<Bar[]>(stop=>native(id,before,correlationPeriods+1,'5m',stop,{background:true}).catch(()=>{
       if(candles.get(id)?.value===value) candles.delete(id);
       return [];
-    });
+    }));
     candles.set(id,{before,value});
     if(candles.size>128) candles.delete(candles.keys().next().value!);
-    return value;
+    return value.read(signal);
   }
 
-  async function nextFunding(exchange:Exchange,symbol:string):Promise<FundingQuote|null> {
+  async function nextFunding(exchange:Exchange,symbol:string,signal?:AbortSignal):Promise<FundingQuote|null> {
     if(!loadFunding) return null;
     let entry=funding.get(exchange);
-    if(!entry||entry.expires<=Date.now()) {
-      const next={expires:Infinity,value:loadFunding(exchange).then(quotes=>{
+    if(!entry||entry.value.cancelled||entry.expires<=Date.now()) {
+      const next={expires:Infinity,value:new SharedRead(stop=>loadFunding(exchange,stop).then(quotes=>{
         const now=Date.now();
         next.expires=now+45_000;
         for(const quote of quotes.values()) if(quote.nextAt>now) next.expires=Math.min(next.expires,quote.nextAt);
@@ -79,26 +80,26 @@ export function createInstrumentMetrics(store:Store,native?:NativeChartSource,
       }).catch(()=>{
         next.expires=Date.now()+5000;
         return new Map<string,FundingQuote>();
-      })};
+      }))};
       funding.set(exchange,next);
       entry=next;
     }
-    const quote=(await entry.value).get(symbol);
+    const quote=(await entry.value.read(signal)).get(symbol);
     return quote&&quote.nextAt>Date.now()?quote:null;
   }
 
-  return async (id:string):Promise<InstrumentMetrics>=>{
+  return async (id:string,signal?:AbortSignal):Promise<InstrumentMetrics>=>{
     const instrument=await store.chartInstrument(id);
     const result:InstrumentMetrics={
       turnover24h:instrument?.turnover24h??null,priceChange24h:instrument?.priceChange24h??null,
       natr5m:null,correlationBtc:null,funding:null,
     };
-    if(instrument?.status!=='trading') return result;
+    if(signal?.aborted||instrument?.status!=='trading') return result;
     const before=frameBucket(Date.now(),'5m');
     const exchange=id.startsWith('binance:')?'binance':'bybit';
     const symbol=id.split(':')[2];
     const [history,bitcoin,quote]=await Promise.all([
-      bars(id,before),bars(instrumentId(exchange,'BTCUSDT'),before),nextFunding(exchange,symbol),
+      bars(id,before,signal),bars(instrumentId(exchange,'BTCUSDT'),before,signal),nextFunding(exchange,symbol,signal),
     ]);
     return {...result,natr5m:natr5m(history.slice(-100),before),correlationBtc:btcCorrelation(history,bitcoin,before),funding:quote};
   };

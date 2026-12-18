@@ -1,4 +1,5 @@
 import {setTimeout as sleep} from 'node:timers/promises';
+import {listingReads,type ChartNetwork} from './chart-network.ts';
 
 export class TemporaryRestError extends Error {}
 
@@ -58,12 +59,14 @@ function account(budget:Budget,response:Response) {
 
 export async function listingFetch(input:string|URL,init:RequestInit&{signal:AbortSignal},fetcher:typeof fetch,weight=1) {
   const budget=await reserve(new URL(input),weight,init.signal,fetcher);
+  listingReads.requests++;
   const response=await fetcher(input,init);
+  listingReads.declaredBytes+=Number(response.headers.get('content-length'))||0;
   account(budget,response);
   return response;
 }
 
-export type ChartRequest={background?:boolean;onQueued?:()=>void;onDispatch?:(waitMs:number)=>void};
+export type ChartRequest={background?:boolean;purpose?:'oi'|'funding';onQueued?:()=>void;onDispatch?:(waitMs:number)=>void};
 type Ticket={url:URL;weight:number;signal:AbortSignal;chart?:ChartRequest;
   resolve:(budget:Budget)=>void;reject:(reason:unknown)=>void};
 
@@ -74,7 +77,9 @@ export class RestClient {
   private burst=0;
   readonly base:string;
   readonly interval:number;
-  constructor(base:string, weightPerMin:number) {
+  private network?:ChartNetwork;
+  constructor(base:string, weightPerMin:number,network?:ChartNetwork) {
+    this.network=network;
     this.base=base;
     this.interval=60_000/weightPerMin;
   }
@@ -101,6 +106,8 @@ export class RestClient {
   }
   async get<T>(path:string,weight:number,signal:AbortSignal,chart?:ChartRequest):Promise<T> {
     const url=new URL(path,this.base),queued=performance.now();
+    const network=this.network;
+    if(network&&chart)signal=AbortSignal.any([signal,network.signal,AbortSignal.timeout(25_000)]);
     signal.throwIfAborted();
     chart?.onQueued?.();
     const budget=await new Promise<Budget>((resolve,reject)=>{
@@ -116,22 +123,73 @@ export class RestClient {
       this.waiting.push(ticket);
       if(!this.running)void this.dispatch();
     });
-    chart?.onDispatch?.(performance.now()-queued);
-    signal.throwIfAborted();
-    const timeout=AbortSignal.any([signal,AbortSignal.timeout(12_000)]);
+    const purpose=chart?(chart.purpose??(chart.background?'background':'charts')):'scanner';
+    const metric=network?.traffic[purpose];
+    const estimate=purpose==='funding'?128*1024:1024+160*Number(url.searchParams.get('limit')??100);
+    const release=network&&chart?await network.acquire(signal,!!chart.background,estimate):undefined;
+    let bytes=0;
+    const start=performance.now();
     function networkFailure(error:unknown):never {
       if(signal.aborted||!(error instanceof TypeError||error instanceof DOMException&&error.name==='TimeoutError')) throw error;
       const cause=error.cause as {code?:string}|undefined;
       throw new TemporaryRestError('REST '+url.pathname+' · '+(cause?.code??error.message),{cause:error});
     }
-    const response=await fetch(url,{signal:timeout}).catch(networkFailure);
-    account(budget,response);
-    if(!response.ok) {
-      await response.body?.cancel();
-      const message='REST '+response.status+' · '+url.pathname;
-      if(response.status>=500||response.status===429||response.status===418) throw new TemporaryRestError(message);
-      throw Error(message);
+    try {
+      signal.throwIfAborted();
+      // Another response may have put this host on hold while we waited for UI credits.
+      if(budget.pausedUntil>Date.now())throw new TemporaryRestError('REST 429 · пауза биржи');
+      chart?.onDispatch?.(start-queued);
+      if(metric){metric.requests++;metric.waitMs+=start-queued;}
+      const timeout=AbortSignal.any([signal,AbortSignal.timeout(12_000)]);
+      const response=await fetch(url,{signal:timeout}).catch(networkFailure);
+      account(budget,response);
+      const readBody=async()=>{
+        // Account partial responses too. A malformed endpoint cannot stream
+        // unlimited data into an interactive chart request.
+        if(!release||!response.body){
+          const text=await response.text();
+          bytes=Buffer.byteLength(text);
+          return text;
+        }
+        const reader=response.body.getReader(),chunks:Uint8Array[]=[];
+        try {
+          for(;;){
+            const {done,value}=await reader.read();
+            if(done)break;
+            bytes+=value.byteLength;
+            if(bytes>2*1024*1024){
+              await reader.cancel();
+              throw Error('Превышен допустимый размер ответа биржи');
+            }
+            chunks.push(value);
+          }
+          return Buffer.concat(chunks).toString('utf8');
+        }finally{reader.releaseLock();}
+      };
+      if(!response.ok) {
+        if(response.status===403&&url.pathname.startsWith('/v5/')){
+          // A Bybit IP ban must not turn into a rapid retry loop.
+          const reason=await readBody().catch(()=>'');
+          if(/access too frequent/i.test(reason))budget.pausedUntil=Math.max(budget.pausedUntil,Date.now()+600_000);
+        }else await response.body?.cancel();
+        const message='REST '+response.status+' · '+url.pathname;
+        if(response.status>=500||[429,418].includes(response.status)||budget.pausedUntil>Date.now())throw new TemporaryRestError(message);
+        throw Error(message);
+      }
+      const body=await readBody().catch(networkFailure);
+      const value=JSON.parse(body);
+      if(value?.retCode===10006){
+        const reset=Number(response.headers.get('X-Bapi-Limit-Reset-Timestamp'));
+        budget.pausedUntil=Math.max(budget.pausedUntil,Date.now()+30_000,Number.isFinite(reset)?reset:0);
+        throw new TemporaryRestError('Bybit REST 10006 · '+url.pathname);
+      }
+      return value as T;
+    }catch(error){
+      if(metric&&!signal.aborted)metric.errors++;
+      throw error;
+    }finally{
+      if(metric){metric.bytes+=bytes;metric.elapsedMs+=performance.now()-start;}
+      release?.(bytes);
     }
-    return response.json().catch(networkFailure) as Promise<T>;
   }
 }

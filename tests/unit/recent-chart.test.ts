@@ -1,9 +1,20 @@
 import {expect,it,vi} from 'vitest';
 import type {Chart} from '../../packages/contracts/src/wire.ts';
 import {fetchChartArchive} from '../../apps/web/src/features/chart/chart-data.ts';
-import {fetchRecentChart,readRecentChart,recentChartDepth} from '../../apps/web/src/features/chart/recent-chart.ts';
+import {clearRecentCharts,fetchRecentChart,readRecentChart,recentChartDepth} from '../../apps/web/src/features/chart/recent-chart.ts';
 
 vi.mock('../../apps/web/src/features/chart/chart-data.ts',()=>({fetchChartArchive:vi.fn()}));
+
+it('reuses the requested depth on daily charts and never serves a narrow window as a wider one',async()=>{
+  const id='bybit:usdt-perp:DAYUSDT';
+  const chart={instrumentId:id,bars:[{openAt:0}],history:{nextBefore:null}} as Chart;
+  vi.mocked(fetchChartArchive).mockClear().mockResolvedValue(chart);
+  await fetchRecentChart(id,'1d',undefined,true,undefined,250,251);
+  await fetchRecentChart(id,'1d',undefined,true,undefined,250,251);
+  await fetchRecentChart(id,'1d',undefined,true,undefined,500,501);
+  expect(vi.mocked(fetchChartArchive).mock.calls.map(call=>[call[5],call[7]])).toEqual([[250,251],[500,501]]);
+  vi.mocked(fetchChartArchive).mockReset();
+});
 
 it('shares a pending preload and keeps live history separate from the signal snapshot',async()=>{
   const id='binance:usdt-perp:BTCUSDT';
@@ -17,7 +28,7 @@ it('shares a pending preload and keeps live history separate from the signal sna
   expect(readRecentChart(id,'1m',60_000)).toBeUndefined();
   await fetchRecentChart(id,'1m',60_000);
   expect(readRecentChart(id,'1m',60_000)).toBe(snapshot);
-  expect(fetchChartArchive).toHaveBeenCalledWith(id,undefined,expect.any(AbortSignal),'1m',60_000,recentChartDepth,true);
+  expect(fetchChartArchive).toHaveBeenCalledWith(id,undefined,expect.any(AbortSignal),'1m',60_000,recentChartDepth,true,undefined);
   expect(fetchChartArchive).toHaveBeenCalledTimes(2);
 });
 
@@ -30,6 +41,37 @@ it('uses a panel chart for prices while leaving a price-only preload out of the 
   expect(readRecentChart(id,'5m',undefined,false)).toBe(chart);
   await fetchRecentChart(id,'5m');
   expect(readRecentChart(id,'5m')).toBe(chart);
+});
+
+it('never accepts a different instrument or a response from a previous login',async()=>{
+  const id='binance:usdt-perp:LOGINUSDT';
+  const chart={instrumentId:id,bars:[{openAt:0}]} as Chart;
+  vi.mocked(fetchChartArchive).mockResolvedValueOnce({...chart,instrumentId:id+'2'});
+  await expect(fetchRecentChart(id,'4h')).rejects.toThrow();
+  const gate=Promise.withResolvers<Chart>();
+  vi.mocked(fetchChartArchive).mockReturnValueOnce(gate.promise);
+  const old=fetchRecentChart(id,'4h');
+  clearRecentCharts();
+  gate.resolve(chart);
+  await expect(old).rejects.toThrow();
+  expect(readRecentChart(id,'4h')).toBeUndefined();
+});
+
+it('ignores a late response after switching 1m → 1h → 1m',async()=>{
+  const id='bybit:usdt-perp:FASTUSDT',first=new AbortController();
+  const chart=(openAt:number)=>({instrumentId:id,bars:[{openAt}]}) as Chart;
+  const old=Promise.withResolvers<Chart>();
+  const hourly=chart(3_600_000),latest=chart(3_720_000);
+  vi.mocked(fetchChartArchive).mockReturnValueOnce(old.promise).mockResolvedValueOnce(hourly).mockResolvedValueOnce(latest);
+  const pending=fetchRecentChart(id,'1m',undefined,true,first.signal);
+  first.abort();
+  await expect(pending).rejects.toMatchObject({name:'AbortError'});
+  await fetchRecentChart(id,'1h');
+  await fetchRecentChart(id,'1m');
+  old.resolve(chart(60_000));
+  await old.promise;
+  expect(readRecentChart(id,'1m')).toBe(latest);
+  expect(readRecentChart(id,'1h')).toBe(hourly);
 });
 
 it('cancels the shared archive only once its last visible reader leaves',async()=>{

@@ -15,7 +15,7 @@ import {useChartVisibility,loadVisibleChart,retryDelay} from './chart-loading.ts
 import {useChartHistory} from './use-chart-history.ts';
 import {useChartFallback,useFallbackBars,useInstrumentQuote} from './use-chart-fallback.tsx';
 import {useOiArchive} from './use-oi-archive.ts';
-import {fetchRecentChart,readRecentChart,recentChartDepth,recentChartFrames} from './recent-chart.ts';
+import {fetchRecentChart,readRecentChart} from './recent-chart.ts';
 import {CardMetrics} from '../screener/CardMetrics.tsx';
 import {CopyTicker} from '../../components/CopyTicker.tsx';
 
@@ -41,17 +41,18 @@ export function InstrumentPanel({id,onOpenExpanded,tradeAt,chart,signal,revision
   const [error,setError]=useState('');
   const [summary,setSummary]=useState<Record<string,unknown>|null>(null);
   const at=historical?(signal?.marketAt??tradeAt):undefined;
-  const scope=frame+'|'+(at??'now')+'|'+initialDepth;
+  const scope=id+'|'+frame+'|'+(at??'now')+'|'+initialDepth;
+  const openedAt=useMemo(()=>performance.now(),[scope]);
   const loadedScope=useRef<string|undefined>(undefined);
   const activeScope=useRef(scope);
   activeScope.current=scope;
-  const fastFrame=recentChartFrames.includes(frame)&&initialDepth===recentChartDepth;
-  const warmed=fastFrame?readRecentChart(id,frame,at):undefined;
+  const archiveDays=chartArchiveDays(frame,initialDepth);
+  const warmed=readRecentChart(id,frame,at,true,300_000,initialDepth,archiveDays);
   const pages=archive?.scope===scope?archive.chart:warmed;
   const quoteFeed=useInstrumentQuote(id,chart,visible&&!historical);
   const fallback=useChartFallback(id,frame,visible&&!historical,frame==='3m'&&quoteFeed.rest);
-  const archiveDays=chartArchiveDays(frame,initialDepth);
-  const native=useChartHistory(id,frame,initialDepth,!historical&&frame!=='3m'&&!!pages&&archiveReady,true,!fallback.degraded,undefined,archiveDays,visible);
+  const native=useChartHistory(id,frame,initialDepth,!historical&&frame!=='3m'&&!!pages&&archiveReady&&loadedScope.current===scope,
+    true,!fallback.degraded,undefined,archiveDays,visible,pages);
   useEffect(()=>{
     const refreshed=native?.chart;
     const first=refreshed?.bars[0]?.openAt,last=pages?.bars.at(-1)?.openAt;
@@ -75,8 +76,9 @@ export function InstrumentPanel({id,onOpenExpanded,tradeAt,chart,signal,revision
     setLoadingHistory(true);
     setError('');
     try{
-      const data=await loadVisibleChart(id,request.signal,setStatus,()=>before===undefined&&fastFrame?fetchRecentChart(id,frame,at,true,request.signal):
-        fetchChartArchive(id,before,request.signal,frame,at,before===undefined?initialDepth:250,true,archiveDays));
+      const data=await loadVisibleChart(id,request.signal,setStatus,()=>before===undefined?
+        fetchRecentChart(id,frame,at,true,request.signal,initialDepth,archiveDays):
+        fetchChartArchive(id,before,request.signal,frame,at,250,true,archiveDays));
       if(request.signal.aborted||activeScope.current!==scope) return;
       setArchive(prev=>{
         if(before===undefined) return data.history?.unavailable&&prev?.scope===scope?prev:{scope,chart:data};
@@ -111,16 +113,16 @@ export function InstrumentPanel({id,onOpenExpanded,tradeAt,chart,signal,revision
         if(!request.signal.aborted) setLoadingHistory(false);
       }
     }
-  },[id,frame,at,scope,fastFrame,initialDepth,archiveDays,visible]);
+  },[id,frame,at,scope,initialDepth,archiveDays,visible]);
   useEffect(()=>{
-    const seed=fastFrame?readRecentChart(id,frame,at):undefined;
+    const seed=readRecentChart(id,frame,at,true,300_000,initialDepth,archiveDays);
     if(seed) setArchive({scope,chart:seed});
-    setArchiveReady(Boolean(seed));
+    setArchiveReady(false);
     setRetry(undefined);
     loadedScope.current=undefined;
     setStatus('');
-  },[id,frame,at,scope,fastFrame]);
-  useEffect(()=>{
+  },[id,frame,at,scope,initialDepth,archiveDays]);
+  useVisibleEffect(()=>{
     if(!visible)setLoadingHistory(false);
     else if(loadedScope.current!==scope)void loadHistory();
     return ()=>{
@@ -163,7 +165,7 @@ export function InstrumentPanel({id,onOpenExpanded,tradeAt,chart,signal,revision
       .filter(item=>!hiddenRules?.has(item.ruleId));
   },[showSignalMarkers,historical,signal,chart?.signals,current?.signals,pages?.signals,hiddenRules]);
   const earlier=nextBefore==null||retry?undefined:()=>void loadHistory(nextBefore);
-  const ready=frame==='3m'?bars.length>=30||!!pages:!!pages&&(!pages.history?.unavailable||pages.bars.length>=30);
+  const ready=!!pages||mergedBars.length>0;
   const ticker=id.split(':')[2];
   const description=signal?.evidence;
   return <aside className="inspector" aria-label="График инструмента">
@@ -191,7 +193,9 @@ export function InstrumentPanel({id,onOpenExpanded,tradeAt,chart,signal,revision
         {loadingHistory?'Загрузка…':'Повторить загрузку'}</button>}
     </div>}
     {(ready||fallback.bars?.size)&&bars.length>0?<DrawingChart visibilityRef={observe} key={scope} id={id} bars={bars} signals={markers}
-      expanded tickSize={chart?.tickSize??pages?.tickSize??native?.chart?.tickSize}
+      expanded openedAt={openedAt} historyUnavailable={native?.unavailable||pages?.history?.unavailable||!!retry}
+      historyRefreshing={loadedScope.current!==scope||native?.refreshing}
+      tickSize={chart?.tickSize??pages?.tickSize??native?.chart?.tickSize}
       frame={frame} eventAt={at} windowBars={initialDepth} windowRevision={pages&&(warmed||archiveReady)?1:0}
       fitInitialWindow onEarlier={earlier} onZoomOut={earlier}
       oi={oi}/>:<div ref={observe} className="chart expanded chart-placeholder" role="status">

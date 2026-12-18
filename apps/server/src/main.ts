@@ -8,7 +8,9 @@ import {createApp} from './api/app.ts';
 import {Store} from './storage/store.ts';
 import {schedulePrune} from './storage/pruning.ts';
 import {Engine} from './market/engine.ts';
+import {SharedRead} from './market/shared-read.ts';
 import {binanceAdapter,binanceTransport} from './exchanges/binance/adapter.ts';
+import {ChartNetwork,registerChartNetwork} from './exchanges/chart-network.ts';
 import {checkMarketHealth,supervise} from './market/supervisor.ts';
 import {registerOwnerRoutes} from './api/owner.ts';
 import {registerWatchlistRoutes} from './api/watchlist.ts';
@@ -52,17 +54,19 @@ const {rows:[lock]}=await lease.query('SELECT pg_try_advisory_lock(38482058) AS 
 if(!lock.locked) throw Error('Другой сканер уже использует БД');
 let engine:Engine;
 const stop=new AbortController();
+const chartNetwork=local&&mode==='live'?new ChartNetwork():undefined;
+chartNetwork?.setLocalOnly(process.env.CHART_LOCAL_ONLY==='1');
 const adapters={
-  binance:binanceAdapter({...binanceTransport,rest:process.env.BINANCE_REST??binanceTransport.rest,ws:process.env.BINANCE_WS??binanceTransport.ws}),
-  bybit:bybitAdapter({...bybitTransport,rest:process.env.BYBIT_REST??bybitTransport.rest,ws:process.env.BYBIT_WS??bybitTransport.ws}),
+  binance:binanceAdapter({...binanceTransport,rest:process.env.BINANCE_REST??binanceTransport.rest,ws:process.env.BINANCE_WS??binanceTransport.ws},chartNetwork),
+  bybit:bybitAdapter({...bybitTransport,rest:process.env.BYBIT_REST??bybitTransport.rest,ws:process.env.BYBIT_WS??bybitTransport.ws},chartNetwork),
 };
 const native=mode==='live'?sharedNativeRequests((id,before,limit,frame,signal,request)=>{
   const [exchange,,symbol]=id.split(':');
   const adapter:Adapter=exchange==='binance'?adapters.binance:adapters.bybit;
   return adapter.loadChartBars?.(symbol,before,limit,signal?AbortSignal.any([stop.signal,signal]):stop.signal,frame,request)??Promise.resolve([]);
-}):undefined;
+},chartNetwork):undefined;
 const archive=native?((id:string,before:number,limit:number,signal?:AbortSignal)=>native(id,before,limit,'3m',signal)):undefined;
-const chartCurrentCache=new Map<string,{expires:number;value:Promise<{bars:Bar[];asOf:number}|null>}>();
+const chartCurrentCache=new Map<string,{expires:number;value:SharedRead<{bars:Bar[];asOf:number}|null>}>();
 const app=createApp({origin,ownerHash,secureCookie,trustedProxyIp:process.env.TRUSTED_PROXY_IP,sessions:store,ready:async()=>{
   await pool.query('SELECT 1');
   if(mode==='live') checkMarketHealth(engine);
@@ -70,23 +74,26 @@ const app=createApp({origin,ownerHash,secureCookie,trustedProxyIp:process.env.TR
   bootstrap:()=>engine.bootstrap(),
   chart:(...args)=>engine.chart(...args),
   chartArchive:(id,before,limit,view)=>engine.chart(id,before,limit,{days:30,load:archive,native,...view}),
-  chartCurrent:async(id,frame)=>{
+  chartCurrent:async(id,frame,signal)=>{
     if(!native) return null;
-    const key=id+'|'+frame;
+    signal.throwIfAborted();
+    const asOf=Date.now(),before=frameBucket(asOf,frame)+frameMs(frame);
+    const key=id+'|'+frame+'|'+before;
     const cached=chartCurrentCache.get(key);
-    if(cached&&cached.expires>Date.now()) return cached.value;
-    const asOf=Date.now();
-    const entry={expires:Infinity,value:(async()=>{
-      if((await store.chartInstrument(id))?.status!=='trading') return null;
-      const bars=await native(id,frameBucket(asOf,frame)+frameMs(frame),3,frame);
-      return {bars,asOf:native.asOf?.(id,frameBucket(asOf,frame)+frameMs(frame),3,frame)??asOf};
-    })()};
+    if(cached&&!cached.value.cancelled&&cached.expires>Date.now()) return cached.value.read(signal);
+    const entry={expires:Infinity,value:new SharedRead(async stop=>{
+      try{
+        if((await store.chartInstrument(id))?.status!=='trading')return null;
+        const bars=await native(id,before,3,frame,stop);
+        return {bars,asOf:native.asOf?.(id,before,3,frame)??asOf};
+      }catch(error){
+        if(chartCurrentCache.get(key)===entry)chartCurrentCache.delete(key);
+        throw error;
+      }finally{entry.expires=Date.now()+(native.asOf?0:4000);}
+    })};
     chartCurrentCache.set(key,entry);
     if(chartCurrentCache.size>128) chartCurrentCache.delete(chartCurrentCache.keys().next().value!);
-    void entry.value.then(()=>{entry.expires=Date.now()+(native.asOf?0:4000);},()=>{
-      if(chartCurrentCache.get(key)===entry) chartCurrentCache.delete(key);
-    });
-    return entry.value;
+    return entry.value.read(signal);
   },
   feed:(...args)=>store.feed(...args),feedCursor:()=>store.feedCursor(),
 }});
@@ -96,7 +103,8 @@ lease.on('notification',event=>{
 });
 await lease.query('LISTEN kontur_sessions_revoked');
 engine=new Engine(store,await store.currentSettings(),app);
-engine.invalidateHistory=id=>native?.invalidate?.(id);
+engine.invalidateHistory=(id,frame)=>native?.invalidate?.(id,undefined,undefined,frame);
+if(chartNetwork)registerChartNetwork(app,chartNetwork);
 app.get('/api/chart-cache',async()=>({history:native?.stats?.()??{enabled:false},publicReads:store.chartReadStats}));
 app.get('/api/btc-guard',async()=>engine.btcGuardStatus());
 const {telegram}=await installPriceAlertServices(app,engine,pool,process.env.TELEGRAM_BOT_TOKEN);
@@ -109,7 +117,7 @@ if(trace) {
   trace.write({kind:'profile',at:Date.now(),settings:engine.settings});
 }
 registerOwnerRoutes(app,store,engine,createInstrumentMetrics(store,native,mode==='live'
-  ?exchange=>adapters[exchange].loadFunding(AbortSignal.any([stop.signal,AbortSignal.timeout(12_000)])):undefined));
+  ?(exchange,signal)=>adapters[exchange].loadFunding(AbortSignal.any([stop.signal,signal,AbortSignal.timeout(12_000)])):undefined));
 registerWatchlistRoutes(app,store,adapters,stop.signal,native);
 registerJournalRoutes(app,pool,mode==='live'?process.env.JOURNAL_ENCRYPTION_KEY:undefined);
 const listings=registerListings(app,pool);

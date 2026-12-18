@@ -4,9 +4,11 @@ import type {Chart} from '../../packages/contracts/src/wire.ts';
 import {frameBucket,frameMs,type ChartFrame} from '../../packages/contracts/src/time.ts';
 import {fetchChartArchive} from '../../apps/web/src/features/chart/chart-data.ts';
 import {useChartHistory} from '../../apps/web/src/features/chart/use-chart-history.ts';
+import {clearRecentCharts} from '../../apps/web/src/features/chart/recent-chart.ts';
 
 const lifecycle=vi.hoisted(()=>({cleanups:[] as (()=>void)[],refs:[] as {current:unknown}[],states:[] as {value:unknown}[]}));
-vi.mock('react',()=>({
+vi.mock('react',async original=>({
+ ...await original<typeof import('react')>(),
  useEffect:(effect:()=>undefined|(()=>void))=>{const cleanup=effect();if(cleanup)lifecycle.cleanups.push(cleanup);},
  useRef:(value:unknown)=>{const ref={current:value};lifecycle.refs.push(ref);return ref;},
  useState:(initial:unknown)=>{
@@ -27,7 +29,7 @@ const response=(frame:ChartFrame,count:number,unavailable=false):Chart=>{
  return {instrumentId:id,bars,signals:[],oi:[],liq:[],status:'История',history:{nextBefore:null,unavailable}};
 };
 beforeEach(()=>{vi.stubGlobal('document',Object.assign(new EventTarget(),{hidden:false}));vi.useFakeTimers();vi.setSystemTime(epoch);vi.mocked(fetchChartArchive).mockReset();lifecycle.refs=[];lifecycle.states=[];});
-afterEach(()=>{for(const cleanup of lifecycle.cleanups.splice(0))cleanup();vi.unstubAllGlobals();vi.useRealTimers();});
+afterEach(()=>{for(const cleanup of lifecycle.cleanups.splice(0))cleanup();clearRecentCharts();vi.unstubAllGlobals();vi.useRealTimers();});
 const limits=()=>vi.mocked(fetchChartArchive).mock.calls.map(call=>call[5]);
 const latestState=()=>lifecycle.states[0].value as {chart:Chart;unavailable:boolean};
 

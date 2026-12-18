@@ -6,6 +6,7 @@ import {profile,chartWindowDepth,visibleChartDepth} from '../../../../../package
 import type {Exchange} from '../../../../../packages/contracts/src/market.ts';
 import type {MarketFilters,RuleId,SettingsVersion,Settings as Model} from '../../../../../packages/contracts/src/settings.ts';
 import {api,mutation} from '../../api.ts';
+import {ChartNetworkSettings} from './ChartNetworkSettings.tsx';
 import {ChartHotkeySettings} from '../chart/DrawingTools.tsx';
 import {PriceAlertSettings} from '../price-alerts/PriceAlerts.tsx';
 import {SignalAlertSettings} from '../screener/SignalAlerts.tsx';
@@ -189,6 +190,7 @@ function SettingsForm({initial,csrf,onListingsChanged,onSaved,signalAlerts,hidde
         <input required type="number" min={chartWindowDepth.min} max={chartWindowDepth.max} value={depth}
           onChange={event=>setDepth(event.target.value)}/>
       </label></div>
+      {!browserOnly&&<ChartNetworkSettings csrf={csrf}/>}
       {chartControls}
     </section>}
     {category==='alerts'&&<><SignalAlertSettings alerts={signalAlerts}/>{!browserOnly&&<PriceAlertSettings/>}</>}

@@ -33,6 +33,27 @@ it('returns quote turnover for the last 24 hours alongside watchlist metrics',as
   }finally{await app.close();}
 });
 
+it('drops an abandoned chart OI request before its deadline',async()=>{
+  const app=Fastify();
+  const started=Promise.withResolvers<AbortSignal>();
+  const gate=Promise.withResolvers<[]>();
+  const adapter={loadOiHistory:(_symbol:string,_before:number,_limit:number,signal:AbortSignal)=>{
+    started.resolve(signal);
+    return gate.promise;
+  }} as unknown as Adapter;
+  const store={chartInstrument:async()=>({status:'trading'})} as unknown as Store;
+  registerWatchlistRoutes(app,store,{binance:adapter,bybit:adapter},new AbortController().signal,async()=>[]);
+  const url=await app.listen({host:'127.0.0.1',port:0});
+  const client=new AbortController();
+  try{
+    const request=fetch(url+'/api/chart-oi?instrumentId=binance:usdt-perp:BTCUSDT&frame=5m&from=1000',{signal:client.signal});
+    const upstream=await started.promise;
+    client.abort();
+    await expect(request).rejects.toMatchObject({name:'AbortError'});
+    await vi.waitFor(()=>expect(upstream.aborted).toBe(true));
+  }finally{gate.resolve([]);await app.close();}
+});
+
 it('requests coarser real OI snapshots for a wider chart and preserves the exclusive cutoff',async()=>{
   const app=Fastify();
   const before=Date.UTC(2026,10,26);

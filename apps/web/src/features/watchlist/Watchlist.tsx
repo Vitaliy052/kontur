@@ -3,7 +3,8 @@ import {withTimeout} from '../../request-signal.ts';
 import {exchanges,exchangeNames,instrumentExchange} from '../../../../../packages/contracts/src/exchanges.ts';
 import {useVisibleEffect} from '../../visible-effect.ts';
 import {storage} from '../../storage.ts';
-import {useEffect,useId,useMemo,useRef,useState} from 'react';
+import {useContext,useEffect,useId,useMemo,useRef,useState} from 'react';
+import {ChartScreenActive} from '../chart/chart-loading.ts';
 import {instrumentSchema} from '../../../../../packages/contracts/src/market.ts';
 import type {Exchange,WatchlistRow} from '../../../../../packages/contracts/src/market.ts';
 import {normalizeSymbolQuery} from '../../../../../packages/contracts/src/symbols.ts';
@@ -56,6 +57,7 @@ export function Watchlist({selected,onSelect,charts,onOpen,initialDepth}:{
   const [error,setError]=useState('');
   const [copyStatus,setCopyStatus]=useState<{id:string;message:string}>();
   const priority=useRef<string[]>([]);
+  const active=useContext(ChartScreenActive);
   const list=useRef<HTMLDivElement>(null);
   const [limit,setLimit]=useState(pageSize);
   const [offset,setOffset]=useState(0);
@@ -104,6 +106,7 @@ export function Watchlist({selected,onSelect,charts,onOpen,initialDepth}:{
   priority.current=[...new Set([selected,...visible.slice(offset,offset+16).map(row=>row.id),...uncalculated.map(row=>row.id)]
     .filter(Boolean))].slice(0,18);
   useVisibleEffect(()=>{
+    if(!active)return;
     const controller=new AbortController();
     let timer:ReturnType<typeof setTimeout>;
     async function load() {
@@ -119,7 +122,7 @@ export function Watchlist({selected,onSelect,charts,onOpen,initialDepth}:{
     }
     void load();
     return ()=>{controller.abort();clearTimeout(timer);};
-  },[exchange]);
+  },[exchange,active]);
   useEffect(()=>{
     if(!current&&visible.length) onSelect(visible[0].id);
   },[current,visible,onSelect]);

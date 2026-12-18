@@ -17,16 +17,29 @@ export function wheelZoom(chart:IChartApi,host:HTMLElement,smoothness:()=>number
   const scale=chart.timeScale();
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
   let frame:number|undefined;
+  let rebased:WindowRange|undefined;
+  let destination:WindowRange|undefined;
+  function rebase(range:WindowRange){
+    // setVisibleLogicalRange is committed on the next chart frame. A pending
+    // wheel tick must not overwrite the prepend with pre-pagination indices.
+    if(target){
+      rebased=range;
+      destination=anchoredRange(range,target,ratio);
+    }
+  }
   let target=0,ratio=0,started=0,deadline=0,duration=0;
   function cancel(){
     if(frame!==undefined)cancelAnimationFrame(frame);
     frame=undefined;
     target=0;
+    rebased=undefined;
+    destination=undefined;
     delete host.dataset.zooming;
   }
   function tick(now:number){
     frame=undefined;
-    const range=scale.getVisibleLogicalRange();
+    const range=rebased??scale.getVisibleLogicalRange();
+    rebased=undefined;
     if(!range||!target)return cancel();
     const count=range.to-range.from+1;
     const elapsed=Math.max(1,now-started);
@@ -35,7 +48,7 @@ export function wheelZoom(chart:IChartApi,host:HTMLElement,smoothness:()=>number
     const next=count*Math.pow(target/count,1-remaining);
     const done=now>=deadline||Math.abs(next-target)<target*.001;
     const length=done?target:next;
-    scale.setVisibleLogicalRange(anchoredRange(range,length,ratio));
+    scale.setVisibleLogicalRange(done&&destination?destination:anchoredRange(range,length,ratio));
     share(length-1);
     if(done)target=0;
     frame=requestAnimationFrame(tick);
@@ -50,6 +63,7 @@ export function wheelZoom(chart:IChartApi,host:HTMLElement,smoothness:()=>number
     // A reversal should respond immediately, even during a fast spin.
     const base=target&&(target-current)*steps>0?target:current;
     target=Math.max(2,Math.min(width/scale.options().minBarSpacing,base*Math.pow(1.12,steps)));
+    destination=anchoredRange(range,target,ratio);
     const amount=reduced.matches?0:smoothness();
     duration=amount?50+amount*2.9:0;
     const now=performance.now();
@@ -60,5 +74,5 @@ export function wheelZoom(chart:IChartApi,host:HTMLElement,smoothness:()=>number
       frame=requestAnimationFrame(tick);
     }
   }
-  return {wheel,cancel};
+  return {wheel,cancel,rebase};
 }

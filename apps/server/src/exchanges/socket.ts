@@ -1,6 +1,7 @@
 import WebSocket from 'ws';
 import type {RawData} from 'ws';
 import type {Stream} from './adapter.ts';
+import {marketStream} from './chart-network.ts';
 
 type Subscription = {
   url:string; commands:object[]; heartbeat?:object; freshMs:number; rotationMs:number;
@@ -51,6 +52,7 @@ export function openSocket(options:Subscription, signal:AbortSignal):Stream {
     if(socket.readyState===WebSocket.OPEN) socket.send(JSON.stringify(options.heartbeat));
   },20_000):undefined;
   socket.on('open',()=>{
+    marketStream.connections++;
     clearTimeout(deadline);
     function sendNext() {
       if(stopped) return;
@@ -69,6 +71,8 @@ export function openSocket(options:Subscription, signal:AbortSignal):Stream {
   });
   socket.on('message',(raw:RawData)=>{
     if(stopped) return;
+    marketStream.messages++;
+    marketStream.bytes+=Array.isArray(raw)?raw.reduce((n,b)=>n+b.byteLength,0):raw.byteLength;
     const at=Date.now();
     let result:ReturnType<Subscription['process']>;
     try {

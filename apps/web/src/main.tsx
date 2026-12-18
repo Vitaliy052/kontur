@@ -30,6 +30,8 @@ import {ExpandedInstrument} from './features/chart/ExpandedInstrument.tsx';
 import {ChartOpenButtons} from './features/chart/ChartOpenButtons.tsx';
 import {DrawingProvider,useChartShortcut} from './features/chart/DrawingTools.tsx';
 import {ChartFeedContext} from './features/chart/use-chart-fallback.tsx';
+import {ChartScreenActive} from './features/chart/chart-loading.ts';
+import {clearRecentCharts} from './features/chart/recent-chart.ts';
 import {ruleLabels as labels,Settings} from './features/settings/Settings.tsx';
 import {visibleOrder,visibleSignals} from './features/screener/order.ts';
 import {CardMetrics} from './features/screener/CardMetrics.tsx';
@@ -102,6 +104,7 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
   const priceReceive=priceAlerts.receive,priceRefresh=priceAlerts.refresh;
   const [data,setData]=useState<Bootstrap>();
   const [charts]=useState(createChartCache);
+  useEffect(()=>clearRecentCharts,[]);
   const [connection,setConnection]=useState('Подключение');
   const [error,setError]=useState('');
   const [grid,setGrid]=useState<4|9>(9);
@@ -129,7 +132,8 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
   const initialDepth=visibleChartDepth(data?.settings.value);
   const [railOpen,setRailOpen]=useState(false);
   const closeRail=useCallback(()=>setRailOpen(false),[]);
-  const market=useMarketGrid(tab==='market',marketVenue,initialDepth,railOpen&&(tab==='screener'||tab==='market'));
+  const screenActive=!detail&&!settingsOpen;
+  const market=useMarketGrid(screenActive&&tab==='market',marketVenue,initialDepth,screenActive&&railOpen&&(tab==='screener'||tab==='market'));
   const screenerZoom=useSharedChartZoom(initialDepth);
   const [recent,setRecent]=useState<Signal[]>([]);
   const [pumpRevisions,setPumpRevisions]=useState<Record<string,number>>({});
@@ -430,6 +434,7 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
         </button>
       </div>
     </header>
+    <ChartScreenActive.Provider value={screenActive}>
     <main className={'content'+(tab==='watchlist'?' content-watchlist':tab==='market'?' content-market-grid':tab==='screener'?' content-screener':'')}>
       {tab==='screener'&&<div className="screener-toolbar obs-tools" role="group" aria-label="Управление графиками скринера">
         {railToggle}
@@ -489,6 +494,7 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
       </div>}
       {tab==='screener'&&visible.length>0&&screenerLayout.compact&&<ChartPages label="Страницы скринера" page={currentScreenerPage} pageCount={screenerPages} onChange={setScreenerPage}/>}
     </main>
+    </ChartScreenActive.Provider>
     {detail&&<LiveChart cache={charts} id={detail.id}>{chart=>detail.expanded?<ExpandedInstrument key={detail.id+'|'+(detail.signal?.id??'live')}
       id={detail.id} move={move} tradeAt={detail.tradeAt} startLive={detail.startLive} signal={detail.signal} chart={chart} initialDepth={initialDepth}
       onClose={()=>setDetail(undefined)}

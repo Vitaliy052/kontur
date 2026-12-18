@@ -1,8 +1,71 @@
 import {expect,it,vi} from 'vitest';
 import {SharedChartHistory} from '../../apps/server/src/market/shared-chart-history.ts';
+import {queueNativeRequests} from '../../apps/server/src/market/chart-history.ts';
 import {frameMs} from '../../packages/contracts/src/time.ts';
 import type {Bar} from '../../packages/contracts/src/market.ts';
 const step=frameMs('1m'),id='binance:usdt-perp:BTCUSDT';
+it('drops queued and active readers even when the shared history cache is disabled',async()=>{
+  const gate=Promise.withResolvers<void>(),cancel=new AbortController();
+  const signals:AbortSignal[]=[];
+  const read=queueNativeRequests(async(_id,_before,_limit,_frame,signal)=>{
+    signals.push(signal!);await gate.promise;return [];
+  });
+  const results=Promise.allSettled(Array.from({length:7},(_,i)=>read(id+i,999*step,1,'1m',cancel.signal)));
+  await Promise.resolve();
+  cancel.abort();
+  gate.resolve();
+  await results;
+  expect(signals).toHaveLength(4);
+  expect(signals.every(signal=>signal.aborted)).toBe(true);
+});
+
+it('keeps foreground slots free even when metric work arrives first',async()=>{
+  const gate=Promise.withResolvers<void>();
+  const starts:string[]=[];
+  const cache=new SharedChartHistory(async(key,before)=>{
+    starts.push(key);await gate.promise;return [bar(before-step)];
+  },{network:new AbortController()});
+  const jobs=Array.from({length:6},(_,i)=>cache.read(id+i,999*step,1,'1m',undefined,{background:true}));
+  jobs.push(cache.read(id,999*step,1,'1m'));
+  await Promise.resolve();
+  const initial=starts.slice();
+  gate.resolve();await Promise.all(jobs);
+  expect(initial).toContain(id);
+});
+it('aborts active loads and skips all queued work once the last reader leaves',async()=>{
+  const gate=Promise.withResolvers<void>(),controller=new AbortController();
+  const starts:AbortSignal[]=[];
+  const cache=new SharedChartHistory(async(_id,_before,_limit,_frame,signal)=>{
+    starts.push(signal!);await gate.promise;return [];
+  });
+  const jobs=Array.from({length:9},(_,i)=>cache.read(id+i,999*step,1,'1m',controller.signal));
+  await Promise.resolve();
+  expect(starts).toHaveLength(4);
+  controller.abort();
+  await Promise.allSettled(jobs);
+  gate.resolve();
+  await vi.waitFor(()=>expect(cache.stats().pending).toBe(0));
+  expect(starts).toHaveLength(4);
+  expect(starts.every(signal=>signal.aborted)).toBe(true);
+});
+it('a 3m repair cannot evict other timeframes of the same symbol',async()=>{
+  const {cache,load,before}=fixture();
+  await cache.read(id,before,10,'1m');
+  cache.invalidate(id,undefined,undefined,'3m');
+  await cache.read(id,before,10,'1m');
+  expect(load).toHaveBeenCalledTimes(1);
+});
+it('offers known bars without calling the source when charts are paused, then resumes only on demand',async()=>{
+  let pause=new AbortController();
+  const {cache,load,advance,before}=fixture({network:{get signal(){return pause.signal;}}});
+  await cache.read(id,before,20,'1m');
+  advance(3000);pause.abort();
+  await expect(cache.read(id,before,20,'1m')).rejects.toMatchObject({bars:expect.arrayContaining([bar(before-2*step)])});
+  pause=new AbortController();
+  expect(load).toHaveBeenCalledTimes(1);
+  await cache.read(id,before,20,'1m');
+  expect(load).toHaveBeenCalledTimes(2);
+});
 const bar=(openAt:number):Bar=>({openAt,open:'1',high:'2',low:'1',close:'2',turnover:'10',final:true,quality:'complete',revision:0});
 function fixture(options={}) {
   let now=step*10000+23000;

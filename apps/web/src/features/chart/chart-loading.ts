@@ -1,4 +1,7 @@
-import {useCallback,useState} from 'react';
+import {createContext,useCallback,useContext,useState} from 'react';
+
+// IntersectionObserver still reports cards covered by a modal as visible.
+export const ChartScreenActive=createContext(true);
 
 export function useChartVisibility() {
   const [visible,setVisible]=useState(typeof IntersectionObserver==='undefined');
@@ -11,7 +14,8 @@ export function useChartVisibility() {
     observer.observe(element);
     return ()=>observer.disconnect();
   },[]);
-  return {visible,observe};
+  const active=useContext(ChartScreenActive);
+  return {visible:visible&&active,observe};
 }
 
 export const retryDelay=(failures:number)=>Math.min(8000,1000*2**(failures-1));

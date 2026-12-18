@@ -1,5 +1,6 @@
 import {afterEach,expect,it,vi} from 'vitest';
 import {createApp} from '../../apps/server/src/api/app.ts';
+import {ChartNetwork,registerChartNetwork} from '../../apps/server/src/exchanges/chart-network.ts';
 import {checkPassword} from '../../apps/server/src/auth/hash.ts';
 import {LoginLimit} from '../../apps/server/src/auth/login-limit.ts';
 import {setTimeout as delay} from 'node:timers/promises';
@@ -29,6 +30,20 @@ afterEach(async()=>{
   vi.clearAllMocks();
   vi.unstubAllEnvs();
   logs.length=0;
+});
+
+it('protects diagnostics and restricts the immediate chart pause to authenticated same-origin mutations',async()=>{
+  setup();
+  const control=new ChartNetwork();
+  registerChartNetwork(app,control);
+  const url='/api/chart-network',method='PUT',payload={localOnly:true};
+  expect((await app.inject({url})).statusCode).toBe(401);
+  expect((await app.inject({url,method,payload,headers:{cookie,origin}})).statusCode).toBe(403);
+  const headers={cookie,origin,'x-csrf-token':session.csrf};
+  expect((await app.inject({url,method,headers,payload:{localOnly:'yes'}})).statusCode).toBe(400);
+  expect(control.signal.aborted).toBe(false);
+  expect((await app.inject({url,method,headers,payload})).json().localOnly).toBe(true);
+  expect((await app.inject({url,headers})).json().localOnly).toBe(true);
 });
 
 it('limits by the address forwarded by Caddy and resets on success and timeout',async()=>{

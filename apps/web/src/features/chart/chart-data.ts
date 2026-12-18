@@ -17,7 +17,11 @@ export function fetchChartArchive(id:string,before?:number,signal?:AbortSignal,f
   if(at!==undefined) params.set('at',String(at));
   if(!panels) params.set('panels','0');
   if(days!==undefined) params.set('days',String(days));
-  return api<Chart>('chart?'+params,{signal});
+  return api<Chart>('chart?'+params,{signal}).then(chart=>{
+    signal?.throwIfAborted();
+    if(chart.instrumentId!==id)throw Error('Получена история другого инструмента');
+    return chart;
+  });
 }
 
 export function signalBars(history:Bar[],snapshot:Bar[],at:number,frame:ChartFrame) {

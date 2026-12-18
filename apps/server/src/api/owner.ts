@@ -1,4 +1,5 @@
 import {randomUUID} from 'node:crypto';
+import {whileConnected} from './client-signal.ts';
 import {z} from 'zod';
 import type {FastifyInstance} from 'fastify';
 import type {Store} from '../storage/store.ts';
@@ -11,7 +12,7 @@ import {settingsSchema,workspaceSchema} from '../../../../packages/contracts/src
 
 const expectedVersion=z.number().int().positive();
 const idParam=z.object({id:z.uuid()});
-export function registerOwnerRoutes(app:FastifyInstance,store:Store,engine:Engine,instrumentMetrics?:(id:string)=>Promise<InstrumentMetrics>) {
+export function registerOwnerRoutes(app:FastifyInstance,store:Store,engine:Engine,instrumentMetrics?:(id:string,signal:AbortSignal)=>Promise<InstrumentMetrics>) {
   app.get('/api/ops',async()=>({sources:engine.sources,settingsVersion:engine.settings.version,...engine.metrics.snapshot()}));
   app.get('/api/settings',async()=>engine.settings);
   app.put('/api/settings',async (request,reply)=>{
@@ -38,7 +39,7 @@ export function registerOwnerRoutes(app:FastifyInstance,store:Store,engine:Engin
   if(instrumentMetrics) app.get('/api/instrument-metrics',async(request,reply)=>{
     const q=z.object({instrumentId:instrumentSchema}).safeParse(request.query);
     if(!q.success) return reply.code(400).send({error:'Неизвестный инструмент'});
-    return instrumentMetrics(q.data.instrumentId);
+    return whileConnected(reply,signal=>instrumentMetrics(q.data.instrumentId,signal));
   });
   app.get('/api/signals/:id',async (request,reply)=>{
     const p=idParam.safeParse(request.params);

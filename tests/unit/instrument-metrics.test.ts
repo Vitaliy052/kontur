@@ -1,6 +1,29 @@
-import {expect,it} from 'vitest';
+import {expect,it,vi} from 'vitest';
 import type {Bar} from '../../packages/contracts/src/market.ts';
-import {btcCorrelation,natr5m} from '../../apps/server/src/market/instrument-metrics.ts';
+import {btcCorrelation,natr5m,createInstrumentMetrics} from '../../apps/server/src/market/instrument-metrics.ts';
+import type {Store} from '../../apps/server/src/storage/store.ts';
+
+it('stops abandoned card metrics while preserving BTC and funding shared with another card',async()=>{
+  const store={chartInstrument:async()=>({status:'trading'})} as unknown as Store;
+  const seen=new Map<string,AbortSignal>();
+  const gate=Promise.withResolvers<void>();
+  const metrics=createInstrumentMetrics(store,async(id,_before,_limit,_frame,signal)=>{
+    seen.set(id,signal!);await gate.promise;return [];
+  },async(_exchange,signal)=>{
+    seen.set('funding',signal);await gate.promise;return new Map();
+  });
+  const ab=new AbortController(),cd=new AbortController();
+  const queries=[metrics('bybit:usdt-perp:ETHUSDT',ab.signal),metrics('bybit:usdt-perp:BTCUSDT',cd.signal)];
+  try{
+    await vi.waitFor(()=>expect(seen.size).toBe(3));
+    ab.abort();
+    expect(seen.get('bybit:usdt-perp:ETHUSDT')?.aborted).toBe(true);
+    expect(seen.get('bybit:usdt-perp:BTCUSDT')?.aborted).toBe(false);
+    expect(seen.get('funding')?.aborted).toBe(false);
+    cd.abort();
+    expect([...seen.values()].every(s=>s.aborted)).toBe(true);
+  }finally{gate.resolve();await Promise.all(queries);}
+});
 
 const step=300_000;
 const bar=(index:number,high='110',final=true):Bar=>({

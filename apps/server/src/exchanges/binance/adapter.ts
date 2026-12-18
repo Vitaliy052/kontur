@@ -11,9 +11,9 @@ export const binanceTransport = {
   weightPerMin:1000, historicalOiPerMinute:150, targetOiPeriodSec:30,
   subscriptionBatch:100, streamsPerConnection:300, rotationMs:23.75*60*60*1000, freshMs:45_000,
 };
-export function binanceAdapter(config=binanceTransport):Adapter {
-  const rest=new RestClient(config.rest,config.weightPerMin);
-  const oiHistory=new RestClient(config.rest,config.historicalOiPerMinute);
+export function binanceAdapter(config=binanceTransport,network?:import('../chart-network.ts').ChartNetwork):Adapter {
+  const rest=new RestClient(config.rest,config.weightPerMin,network);
+  const oiHistory=new RestClient(config.rest,config.historicalOiPerMinute,network);
   function loadKlines(symbol:string,before:number,limit:number,signal:AbortSignal,frame:ChartFrame,request?:ChartRequest) {
     return rest.get<unknown[]>('/fapi/v1/klines?'+new URLSearchParams({
       symbol,interval:frame,endTime:String(before-1),limit:String(limit),
@@ -23,7 +23,7 @@ export function binanceAdapter(config=binanceTransport):Adapter {
     exchange:'binance',
     grouping:{size:60,rotationMs:config.rotationMs-15*60_000},
     async loadFunding(signal) {
-      return binanceFunding(await rest.get<unknown[]>('/fapi/v1/premiumIndex',10,signal));
+      return binanceFunding(await rest.get<unknown[]>('/fapi/v1/premiumIndex',10,signal,{background:true,purpose:'funding'}));
     },
     async loadUniverse(signal,onDiscard) {
       const info=await rest.get<{symbols:unknown[]}>('/fapi/v1/exchangeInfo',1,signal);
@@ -46,7 +46,7 @@ export function binanceAdapter(config=binanceTransport):Adapter {
     async loadOiHistory(symbol,before,limit,signal,period='5m') {
       const rows=await oiHistory.get<unknown[]>('/futures/data/openInterestHist?'+new URLSearchParams({
         symbol,period,limit:String(limit),endTime:String(before-1),
-      }),1,signal);
+      }),1,signal,{background:true,purpose:'oi'});
       return binanceOiHistory(rows,symbol,before);
     },
     async pollOi(symbols,onEvent,signal) {

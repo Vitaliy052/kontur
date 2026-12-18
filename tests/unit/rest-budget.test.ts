@@ -11,6 +11,30 @@ vi.mock('node:timers/promises',()=>({
 }));
 afterEach(()=>{vi.useRealTimers();vi.unstubAllGlobals();});
 const host='https://fapi.binance.com';
+it('halts requests to the Bybit host for ten minutes on an explicit IP ban',async()=>{
+  vi.useFakeTimers();
+  const api='https://api.bybit.com',signal=new AbortController().signal;
+  const fetcher=vi.fn(async()=>Response.json([])).mockResolvedValueOnce(new Response('access too frequent',{status:403}));
+  vi.stubGlobal('fetch',fetcher);
+  await expect(new RestClient(api,600).get('/v5/market/kline',1,signal)).rejects.toThrow('403');
+  const other=new RestClient(api,600).get('/v5/market/tickers',1,signal);
+  await vi.advanceTimersByTimeAsync(599999);
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(1);
+  await other;
+});
+it('observes a Bybit API throttle returned inside a successful HTTP response',async()=>{
+  vi.useFakeTimers();
+  const api='https://api.bybit.com',signal=new AbortController().signal;
+  const fetcher=vi.fn(async()=>Response.json({retCode:0})).mockResolvedValueOnce(Response.json({retCode:10006}));
+  vi.stubGlobal('fetch',fetcher);
+  await expect(new RestClient(api,600).get('/v5/market/kline',1,signal)).rejects.toThrow('10006');
+  const other=new RestClient(api,600).get('/v5/market/tickers',1,signal);
+  await vi.advanceTimersByTimeAsync(29999);
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(1);
+  await other;
+});
 
 it.each([429,418])('shares a %i pause across spot checks, historical OI and regular REST only on the affected host',async status=>{
   vi.useFakeTimers();

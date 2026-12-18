@@ -131,12 +131,12 @@ h1,h2,p{margin:0}
 .expanded-instrument{width:min(1480px,97vw);max-height:96dvh;padding:14px;background:var(--surface,#111820);color:inherit;
   border:1px solid var(--line-strong,#41525f);border-radius:var(--chart-radius);overflow:auto}
 @keyframes open-chart{from{opacity:0;transform:translateY(9px) scale(.977)}to{opacity:1;transform:none}}
-@keyframes open-panel{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+@keyframes open-panel{from{opacity:0;transform:translateX(5px)}to{opacity:1;transform:none}}
 @keyframes shade-chart{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:no-preference){
-  .expanded-instrument[open]{animation:open-chart 215ms cubic-bezier(.18,.75,.22,1)}
+  .expanded-instrument[open]{animation:open-chart 125ms cubic-bezier(.18,.75,.22,1)}
   .expanded-instrument[open]::backdrop{animation:shade-chart 185ms ease-out}
-  .inspector{animation:open-panel 195ms cubic-bezier(.18,.75,.22,1)}
+  .inspector{animation:open-panel 115ms cubic-bezier(.18,.75,.22,1)}
   .watch-flag .watch-flag-banner{transition:fill .14s,color .14s}
 }
 .expanded-instrument-head>div:first-child{margin-right:auto}

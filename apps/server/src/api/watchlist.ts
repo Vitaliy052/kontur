@@ -8,6 +8,8 @@ import type {Adapter,OiPeriod} from '../exchanges/adapter.ts';
 import type {Store} from '../storage/store.ts';
 import type {NativeChartSource} from '../market/chart-history.ts';
 import {natr5m} from '../market/instrument-metrics.ts';
+import {SharedRead} from '../market/shared-read.ts';
+import {whileConnected} from './client-signal.ts';
 
 const watchQuery=z.object({exchange:exchangeSchema.default('binance'),
   priority:z.string().max(1100).default('').transform(value=>value?value.split(','):[]).pipe(z.array(instrumentSchema).max(18))});
@@ -90,7 +92,7 @@ export function registerWatchlistRoutes(app:FastifyInstance,store:Store,adapters
     }));
   });
 
-  const oiCache=new Map<string,{expires:number;points:Promise<OiPoint[]>}>();
+  const oiCache=new Map<string,{expires:number;points:SharedRead<OiPoint[]>}>();
   let pendingOi=0;
   app.get('/api/chart-oi',async(request,reply)=>{
     const query=oiQuery.safeParse(request.query);
@@ -106,25 +108,27 @@ export function registerWatchlistRoutes(app:FastifyInstance,store:Store,adapters
     const limit=Math.min(500,Math.max(1,Math.ceil((last-from)/step)+1));
     const key=[id,period,last,limit].join('|');
     let cached=oiCache.get(key);
-    if(!cached||cached.expires<=Date.now()) {
+    if(!cached||cached.points.cancelled||cached.expires<=Date.now()) {
       if(pendingOi>=8) return reply.code(503).send({error:'История OI загружается'});
       const venue=adapters[id.startsWith('binance:')?'binance':'bybit'];
       if(!venue.loadOiHistory||(await store.chartInstrument(id))?.status!=='trading') return [];
       cached=oiCache.get(key);
-      if(!cached||cached.expires<=Date.now()) {
+      if(!cached||cached.points.cancelled||cached.expires<=Date.now()) {
         if(pendingOi>=8) return reply.code(503).send({error:'История OI загружается'});
+        if(reply.raw.destroyed)return [];
         pendingOi++;
-        const points=venue.loadOiHistory(id.split(':')[2],last,limit,AbortSignal.any([stop,AbortSignal.timeout(8000)]),period)
+        const points=new SharedRead<OiPoint[]>(signal=>venue.loadOiHistory!(id.split(':')[2],last,limit,AbortSignal.any([stop,signal,AbortSignal.timeout(8000)]),period)
           .catch(error=>{
             if(oiCache.get(key)?.points===points) oiCache.delete(key);
             throw error;
-          }).finally(()=>{pendingOi--;});
+          }).finally(()=>{pendingOi--;}));
         cached={expires:Date.now()+90_000,points};
         oiCache.set(key,cached);
         if(oiCache.size>96) oiCache.delete(oiCache.keys().next().value!);
       }
     }
-    try{return (await cached.points).filter(point=>point.time>=from&&point.time<before);}
+    const {points}=cached;
+    try{return (await whileConnected(reply,signal=>points.read(signal))).filter(point=>point.time>=from&&point.time<before);}
     catch{return reply.code(503).send({error:'История OI временно недоступна'});}
   });
 }

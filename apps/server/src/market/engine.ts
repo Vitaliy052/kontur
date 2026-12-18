@@ -55,7 +55,7 @@ export class Engine {
   private published=0;
   private btcGuard:BtcGuard;
   trace?:Trace;
-  invalidateHistory?:(id:string)=>void;
+  invalidateHistory?:(id:string,frame?:ChartFrame)=>void;
   constructor(store:Store,settings:SettingsVersion,output:Output) {
     this.store=store;
     this.settings=settings;
@@ -73,7 +73,7 @@ export class Engine {
     for(const entry of await this.store.openPumps()) this.pumps.set(entry.instrumentId,{...entry,coverageGap:true});
   }
   seed(id:string,history:Bar[],observedAt:number,oi:OiPoint[]=[],active:RuleId[]=[]) {
-    this.invalidateHistory?.(id);
+    this.invalidateHistory?.(id,'3m');
     const candles=new CandleSeries(history,observedAt,()=>this.metrics.dedupOverflow(id.split(':')[0] as Exchange));
     this.states.set(id,{candles,episode:null,baseline:null,baselineAt:-1,rules:new RuleState(observedAt,oi,active),scanning:true,pumpBlocked:false,guardPumpBlocked:false});
   }
@@ -132,7 +132,7 @@ export class Engine {
   }
   restoreBars(id:string,bars:Bar[],observedAt=Date.now()) {
     return this.serial(async ()=>{
-      this.invalidateHistory?.(id);
+      this.invalidateHistory?.(id,'3m');
       const state=this.states.get(id);
       if(!state) return;
       const restored=state.candles.mergeHistory(bars);
@@ -160,7 +160,7 @@ export class Engine {
     this.trace?.write({kind:'gap',at,exchange,ids});
     const affected=ids?new Set(ids):undefined;
     for(const [id,state] of this.states) if(id.startsWith(exchange+':')&&(!affected||affected.has(id))) {
-      this.invalidateHistory?.(id);
+      this.invalidateHistory?.(id,'3m');
       const partial=state.candles.interrupt(at);
       if(partial) this.publish(id,partial);
       state.baselineAt=-1;

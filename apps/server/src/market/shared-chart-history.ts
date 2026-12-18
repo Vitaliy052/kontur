@@ -6,9 +6,9 @@ import {TemporaryRestError} from '../exchanges/rest.ts';
 import {setTimeout as sleep} from 'node:timers/promises';
 
 type Slot={bar?:Bar;received:number;checked:number;bucket:number;bytes:number;unknown?:boolean;used:number};
-type Flight={from:number;to:number;work:Promise<void>};
+type Flight={from:number;to:number;work:Promise<void>;controller:AbortController;readers:number;promote?:()=>void};
 type Series={id:string;slots:Map<number,Slot>;flights:Set<Flight>;valid:boolean;used:number};
-type Lane={active:number;pending:number;queueWaitMs:number;maxQueueWaitMs:number;rejected:number;restQueueWaitMs:number;maxRestQueueWaitMs:number;waiting:{priority:number;run:()=>void}[]};
+type Lane={active:number;background:number;pending:number;queueWaitMs:number;maxQueueWaitMs:number;rejected:number;restQueueWaitMs:number;maxRestQueueWaitMs:number;waiting:{priority:number;run:()=>void}[]};
 export class HistoryUnavailable extends Error {
   readonly bars:Bar[];
   constructor(bars:Bar[],cause:unknown) {super('History temporarily unavailable',{cause});this.bars=bars;}
@@ -25,8 +25,10 @@ export class SharedChartHistory {
   private bytes=0;
   private counters={hits:0,joins:0,loads:0,retries:0,barsReceived:0,sourceBytes:0,weight:0,errors:0,rejected:0,evictions:0,queueWaitMs:0,maxQueueWaitMs:0,restQueueWaitMs:0,maxRestQueueWaitMs:0};
   private load:NativeChartSource;
-  constructor(load:NativeChartSource,options:{now?:()=>number;maxBytes?:number;maxSeries?:number;maxPending?:number}={}) {
+  private network?:{signal:AbortSignal};
+  constructor(load:NativeChartSource,options:{now?:()=>number;maxBytes?:number;maxSeries?:number;maxPending?:number;network?:{signal:AbortSignal}}={}) {
     this.load=load;
+    this.network=options.network;
     this.now=options.now??(()=>Date.now());this.maxBytes=options.maxBytes??32*1024*1024;
     this.maxSeries=options.maxSeries??512;this.maxPending=options.maxPending??32;
   }
@@ -34,8 +36,8 @@ export class SharedChartHistory {
     bars:[...this.series.values()].reduce((n,s)=>n+[...s.slots.values()].filter(v=>v.bar).length,0),
     pending:[...this.lanes.values()].reduce((n,l)=>n+l.pending,0),
     exchanges:Object.fromEntries([...this.lanes].map(([key,{waiting,...lane}])=>[key,{...lane,queued:waiting.length,...this.sourceMetrics.get(key)}]))};}
-  invalidate(id:string,from=-Infinity,to=Infinity) {
-    for(const [key,s] of this.series)if(s.id===id) {
+  invalidate(id:string,from=-Infinity,to=Infinity,frame?:ChartFrame) {
+    for(const [key,s] of this.series)if(s.id===id&&(!frame||key.endsWith('|'+frame))) {
       // Generation replacement also fences results that started before the repair.
       s.valid=false;const slots=new Map([...s.slots].filter(([at])=>at<from||at>=to));
       for(const [at,v] of s.slots)if(at>=from&&at<to)this.bytes-=v.bytes;
@@ -58,22 +60,28 @@ export class SharedChartHistory {
       for(let at=from;at<to;at+=step){const bar=s.slots.get(at)?.bar;if(bar)bars.push({...bar});}
       return bars;
     };
-    const wait=(work:Promise<void>)=>{
-      if(!signal)return work;
-      return new Promise<void>((resolve,reject)=>{
-        const abort=()=>{cleanup();reject(signal.reason);};
-        const cleanup=()=>signal.removeEventListener('abort',abort);
-        signal.addEventListener('abort',abort,{once:true});
-        work.then(()=>{cleanup();resolve();},e=>{cleanup();reject(e);});
-        if(signal.aborted)abort();
-      });
+    const wait=async(flights:Flight[])=>{
+      for(const flight of flights)flight.readers++;
+      const cancelled=Promise.withResolvers<never>();
+      const abort=()=>cancelled.reject(signal!.reason);
+      signal?.addEventListener('abort',abort,{once:true});
+      try{
+        if(signal?.aborted)abort();
+        await Promise.race([Promise.all(flights.map(f=>f.work)),cancelled.promise]);
+      }finally{
+        signal?.removeEventListener('abort',abort);
+        for(const flight of flights)if(--flight.readers===0&&s.flights.delete(flight)){
+          flight.controller.abort();
+        }
+      }
     };
     try {
       // A caller can wait on an intersecting flight without locking unrelated ranges.
       for(;;) {
         const overlap=[...s.flights].filter(f=>f.from<to&&f.to>from);
         if(!overlap.length)break;
-        this.counters.joins++;await wait(Promise.all(overlap.map(f=>f.work)).then(()=>{}));
+        if(!view?.background)for(const flight of overlap)flight.promote?.();
+        this.counters.joins++;await wait(overlap);
       }
       if(!s.valid)throw Error('History invalidated');
       const now=this.now(),current=frameBucket(now,frame);
@@ -86,15 +94,17 @@ export class SharedChartHistory {
         if(!fresh)missing.push(at);
       }
       if(!missing.length)this.counters.hits++;
-      const tasks:Promise<void>[]=[];
+      else this.network?.signal.throwIfAborted();
+      const tasks:Flight[]=[];
       for(let i=0;i<missing.length;) {
         const start=missing[i];let end=start+step;i++;
         while(i<missing.length&&missing[i]===end&&(end-start)/step<500){end+=step;i++;}
         const count=(end-start)/step,series=s;
-        const flight:Flight={from:start,to:end,work:Promise.resolve()};
+        const flight:Flight={from:start,to:end,work:Promise.resolve(),controller:new AbortController(),readers:0};
+        const stop=this.network?AbortSignal.any([flight.controller.signal,this.network.signal]):flight.controller.signal;
         // Register synchronously before invoking the source (including queue admission).
         series.flights.add(flight);
-        flight.work=this.schedule(id.split(':')[0],view?.background?2:end>=current?0:1,async lane=>{
+        flight.work=this.schedule(id.split(':')[0],view?.background?2:end>=current?0:1,stop,flight,async (lane,background)=>{
           const exchange=id.split(':')[0];
           let metrics=this.sourceMetrics.get(exchange);
           if(!metrics){metrics={loads:0,bars:0,bytes:0,weight:0,errors:0,retries:0};this.sourceMetrics.set(exchange,metrics);}
@@ -115,8 +125,9 @@ export class SharedChartHistory {
             },13_000);};
             arm();
             try {
-              const page=this.load(id,until,amount,frame,controller.signal,{
-                background:view?.background,onQueued:()=>clearTimeout(timer),
+              stop.throwIfAborted();
+              const page=this.load(id,until,amount,frame,AbortSignal.any([controller.signal,stop]),{
+                background,onQueued:()=>clearTimeout(timer),
                 onDispatch:ms=>{clearTimeout(timer);arm();onDispatch(ms);},
               });
               return await Promise.race([page,deadline.promise]);
@@ -131,8 +142,8 @@ export class SharedChartHistory {
                 metrics.errors++;
                 // Rate-limit cooldown remains owned by RestClient/Retry-After. A
                 // short transient retry is shared by all consumers of this flight.
-                if(attempt||!(error instanceof TemporaryRestError||error instanceof TypeError)||/429|418/.test(String(error)))throw error;
-                this.counters.retries++;metrics.retries++;await sleep(150+Math.random()*150);
+                if(attempt||stop.aborted||!(error instanceof TemporaryRestError||error instanceof TypeError)||/429|418|10006|403/.test(String(error)))throw error;
+                this.counters.retries++;metrics.retries++;await sleep(150+Math.random()*150,undefined,{signal:stop});
               }
             }
           };
@@ -163,6 +174,7 @@ export class SharedChartHistory {
             if(!primary?.length)throw error;
             return {batch:primary,emptyPrefix:start};
           });
+          stop.throwIfAborted();
           if(!series.valid)throw Error('History invalidated');
           const received=observedAt??this.now(),bucket=frameBucket(received,frame),incoming=new Map<number,Bar>();
           for(const bar of batch)if(valid(bar))
@@ -182,9 +194,9 @@ export class SharedChartHistory {
               unknown:!bar&&(!!old?.bar||incoming.size>0&&at>=emptyPrefix),used:received});
           }
         }).finally(()=>{series.flights.delete(flight);this.trim();});
-        tasks.push(flight.work);
+        tasks.push(flight);
       }
-      await wait(Promise.all(tasks).then(()=>{}));
+      if(tasks.length)await wait(tasks);
       if(!s.valid)throw Error('History invalidated');
       if([...s.slots].some(([at,v])=>at>=from&&at<to&&v.unknown))throw Error('Incomplete history page');
       return snapshot();
@@ -212,24 +224,45 @@ export class SharedChartHistory {
       this.series.delete(key);this.counters.evictions++;
     }
   }
-  private schedule(exchange:string,priority:number,run:(lane:Lane)=>Promise<void>):Promise<void> {
-    let lane=this.lanes.get(exchange);if(!lane){lane={active:0,pending:0,waiting:[],queueWaitMs:0,maxQueueWaitMs:0,rejected:0,restQueueWaitMs:0,maxRestQueueWaitMs:0};this.lanes.set(exchange,lane);}
+  private schedule(exchange:string,priority:number,signal:AbortSignal,flight:Flight,run:(lane:Lane,background:boolean)=>Promise<void>):Promise<void> {
+    let lane=this.lanes.get(exchange);if(!lane){lane={active:0,background:0,pending:0,waiting:[],queueWaitMs:0,maxQueueWaitMs:0,rejected:0,restQueueWaitMs:0,maxRestQueueWaitMs:0};this.lanes.set(exchange,lane);}
     const l=lane;
-    if(l.pending>=this.maxPending){l.rejected++;this.counters.rejected++;return Promise.reject(Error('History queue full'));}
+    const limit=this.network&&priority===2?Math.max(1,this.maxPending-4):this.maxPending;
+    if(l.pending>=limit){l.rejected++;this.counters.rejected++;return Promise.reject(Error('History queue full'));}
     l.pending++;const queued=performance.now();
     return new Promise<void>((resolve,reject)=>{
+      const pump=()=>{
+        l.waiting.sort((a,b)=>a.priority-b.priority);
+        while(l.active<4&&l.waiting.length){
+          if(this.network&&l.background&&l.waiting[0].priority===2)break;
+          l.waiting.shift()!.run();
+        }
+      };
+      const cancel=()=>{
+        const index=l.waiting.findIndex(job=>job.run===start);
+        if(index!==-1){l.waiting.splice(index,1);l.pending--;reject(signal.reason);}
+      };
       const start=()=>{
+        flight.promote=undefined;
+        const background=job.priority===2;
+        if(background)l.background++;
+        signal.removeEventListener('abort',cancel);
         l.active++;
         const waitMs=performance.now()-queued;
         l.queueWaitMs+=waitMs;this.counters.queueWaitMs+=waitMs;
         l.maxQueueWaitMs=Math.max(l.maxQueueWaitMs,waitMs);
         this.counters.maxQueueWaitMs=Math.max(this.counters.maxQueueWaitMs,waitMs);
-        void Promise.resolve().then(()=>run(l)).then(resolve,reject).finally(()=>{
+        void Promise.resolve().then(()=>run(l,background)).then(resolve,reject).finally(()=>{
           l.active--;l.pending--;
-          l.waiting.sort((a,b)=>a.priority-b.priority);l.waiting.shift()?.run();
+          if(background)l.background--;
+          pump();
         });
       };
-      if(l.active<4)start();else l.waiting.push({priority,run:start});
+      const job={priority,run:start};
+      flight.promote=()=>{job.priority=0;pump();};
+      l.waiting.push(job);
+      signal.addEventListener('abort',cancel,{once:true});
+      pump();
     });
   }
 }

@@ -27,6 +27,7 @@ export function ScreenerChart(props:ScreenerChartProps) {
 }
 function ScopedScreenerChart({id,chart,signals,recent,hiddenRules,frame='3m',withOi=false,overview=false,showSignalMarkers=!overview,sharedZoom,at,initialDepth,sharedQuote,onExpand}:ScreenerChartProps) {
   const {settings}=useLayout();
+  const [openedAt]=useState(()=>performance.now());
   const [history,setHistory]=useState<History>();
   const request=useRef<AbortController|null>(null);
   const {visible,observe}=useChartVisibility();
@@ -90,13 +91,15 @@ function ScopedScreenerChart({id,chart,signals,recent,hiddenRules,frame='3m',wit
   }
 
   const earlier=before==null?undefined:()=>void loadEarlier();
-  const waitingForHistory=needsHistory&&!initial?.chart&&!initial?.unavailable;
-  if(!fallback.bars?.size&&(waitingForHistory||!current.length)) return <div ref={observe} role="status" className="chart chart-placeholder">
+  // A couple of live patches are not yet a useful chart. A short confirmed
+  // listing, however, must display even when it has fewer than 20 bars.
+  const waitingForSnapshot=needsHistory&&!initial?.chart&&!initial?.unavailable&&current.length<Math.min(20,initialDepth);
+  if(!fallback.bars?.size&&(waitingForSnapshot||!current.length)) return <div ref={observe} role="status" className="chart chart-placeholder">
     {initial?.unavailable?<><span>История временно недоступна</span>{initial.status}</>:initial?.chart?'Свечей пока нет':initial?.status||'Загружаю свечи…'}
   </div>;
   return <DrawingChart onExpand={onExpand} watermark={onExpand&&settings.watermark?id.split(':')[2]+' · '+frameLabels[frame]:undefined}
     visibilityRef={observe} id={id} bars={bars} signals={markers} tickSize={initial?.chart?.tickSize??chart?.tickSize}
-    historyUnavailable={initial?.unavailable}
+    openedAt={openedAt} historyUnavailable={initial?.unavailable} historyRefreshing={initial?.refreshing}
     frame={frame} windowBars={initialDepth} fitInitialWindow eventAt={at}
     onEarlier={earlier} onZoomOut={history?undefined:earlier}
     expanded={withOi} oi={oi} sharedZoom={sharedZoom}/>;

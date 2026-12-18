@@ -20,10 +20,10 @@ const oiIntervals:Record<OiPeriod,string>={'5m':'5min','15m':'15min','1h':'1h','
 // Bybit returns escaped cursor tokens. URLSearchParams escapes their decoded value for the next request.
 function cursorValue(cursor:string) {return decodeURIComponent(cursor);}
 
-export function bybitAdapter(config=bybitTransport):Adapter & {
+export function bybitAdapter(config=bybitTransport,network?:import('../chart-network.ts').ChartNetwork):Adapter & {
   loadOiHistory(symbol:string,before:number,limit:number,signal:AbortSignal,period?:OiPeriod):Promise<OiPoint[]>;
 } {
-  const rest=new RestClient(config.rest,config.weightPerMin);
+  const rest=new RestClient(config.rest,config.weightPerMin,network);
   async function market(path:string,query:Record<string,string>,signal:AbortSignal,request?:ChartRequest) {
     const params=new URLSearchParams({category:'linear',...query});
     const raw=await rest.get<unknown>('/v5/market/'+path+'?'+params,1,signal,request);
@@ -42,7 +42,7 @@ export function bybitAdapter(config=bybitTransport):Adapter & {
     exchange:'bybit',
     grouping:{size:50,rotationMs:config.rotationMs-15*60_000},
     async loadFunding(signal) {
-      return bybitFunding((await market('tickers',{},signal)).list);
+      return bybitFunding((await market('tickers',{},signal,{background:true,purpose:'funding'})).list);
     },
     async loadUniverse(signal,onDiscard) {
       const rows:unknown[]=[];
@@ -80,7 +80,7 @@ export function bybitAdapter(config=bybitTransport):Adapter & {
       const query:Record<string,string>={symbol,intervalTime:oiIntervals[period],endTime:String(before-1)};
       while(points.size<limit&&before>0) {
         query.limit=String(Math.min(200,limit-points.size));
-        const page=await market('open-interest',query,signal);
+        const page=await market('open-interest',query,signal,{background:true,purpose:'oi'});
         if(page.symbol!==symbol) throw Error('Bybit вернул OI другого инструмента');
         for(const point of bybitOiHistory(page.list,before)) points.set(point.time,point);
         if(!page.nextPageCursor) break;
