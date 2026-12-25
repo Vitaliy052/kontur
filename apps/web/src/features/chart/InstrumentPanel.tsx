@@ -1,4 +1,5 @@
 import {CoinGlassLink} from './CoinGlassLink.tsx';
+import {VatagaButton} from './Vataga.tsx';
 import {FavoriteButton} from '../watchlist/Favorites.tsx';
 import {exchangeName} from '../../../../../packages/contracts/src/exchanges.ts';
 import {useVisibleEffect} from '../../visible-effect.ts';
@@ -7,6 +8,7 @@ import type {Chart,Signal} from '../../../../../packages/contracts/src/wire.ts';
 import type {RuleId} from '../../../../../packages/contracts/src/settings.ts';
 import {api} from '../../api.ts';
 import {ruleLabels} from '../settings/Settings.tsx';
+import {useFormationView} from '../formations/formation-overlay.ts';
 import {DrawingChart} from './DrawingTools.tsx';
 import {chartArchiveDays,fetchChartArchive,mergeChartBars,mergeChartOi,mergeChartSnapshot,signalBars} from './chart-data.ts';
 import {Timeframes,frameLabels} from './Timeframes.tsx';
@@ -92,7 +94,7 @@ export function InstrumentPanel({id,onOpenExpanded,tradeAt,chart,signal,revision
           ?cursor!=null&&cursor>prev.bridge!.until?{...prev.bridge!,before:cursor}:undefined:prev.bridge;
         // A pre-recovery request may still complete after a bridge was
         // created. Only its own cursor can advance; neither overwrites the other.
-        const nextBefore=before===previous.history?.nextBefore?cursor:previous.history?.nextBefore??null;
+        const nextBefore=!fillsBridge&&before<=(previous.history?.nextBefore??-1)?cursor:previous.history?.nextBefore??null;
         return {scope,extended:true,bridge,chart:{...data,history:data.history&&{...data.history,nextBefore},
           bars:mergeChartBars(data.bars,previous.bars),signals:[...data.signals,...previous.signals],
           oi:mergeChartOi(data.oi,previous.oi),gaps:[...(data.gaps??[]),...(previous.gaps??[])]}};
@@ -153,7 +155,8 @@ export function InstrumentPanel({id,onOpenExpanded,tradeAt,chart,signal,revision
   const mergedBars=useMemo(()=>at===undefined?mergeChartSnapshot(pages,liveBars??[],frame):signalBars(pages?.bars??[],context?.bars??[],at,frame),
     [at,pages,liveBars,context?.bars,frame]);
   const asOf=Math.max(pages?.history?.asOf??0,native?.chart?.history?.asOf??0);
-  const bars=useFallbackBars(mergedBars,frame,fallback.bars,quoteFeed.quote,asOf);
+  const currentBars=useFallbackBars(mergedBars,frame,fallback.bars,quoteFeed.quote,asOf);
+  const {item:formation,bars,depth}=useFormationView(id,frame,currentBars);
   const layers=useChartLayers(id,frame,at,bars,true,visible&&!!pages?.deferred);
   const liveOi=historical||frame==='3m'?undefined:chart?.oi;
   const localOi=useMemo(()=>mergeChartOi(mergeChartOi(pages?.oi,current?.oi),mergeChartOi(layers.data?.oi,liveOi)),
@@ -161,7 +164,9 @@ export function InstrumentPanel({id,onOpenExpanded,tradeAt,chart,signal,revision
   const backfill=useOiArchive(id,frame,visible&&pages&&(!pages.deferred||layers.ready)?bars[0]?.openAt:undefined,at,localOi);
   const oi=useMemo(()=>mergeChartOi(backfill,localOi).filter(point=>at===undefined||point.time<=at),[backfill,localOi,at]);
   const gaps=useMemo(()=>[...new Map([...(pages?.gaps??[]),...(current?.gaps??[]),...(layers.data?.gaps??[])].map(gap=>[gap.startAt+':'+gap.endAt,gap])).values()],[pages?.gaps,current?.gaps,layers.data?.gaps]);
-  const nextBefore=(archive?.scope===scope?archive.bridge?.before:undefined)??pages?.history?.nextBefore;
+  const cursor=pages?.history?.nextBefore;
+  const nextBefore=(archive?.scope===scope?archive.bridge?.before:undefined)??
+    (depth&&cursor!=null&&bars.length?Math.min(cursor,bars[0].openAt):cursor);
   const markers=useMemo(()=>{
     if(!showSignalMarkers)return noMarkers;
     if(historical)return signal?[signal]:noMarkers;
@@ -169,14 +174,16 @@ export function InstrumentPanel({id,onOpenExpanded,tradeAt,chart,signal,revision
       .filter(item=>!hiddenRules?.has(item.ruleId));
   },[showSignalMarkers,historical,signal,chart?.signals,current?.signals,pages?.signals,layers.data?.signals,hiddenRules]);
   const earlier=nextBefore==null||retry?undefined:()=>void loadHistory(nextBefore);
-  const ready=!!pages||mergedBars.length>0;
+  const ready=!!depth||!!pages||mergedBars.length>0;
   const ticker=id.split(':')[2];
   const description=signal?.evidence;
   return <aside className="inspector" aria-label="График инструмента">
-    <div className="inspector-head"><div><h2 aria-label={ticker}><CopyTicker symbol={ticker}/></h2><span>{exchangeName(id)} · {frameLabels[frame]} · МСК</span></div>
+    <div className="inspector-head"><div><h2 aria-label={ticker}><CopyTicker symbol={ticker}/></h2><span>{exchangeName(id)} · {frameLabels[frame]} · МСК
+      {formation&&('line' in formation?(depth?' · Наклонная':' · Наклонная видна на 1м'):(depth?' · Тренд':' · Тренд виден на 3м'))}</span></div>
       <FavoriteButton id={id}/>
       <Snapshot title={ticker+' · '+frameLabels[frame]}/>
       <button onClick={()=>onOpenExpanded(frame,historical)}>Мульти-ТФ</button>
+      <VatagaButton id={id}/>
       <CoinGlassLink id={id}/>
       <button onClick={onClose}>Закрыть</button></div>
     <div className="instrument-metrics-row"><CardMetrics id={id} placement="header"/></div>
@@ -201,7 +208,7 @@ export function InstrumentPanel({id,onOpenExpanded,tradeAt,chart,signal,revision
       expanded openedAt={openedAt} historyUnavailable={native?.unavailable||pages?.history?.unavailable||!!retry}
       historyRefreshing={loadedScope.current!==scope||native?.refreshing}
       tickSize={chart?.tickSize??pages?.tickSize??native?.chart?.tickSize}
-      frame={frame} eventAt={at} windowBars={initialDepth} windowRevision={pages&&(warmed||archiveReady)?1:0}
+      frame={frame} eventAt={at} windowBars={depth??initialDepth} windowRevision={pages&&(warmed||archiveReady)?1:0}
       fitInitialWindow onEarlier={earlier} onZoomOut={earlier}
       oi={oi}/>:<div ref={observe} className="chart expanded chart-placeholder" role="status">
       {retry?(loadingHistory?'Повторяю запрос…':'История временно недоступна. Повторю через '+retryDelay(retry.failures)/1000+' с'):ready?'Свечей пока нет':status||'Загружаю свечи…'}

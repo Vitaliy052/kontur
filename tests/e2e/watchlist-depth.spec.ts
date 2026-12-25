@@ -137,7 +137,9 @@ test('one saved candle depth controls the watchlist, grid, and expanded charts',
   const sections=page.getByRole('navigation',{name:'Разделы настроек'});
   await sections.getByRole('button',{name:'Графики',exact:true}).click();
   await expect(sections.getByRole('button',{name:'Список наблюдения',exact:true})).toHaveCount(0);
-  await expect(page.getByRole('dialog',{name:'Настройки'}).getByRole('spinbutton')).toHaveCount(1);
+  await expect(page.getByRole('dialog',{name:'Настройки'}).getByRole('spinbutton')).toHaveCount(3);
+  await expect(page.getByRole('spinbutton',{name:'Формации 2×2'})).toHaveValue('');
+  await expect(page.getByRole('spinbutton',{name:'Формации 3×3'})).toHaveValue('');
   const depth=page.getByRole('spinbutton',{name:'На всех графиках'});
   await expect(depth).toHaveValue('250');
   requestedDepths.length=0;

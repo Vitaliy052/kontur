@@ -4,13 +4,16 @@ import type {Session} from '../api/app.ts';
 import {checkCatalogue} from '../market/universe.ts';
 import type {Bar,Exchange,Instrument} from '../../../../packages/contracts/src/market.ts';
 import type {RuleId,Settings,SettingsVersion,Workspace} from '../../../../packages/contracts/src/settings.ts';
+import {storedDensitySchema} from '../../../../packages/contracts/src/density.ts';
 import {settingsSchema} from '../../../../packages/contracts/src/settings.ts';
 import type {Candidate,ChartOiPoint,LiqPoint,OiPoint,Signal} from '../../../../packages/contracts/src/wire.ts';
 import {createPump} from '../rules/pump.ts';
 import type {PumpEpisode} from '../rules/pump.ts';
 
 export const signalRetentionMs=48*3600_000;
-const storedSettingsSchema=settingsSchema.strip();
+const storedSettingsSchema=settingsSchema.strip().extend({density:storedDensitySchema.optional()});
+
+export type NatrReading={id:string;before:number;value:number};
 
 export class Store {
   readonly pool:Pool;
@@ -223,6 +226,18 @@ export class Store {
     const {rows}=await this.pool.query("SELECT value,status FROM instruments WHERE value->>'symbol' LIKE $1 ORDER BY status DESC,(value->>'symbol'=$2) DESC,value->>'symbol' LIMIT 50",
       [query+'%',query]);
     return rows;
+  }
+  async readNatr(from:number,until:number):Promise<NatrReading[]> {
+    const {rows}=await this.pool.query(`SELECT instrument_id AS id,closed_at::float8 AS "before",value
+      FROM watchlist_natr WHERE closed_at BETWEEN $1 AND $2`,[from,until]);
+    return rows;
+  }
+  async saveNatr(readings:NatrReading[]) {
+    if(!readings.length)return;
+    await this.pool.query(`INSERT INTO watchlist_natr(instrument_id,closed_at,value)
+      SELECT id,"before",value FROM jsonb_to_recordset($1::jsonb) AS r(id text,"before" bigint,value float8)
+      ON CONFLICT(instrument_id) DO UPDATE SET closed_at=excluded.closed_at,value=excluded.value
+      WHERE watchlist_natr.closed_at<excluded.closed_at`,[JSON.stringify(readings)]);
   }
   async watchlist(exchange:Exchange):Promise<Instrument[]> {
     const market=await this.marketRead(`watchlist|${exchange}`,async()=>{

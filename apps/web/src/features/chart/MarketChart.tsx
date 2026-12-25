@@ -1,6 +1,9 @@
+import {densityLayer} from '../density/layer.ts';
+import {useDensityLines} from '../density/feed.tsx';
 import {chartPreferences} from './Layouts.tsx';
 import {wheelZoom} from './wheel-zoom.ts';
-import {useEffect,useLayoutEffect,useRef,useState} from 'react';
+import {useContext,useEffect,useLayoutEffect,useRef,useState} from 'react';
+import {FormationContext,formationFrame} from '../formations/formation-overlay.ts';
 import type {ReactNode} from 'react';
 import {LineStyle,CandlestickSeries,HistogramSeries,LineSeries,ColorType,CrosshairMode,TickMarkType,createChart,createSeriesMarkers} from 'lightweight-charts';
 import {recordChartFrame} from './chart-timing.ts';
@@ -28,6 +31,7 @@ const dateFormat=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:'
 const detailTimeFormat=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 type ChartHandles={
   api:IChartApi;candles:ISeriesApi<'Candlestick'>;volume:ISeriesApi<'Histogram'>;marks:ISeriesMarkersPluginApi<Time>;
+  densities:ReturnType<typeof densityLayer>;
   drawingLayer:ReturnType<typeof createDrawingLayer>;
   refreshDrawingPointer:()=>void;
   cancelZoom:()=>void;
@@ -39,7 +43,7 @@ const emptyDrawings:Drawing[]=[];
 const emptyOi:ChartOiPoint[]=[];
 type DrawingDrag={id:number;x:number;y:number;target:NonNullable<ReturnType<ChartHandles['drawingLayer']['hitTarget']>>;value:Annotation|null};
 export type SharedChartZoom={id:string;listeners:Map<string,(span:number)=>void>;span?:number;onChange:(span:number)=>void};
-export type MarketChartProps={onExpand?:()=>void;watermark?:string;bars:Bar[];signals:Signal[];expanded?:boolean;oi?:ChartOiPoint[];drawings?:Drawing[];draft?:DrawingDraft;
+export type MarketChartProps={instrument?:string;onExpand?:()=>void;watermark?:string;bars:Bar[];signals:Signal[];expanded?:boolean;oi?:ChartOiPoint[];drawings?:Drawing[];draft?:DrawingDraft;
   priceAlerts?:PriceAlert[];onRemovePriceAlert?:(alert:PriceAlert)=>void;
   onEditPriceAlert?:(alert:PriceAlert,price:string)=>Promise<void>;sharedZoom?:SharedChartZoom;
   openedAt?:number;historyUnavailable?:boolean;historyRefreshing?:boolean;visibilityRef?:React.Ref<HTMLDivElement>;
@@ -47,8 +51,9 @@ export type MarketChartProps={onExpand?:()=>void;watermark?:string;bars:Bar[];si
   onEarlier?:()=>void;onZoomOut?:()=>void;onPoint?:(p:Coordinate)=>void;onRemove?:(drawing:Drawing)=>void;
   onEdit?:(drawing:Drawing,value:Annotation)=>Promise<void>;tools?:ReactNode};
 
-export function MarketChart({onExpand,watermark,bars,signals,expanded=false,oi=emptyOi,sharedZoom,drawings=emptyDrawings,draft,openedAt,
+export function MarketChart({instrument,onExpand,watermark,bars,signals,expanded=false,oi=emptyOi,sharedZoom,drawings=emptyDrawings,draft,openedAt,
   priceAlerts,onRemovePriceAlert,onEditPriceAlert,historyUnavailable,historyRefreshing,visibilityRef,tickSize,frame='3m',eventAt,windowBars=60,windowRevision=0,fitInitialWindow=false,onPoint,onRemove,onEdit,onEarlier,onZoomOut,tools}:MarketChartProps) {
+  const {levels,focus}=useDensityLines(eventAt===undefined?instrument:undefined);
   const [measurement,setMeasurement]=useState<PriceMeasurement|null>(null);
   const {theme}=useTheme();
   const palette=chartPalettes[theme];
@@ -64,6 +69,10 @@ export function MarketChart({onExpand,watermark,bars,signals,expanded=false,oi=e
   },[openedAt]);
   const eventGuide=useRef<HTMLDivElement>(null);
   const handles=useRef<ChartHandles|null>(null);
+  const view=useContext(FormationContext);
+  const formation=view&&frame===formationFrame(view.item)?view.item:undefined;
+  const trend=formation&&'direction' in formation?formation:undefined;
+  const line=formation&&'line' in formation?formation.line:undefined;
   const previous=useRef<Bar[]>([]);
   const axis=useRef<number[]>([]);
   const expandCard=useRef(onExpand);
@@ -98,12 +107,12 @@ export function MarketChart({onExpand,watermark,bars,signals,expanded=false,oi=e
     const trackViewport=expanded||fitInitialWindow;
     const palette=colors.current;
     const api=createChart(surface,{
-      autoSize:true,layout:{background:{type:ColorType.Solid,color:palette.background},textColor:palette.text,fontFamily:'system-ui',fontSize:10,attributionLogo:true},
+      autoSize:true,layout:{background:{type:ColorType.Solid,color:palette.background},textColor:palette.text,fontFamily:'system-ui',fontSize:10,attributionLogo:false},
       grid:{vertLines:{color:palette.grid},horzLines:{color:palette.grid}},
       handleScale:{mouseWheel:false},
       crosshair:{mode:CrosshairMode.Normal,vertLine:{visible:false},horzLine:{visible:false}},
       timeScale:{borderColor:palette.border,timeVisible:true,secondsVisible:false,rightOffset:4,shiftVisibleRangeOnNewBar:!expanded,
-        lockVisibleTimeRangeOnResize:fitInitialWindow,
+        lockVisibleTimeRangeOnResize:fitInitialWindow,minBarSpacing:formation?0.25:0.5,
         tickMarkFormatter:(time:Time,type:TickMarkType)=>typeof time==='number'
           ?((expanded||frame!=='3m')&&type<=TickMarkType.DayOfMonth?dateFormat:timeFormat).format(time*1000):''},
       localization:{timeFormatter:(time:Time)=>typeof time==='number'?(expanded?detailTimeFormat:timeFormat).format(time*1000):''},
@@ -146,6 +155,8 @@ export function MarketChart({onExpand,watermark,bars,signals,expanded=false,oi=e
       const x=xAt(point.time),y=priceY(point.price);
       return x===null||y===null?null:{x,y};
     },priceY,()=>cutoff.current===undefined?scale.width():scale.timeToCoordinate(seconds(frameBucket(cutoff.current,frame)))??scale.width(),()=>colors.current.drawings);
+    const densities=densityLayer(xAt,p=>candles.priceToCoordinate(p),()=>colors.current,p=>candles.priceFormatter().format(p));
+    candles.attachPrimitive(densities.primitive);
     candles.attachPrimitive(layer.primitive);
     let cursor:{x:number;y:number}|null=null;
     let drag:DrawingDrag|null=null;
@@ -179,7 +190,7 @@ export function MarketChart({onExpand,watermark,bars,signals,expanded=false,oi=e
       } else delete surface.dataset.drawingCursor;
     };
     const smooth=wheelZoom(api,surface,()=>chartPreferences().smoothness,span=>zoom.current?.onChange(span));
-    const chart:ChartHandles={cancelZoom:smooth.cancel,rebaseZoom:smooth.rebase,api,candles,volume:volumes,marks,drawingLayer:layer,refreshDrawingPointer};
+    const chart:ChartHandles={densities,cancelZoom:smooth.cancel,rebaseZoom:smooth.rebase,api,candles,volume:volumes,marks,drawingLayer:layer,refreshDrawingPointer};
     let detachOiPane:(()=>void)|undefined;
     if(expanded) {
       chart.oi=api.addSeries(LineSeries,{color:palette.oi,lineWidth:1,priceLineVisible:false,crosshairMarkerVisible:false,
@@ -508,6 +519,7 @@ export function MarketChart({onExpand,watermark,bars,signals,expanded=false,oi=e
       const followedLiveEdge=eventAt===undefined&&old.length&&timelineChanged&&range&&range.to>=oldAxis.length-1;
       if(!initial&&range&&followedLiveEdge) {
         const delta=times.length-oldAxis.length;
+        if(shift>0)h.rebaseZoom({from:range.from+shift,to:range.to+shift});
         scale.setVisibleLogicalRange({from:(range.from+delta) as Logical,to:(range.to+delta) as Logical});
       } else if(!initial&&range&&!expanded&&shift>=0) {
         // Keep the spacing of the logical slots as the compact chart backfills.
@@ -551,10 +563,32 @@ export function MarketChart({onExpand,watermark,bars,signals,expanded=false,oi=e
       const current=scale.getVisibleLogicalRange();
       if(!current||Math.abs(from-current.from)>.001||Math.abs(to-current.to)>.001) scale.setVisibleLogicalRange({from,to});
     }
-    h.marks.setMarkers(chartSignalMarkers(bars,signals,frame).map(marker=>({
-      ...marker,position:'aboveBar',shape:'circle',color:palette.signal,
-    })));
-  },[bars,signals,expanded,frame,eventAt,tickSize,windowBars,windowRevision,fitInitialWindow,oi,palette]);
+    const markers=chartSignalMarkers(bars,signals,frame).map(marker=>({
+      ...marker,position:'aboveBar' as const,shape:'circle' as const,color:palette.signal,
+    }));
+    // A confirmed minute can fall inside the still-open 3m display candle.
+    const detectedAt=trend?.firstSeen!=null?frameBucket(trend.firstSeen-1,frame):undefined;
+    if(trend&&detectedAt!==undefined&&bars.some(b=>b.openAt===detectedAt)){
+      const up=trend.direction==='up';
+      const detection={time:seconds(detectedAt),position:up?'belowBar' as const:'aboveBar' as const,
+        shape:'circle' as const,color:up?palette.up:palette.down,size:1.4};
+      h.marks.setMarkers([...markers,detection].sort((a,b)=>a.time-b.time));
+    }else h.marks.setMarkers(markers);
+  },[bars,signals,expanded,frame,eventAt,tickSize,windowBars,windowRevision,fitInitialWindow,oi,palette,trend]);
+  // Use only existing candle times so the overlay cannot shift the time axis.
+  const anchor=line?.a;
+  const start=anchor?.at,slope=line?.slope,base=anchor?.price;
+  const end=bars.at(-1)?.openAt;
+  const canDraw=start!==undefined&&bars.some(b=>b.openAt===start);
+  useEffect(()=>{
+    const h=handles.current;
+    if(!h||!canDraw||start===undefined||base===undefined||slope===undefined||end===undefined||end<=start)return;
+    const color=palette===chartPalettes.dark?'#edf3fc':'#324566';
+    const series=h.api.addSeries(LineSeries,{color,lineWidth:2,lastValueVisible:false,priceLineVisible:false,
+      crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
+    series.setData([{time:seconds(start),value:base},{time:seconds(end),value:base+slope*((end-start)/60000)}]);
+    return ()=>{if(handles.current===h)h.api.removeSeries(series);};
+  },[canDraw,start,end,slope,base,expanded,frame,fitInitialWindow,palette]);
   useEffect(()=>{
     const h=handles.current;
     if(!h||!sharedZoom)return;
@@ -615,8 +649,9 @@ export function MarketChart({onExpand,watermark,bars,signals,expanded=false,oi=e
     return ()=>{if(handles.current===h)for(const line of lines.values())h.candles.removePriceLine(line);if(levelLines.current===lines)levelLines.current=new Map();};
   },[priceAlerts,expanded,frame,fitInitialWindow,palette]);
   useEffect(()=>{handles.current?.refreshDrawingPointer();},[draft,expanded,frame]);
+  useEffect(()=>{handles.current?.densities.update(levels,focus);},[levels,focus,expanded,frame,fitInitialWindow]);
   return <div ref={visibilityRef} className={'chart'+(expanded?' expanded':'')} aria-label="Свечи и оборот, МСК" data-drawing-chart={tools?true:undefined}>
-    <div className="chart-surface" ref={host} data-measuring={measurement?true:undefined}/>
+    <div className="chart-surface" ref={host} data-density-count={levels.length||undefined} data-formation={canDraw||trend?formation?.id:undefined} data-measuring={measurement?true:undefined}/>
     {watermark&&<span className="chart-watermark" aria-hidden="true">{watermark}</span>}
     {(historyUnavailable||historyRefreshing)&&<span className="chart-history-warning" role="status" style={{position:'absolute',bottom:3,left:38,zIndex:2,pointerEvents:'none',fontSize:10,color:'var(--muted)'}}>
       {historyUnavailable?'История временно недоступна':'Обновляю историю…'}
@@ -627,7 +662,7 @@ export function MarketChart({onExpand,watermark,bars,signals,expanded=false,oi=e
   </div>;
 }
 
-function RulerOverlay({measurement}:{measurement:PriceMeasurement}) {
+export function RulerOverlay({measurement}:{measurement:PriceMeasurement}) {
   const {from,to,direction,label,elapsed,turnover,change,count}=measurement;
   const output=useRef<HTMLOutputElement>(null);
   useLayoutEffect(()=>{

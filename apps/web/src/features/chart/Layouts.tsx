@@ -1,6 +1,8 @@
 import {useId,useSyncExternalStore,useState} from 'react';
 import {chartFrames,type ChartFrame} from '../../../../../packages/contracts/src/time.ts';
+import {chartWindowDepth} from '../../../../../packages/contracts/src/profile.ts';
 import {storage} from '../../storage.ts';
+import {VolumeSlider} from '../../components/VolumeSlider.tsx';
 import {frameLabels} from './Timeframes.tsx';
 import './layouts.css';
 
@@ -10,7 +12,11 @@ export const patterns=[
   ['Четыре поровну','ab','cd'],['Один слева и три справа','ab','ac','ad'],['Один сверху и три снизу','aaa','bcd'],['Шесть поровну','abc','def'],
 ] as const;
 export type Layout={pattern:number;frames:ChartFrame[];x:number;y:number};
-type State={smoothness:number;layout:Layout;watermark:boolean;percent:boolean;sync:boolean;presets:{name:string;layout:Layout}[]};
+type State={smoothness:number;layout:Layout;watermark:boolean;percent:boolean;sync:boolean;presets:{name:string;layout:Layout}[];
+  formationDepths:Partial<Record<4|9,number>>};
+function validDepth(n?:number){
+  return n!==undefined&&Number.isInteger(n)&&n>=chartWindowDepth.min&&n<=chartWindowDepth.max?n:undefined;
+}
 export const countFor=(p:number)=>new Set(patterns[p].slice(1).join('')).size;
 const defaults:ChartFrame[]=['1m','5m','15m','1h','4h','1d'];
 const key='kontur.layouts';
@@ -36,8 +42,9 @@ function read():State{
       }
     }
     return {layout,presets,smoothness:Number.isFinite(v.smoothness)?Math.max(0,Math.min(100,v.smoothness!)):50,
+      formationDepths:{4:validDepth(v.formationDepths?.[4]),9:validDepth(v.formationDepths?.[9])},
       watermark:v.watermark??true,sync:v.sync??true,percent:v.percent??true};
-  }catch{return {smoothness:50,watermark:true,sync:true,percent:true,layout:normalize(),presets:[]};}
+  }catch{return {smoothness:50,watermark:true,sync:true,percent:true,layout:normalize(),presets:[],formationDepths:{}};}
 }
 let state=read();
 const listeners=new Set<()=>void>();
@@ -48,6 +55,16 @@ function update(patch:Partial<State>){
   listeners.forEach(fn=>fn());
 }
 export function chartPreferences(){return state;}
+export function FormationDepthFields(){
+  const {formationDepths}=useSyncExternalStore(subscribe,chartPreferences);
+  return <>{([4,9] as const).map(slots=><label key={slots}>Формации {slots===4?'2×2':'3×3'}
+    <input type="number" placeholder="Авто" min={chartWindowDepth.min} max={chartWindowDepth.max}
+      defaultValue={formationDepths[slots]??''} onChange={event=>{
+        const input=event.currentTarget;
+        if(input.validity.valid)update({formationDepths:{...state.formationDepths,[slots]:validDepth(input.valueAsNumber)}});
+      }}/>
+  </label>)}</>;
+}
 export function useLayout(){
   const settings=useSyncExternalStore(subscribe,chartPreferences);
   const layout=settings.layout;
@@ -99,8 +116,8 @@ export function LayoutSettings(){
   return <div className="layout-settings">
     <div className="zoom-setting">
       <label htmlFor="zoom-smoothness">Плавность масштаба <strong>{settings.smoothness}%</strong></label>
-      <input id="zoom-smoothness" aria-label="Плавность масштаба" type="range" min="0" max="100" step="5"
-        value={settings.smoothness} aria-valuetext={settings.smoothness+'%'} onChange={event=>update({smoothness:event.target.valueAsNumber})}/>
+      <VolumeSlider id="zoom-smoothness" label="Плавность масштаба" step={5}
+        value={settings.smoothness} onChange={smoothness=>update({smoothness})}/>
       <div><small>Мгновенно</small><button type="button" onClick={()=>update({smoothness:50})}>Сбросить до 50%</button><small>Плавно</small></div>
       {window.matchMedia('(prefers-reduced-motion: reduce)').matches&&<small>Системная настройка уменьшения движения отключает анимацию.</small>}
     </div>

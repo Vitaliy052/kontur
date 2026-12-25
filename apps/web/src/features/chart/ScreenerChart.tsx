@@ -5,6 +5,7 @@ import type {ChartFrame} from '../../../../../packages/contracts/src/time.ts';
 import type {RuleId} from '../../../../../packages/contracts/src/settings.ts';
 import {useLayout} from './Layouts.tsx';
 import {frameLabels} from './Timeframes.tsx';
+import {useFormationView} from '../formations/formation-overlay.ts';
 import {DrawingChart} from './DrawingTools.tsx';
 import type {SharedChartZoom} from './MarketChart.tsx';
 import {chartArchiveDays,fetchChartArchive,mergeChartBars,mergeChartOi,mergeChartSnapshot,signalBars,needsChartHistory} from './chart-data.ts';
@@ -48,7 +49,8 @@ function ScopedScreenerChart({id,chart,signals,recent,hiddenRules,frame='3m',wit
     return frame==='3m'?mergeChartSnapshot(initial?.chart,snapshot,frame):fetched;
   },[frame,fetched,snapshot,at,initial?.chart]);
   const archived=useMemo(()=>history?.bars.length?mergeChartBars(history.bars,current):current,[history?.bars,current]);
-  const bars=useFallbackBars(archived,frame,fallback.bars,at===undefined?quoteFeed.quote:undefined,initial?.chart?.history?.asOf);
+  const fallbackBars=useFallbackBars(archived,frame,fallback.bars,at===undefined?quoteFeed.quote:undefined,initial?.chart?.history?.asOf);
+  const {bars,depth}=useFormationView(id,frame,fallbackBars);
   const deferred=initial?.chart?.deferred||history?.deferred;
   const layers=useChartLayers(id,frame,at,bars,withOi,!!(deferred&&visible&&(withOi||showSignalMarkers)));
   const liveOi=at===undefined&&chart?.instrumentId===id?chart.oi:undefined;
@@ -58,7 +60,7 @@ function ScopedScreenerChart({id,chart,signals,recent,hiddenRules,frame='3m',wit
   const backfill=useOiArchive(id,frame,visible&&withOi&&oiReady?bars[0]?.openAt:undefined,at,localOi);
   const oi=useMemo(()=>withOi?mergeChartOi(backfill,localOi).filter(p=>at===undefined||p.time<=at):undefined,
     [withOi,backfill,localOi,at]);
-  const before=history?history.nextBefore:current[0]?.openAt;
+  const before=history?history.nextBefore:(depth?bars:current)[0]?.openAt;
   const markers=useMemo(()=>{
     if(!showSignalMarkers)return [];
     let overlay=signals;
@@ -100,13 +102,13 @@ function ScopedScreenerChart({id,chart,signals,recent,hiddenRules,frame='3m',wit
   // A couple of live patches are not yet a useful chart. A short confirmed
   // listing, however, must display even when it has fewer than 20 bars.
   const waitingForSnapshot=needsHistory&&!initial?.chart&&!initial?.unavailable&&current.length<Math.min(20,initialDepth);
-  if(!fallback.bars?.size&&(waitingForSnapshot||!current.length)) return <div ref={observe} role="status" className="chart chart-placeholder">
+  if(!depth&&!fallback.bars?.size&&(waitingForSnapshot||!current.length)) return <div ref={observe} role="status" className="chart chart-placeholder">
     {initial?.unavailable?<><span>История временно недоступна</span>{initial.status}</>:initial?.chart?'Свечей пока нет':initial?.status||'Загружаю свечи…'}
   </div>;
   return <DrawingChart onExpand={onExpand} watermark={onExpand&&settings.watermark?id.split(':')[2]+' · '+frameLabels[frame]:undefined}
     visibilityRef={observe} id={id} bars={bars} signals={markers} tickSize={initial?.chart?.tickSize??chart?.tickSize}
     openedAt={openedAt} historyUnavailable={initial?.unavailable} historyRefreshing={initial?.refreshing}
-    frame={frame} windowBars={initialDepth} fitInitialWindow eventAt={at}
+    frame={frame} windowBars={depth??initialDepth} fitInitialWindow eventAt={at}
     onEarlier={earlier} onZoomOut={history?undefined:earlier}
     expanded={withOi} oi={oi} sharedZoom={sharedZoom}/>;
 }

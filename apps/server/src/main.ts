@@ -1,4 +1,5 @@
 import {access} from 'node:fs/promises';
+import {getDefaultAutoSelectFamilyAttemptTimeout,setDefaultAutoSelectFamilyAttemptTimeout} from 'node:net';
 import {fileURLToPath} from 'node:url';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {Pool} from 'pg';
@@ -14,6 +15,10 @@ import {ChartNetwork,registerChartNetwork} from './exchanges/chart-network.ts';
 import {checkMarketHealth,supervise} from './market/supervisor.ts';
 import {registerOwnerRoutes} from './api/owner.ts';
 import {registerWatchlistRoutes} from './api/watchlist.ts';
+import {registerVataga} from './api/vataga.ts';
+import {DensityService} from './market/density/service.ts';
+import {FormationService} from './market/formations/service.ts';
+import {registerFormationRoutes} from './api/formations.ts';
 import {bybitAdapter,bybitTransport} from './exchanges/bybit/adapter.ts';
 import {registerListings} from './listings/index.ts';
 import {bucket,symbolSchema} from '../../../packages/contracts/src/market.ts';
@@ -32,6 +37,9 @@ const origin=process.env.PUBLIC_ORIGIN??'http://127.0.0.1:'+port;
 const local=['127.0.0.1','localhost','::1'].includes(host);
 const secureCookie=origin.startsWith('https://');
 const mode=process.env.KONTUR_MODE??'live';
+// REST and WebSocket connections to the exchanges can take over 250 ms on the
+// first working address. Retain the overall request deadlines and custom settings.
+if(mode==='live'&&getDefaultAutoSelectFamilyAttemptTimeout()===250)setDefaultAutoSelectFamilyAttemptTimeout(1000);
 const barDays=Number(process.env.BAR_RETENTION_DAYS??30);
 const panelDays=Number(process.env.PANEL_RETENTION_DAYS??14);
 if([barDays,panelDays].some(days=>!Number.isInteger(days)||days<1||days>365)) throw Error('Горизонт хранения должен быть от 1 до 365 дней');
@@ -104,6 +112,18 @@ lease.on('notification',event=>{
 });
 await lease.query('LISTEN kontur_sessions_revoked');
 engine=new Engine(store,await store.currentSettings(),app);
+if(native&&process.env.KONTUR_FORMATIONS!=='0'){
+  engine.formations=new FormationService(native,()=>chartNetwork?.signal.aborted??false);
+}
+registerFormationRoutes(app,engine.formations);
+const sharedNatr=registerWatchlistRoutes(app,store,adapters,stop.signal,native,id=>engine.formations?.closedMinutes(id));
+if(native){
+  engine.density=new DensityService({native,network:chartNetwork,natr:sharedNatr,
+    rest:process.env.BINANCE_REST??binanceTransport.rest,
+    url:process.env.BINANCE_DEPTH_WS??(process.env.BINANCE_WS??binanceTransport.ws).replace('/market/stream','/public/stream'),
+    minutes:engine.formations?id=>engine.formations?.closedMinutes(id):undefined});
+}
+app.get('/api/densities',async()=>engine.density?.list(Date.now())??null);
 engine.invalidateHistory=(id,frame)=>native?.invalidate?.(id,undefined,undefined,frame);
 if(chartNetwork)registerChartNetwork(app,chartNetwork);
 app.get('/api/chart-cache',async()=>({history:native?.stats?.()??{enabled:false},publicReads:store.chartReadStats}));
@@ -118,8 +138,10 @@ if(trace) {
   trace.write({kind:'profile',at:Date.now(),settings:engine.settings});
 }
 registerOwnerRoutes(app,store,engine,createInstrumentMetrics(store,native,mode==='live'
-  ?(exchange,signal)=>adapters[exchange].loadFunding(AbortSignal.any([stop.signal,signal,AbortSignal.timeout(12_000)])):undefined));
-registerWatchlistRoutes(app,store,adapters,stop.signal,native);
+  ?(exchange,signal)=>adapters[exchange].loadFunding(AbortSignal.any([stop.signal,signal,AbortSignal.timeout(12_000)])):undefined,sharedNatr));
+if(local&&!process.env.TRUSTED_PROXY_IP&&['127.0.0.1','localhost','[::1]'].includes(new URL(origin).hostname)){
+  registerVataga(app);
+}
 registerJournalRoutes(app,pool,mode==='live'?process.env.JOURNAL_ENCRYPTION_KEY:undefined);
 const listings=registerListings(app,pool);
 const webRoot=fileURLToPath(new URL('../../web/dist/',import.meta.url));
@@ -147,6 +169,8 @@ const ticker=setInterval(()=>{
   const now=Date.now();
   if(mode==='live') {
     pruneSignals.tick(now);
+    void engine.formations?.tick(now);
+    engine.density?.tick(engine.settings.value,now);
     pruneArchive.tick(now);
   }
   if(maintaining) return;
@@ -158,6 +182,7 @@ async function shutdown() {
   if(stop.signal.aborted) return;
   stop.abort();
   clearInterval(ticker);
+  engine.density?.close();
   await background.catch(()=>{});
   await telegramWork.catch(()=>{});
   await Promise.all([maintenance,pruneSignals.drain(),pruneArchive.drain()]);

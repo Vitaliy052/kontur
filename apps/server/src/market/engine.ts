@@ -55,6 +55,8 @@ export class Engine {
   private published=0;
   private btcGuard:BtcGuard;
   trace?:Trace;
+  density?:import('./density/service.ts').DensityService;
+  formations?:import('./formations/service.ts').FormationService;
   invalidateHistory?:(id:string,frame?:ChartFrame)=>void;
   constructor(store:Store,settings:SettingsVersion,output:Output) {
     this.store=store;
@@ -84,6 +86,7 @@ export class Engine {
     this.states.get(id)?.rules.restoreMinutes([...panels.liq,...[...this.pendingLiq].filter(([key])=>key.startsWith(id+'|')).map(([,point])=>point)]);
   }
   announceSeed(id:string,observedAt:number) {
+    this.formations?.start(id,observedAt);
     const state=this.states.get(id);
     if(state && state.rules.observedAt<observedAt) {
       state.candles.interrupt(observedAt);
@@ -145,6 +148,8 @@ export class Engine {
     }).then(result=>result?.saved);
   }
   drop(id:string) {
+    if(id.startsWith('binance:'))this.density?.reset(id);
+    this.formations?.drop(id);
     this.invalidateHistory?.(id);
     const [exchange,,symbol]=id.split(':');
     if(symbol==='BTCUSDT'&&(exchange==='binance'||exchange==='bybit')) this.btcGuard.reset(exchange);
@@ -160,6 +165,8 @@ export class Engine {
     this.trace?.write({kind:'gap',at,exchange,ids});
     const affected=ids?new Set(ids):undefined;
     for(const [id,state] of this.states) if(id.startsWith(exchange+':')&&(!affected||affected.has(id))) {
+      if(exchange==='binance')this.density?.reset(id);
+      this.formations?.start(id,at);
       this.invalidateHistory?.(id,'3m');
       const partial=state.candles.interrupt(at);
       if(partial) this.publish(id,partial);
@@ -327,6 +334,8 @@ export class Engine {
     const late=state.candles.isLate(trade);
     const bars=state.candles.apply(trade);
     if(!bars.length) return false;
+    this.formations?.observe(trade);
+    this.density?.observe(trade);
     for(const bar of bars) this.publish(trade.instrumentId,bar);
     const closed=bars.filter(bar=>bar.final);
     if(closed.length) {

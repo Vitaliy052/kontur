@@ -7,7 +7,12 @@ import type {Exchange} from '../../../../../packages/contracts/src/market.ts';
 import type {MarketFilters,RuleId,SettingsVersion,Settings as Model} from '../../../../../packages/contracts/src/settings.ts';
 import {api,mutation} from '../../api.ts';
 import {ChartNetworkSettings} from './ChartNetworkSettings.tsx';
+import {densityDefaults,densitySchema} from '../../../../../packages/contracts/src/density.ts';
+import {DensitySettings} from './DensitySettings.tsx';
+import {FormationSettings} from './FormationSettings.tsx';
+import {useVatagaAvailable,VatagaSettings} from '../chart/Vataga.tsx';
 import {ChartHotkeySettings} from '../chart/DrawingTools.tsx';
+import {FormationDepthFields} from '../chart/Layouts.tsx';
 import {PriceAlertSettings} from '../price-alerts/PriceAlerts.tsx';
 import {SignalAlertSettings} from '../screener/SignalAlerts.tsx';
 import type {SignalAlerts} from '../screener/SignalAlerts.tsx';
@@ -42,7 +47,10 @@ const categories=[
   ['signals','Сигналы','Видимость сигналов и условия срабатывания'],
   ['alerts','Уведомления','Звук и подсветка карточек'],
   ['exchanges','Биржи','Биржи на карточках и отбор инструментов'],
+  ['vataga','Линковка','Биржа для Vataga.terminal'],
   ['charts','Графики','Сетки, свечи и инструменты'],
+  ['density','Плотности','Стаканы Binance, отбор и оповещения'],
+  ['formations','Формации','Тренды, наклонные и оборот'],
   ['hotkeys','Горячие клавиши','Рисование, масштаб и метки сигналов'],
   ['listings','Листинги','Ручной ввод и проверка анонсов'],
   ['account','Account','Управление сеансом'],
@@ -65,10 +73,11 @@ type SettingsFormProps={
   hiddenRules:ReadonlySet<RuleId>;onToggleRule:(rule:RuleId)=>void;exchangeSelection:ReactNode;chartControls:ReactNode;
 };
 
-export function Settings({onClose,onLogout,initial,children,...form}:Omit<SettingsFormProps,'initial'>&{
-  initial?:SettingsVersion;onClose:()=>void;onLogout:(everywhere:boolean)=>Promise<void>;children?:ReactNode;
+export function Settings({startDensity,startFormations,onClose,onLogout,initial,children,...form}:Omit<SettingsFormProps,'initial'>&{
+  startDensity?:boolean;startFormations?:boolean;initial?:SettingsVersion;onClose:()=>void;onLogout:(everywhere:boolean)=>Promise<void>;children?:ReactNode;
 }) {
-  const [category,setCategory]=useState<Category>('appearance');
+  const [category,setCategory]=useState<Category>(startDensity?'density':startFormations?'formations':'appearance');
+  const vataga=useVatagaAvailable();
   const [signingOut,setSigningOut]=useState<'here'|'all'|null>(null);
   const [logoutError,setLogoutError]=useState('');
   const dialog=useRef<HTMLDialogElement>(null);
@@ -98,7 +107,7 @@ export function Settings({onClose,onLogout,initial,children,...form}:Omit<Settin
     </header>
     <div className="settings-dialog-layout">
       <nav className="settings-nav" aria-label="Разделы настроек">
-        {categories.filter(([id])=>!browserOnly||(id!=='account'&&id!=='listings')).map(([id,label,description])=><button type="button" key={id} aria-label={label}
+        {categories.filter(([id])=>id==='vataga'?vataga:!browserOnly||(id!=='account'&&id!=='listings'&&id!=='formations'&&id!=='density')).map(([id,label,description])=><button type="button" key={id} aria-label={label}
           aria-pressed={id===category} onClick={()=>{
             if(id!==category)panel.current?.scrollTo(0,0);
             setCategory(id);
@@ -142,6 +151,13 @@ function SettingsForm({initial,csrf,onListingsChanged,onSaved,signalAlerts,hidde
   const update=<K extends keyof Model>(key:K,next:Model[K])=>setValue(prev=>({...prev,[key]:next}));
   const updateMarket=(exchange:Exchange,patch:Partial<MarketDraft>)=>setMarkets(prev=>({...prev,[exchange]:{...prev[exchange],...patch}}));
   async function save() {
+    const validation=value.density&&densitySchema.safeParse(value.density);
+    if(value.density&&validation&&!validation.success){
+      if(validation.error.issues.some(i=>i.code==='custom'&&i.path[0]==='strengthWeight')){
+        setMessage('Укажите хотя бы один положительный вес качества');return;
+      }
+      setMessage(value.density.pins.length>value.density.limit?'Закреплено больше монет, чем разрешает лимит':'Проверьте параметры плотностей и тикеры Binance');return;
+    }
     const count=Number(depth);
     if(!Number.isInteger(count)||count<chartWindowDepth.min||count>chartWindowDepth.max) {
       setMessage(`Введите количество свечей от ${chartWindowDepth.min} до ${chartWindowDepth.max}`);
@@ -159,9 +175,12 @@ function SettingsForm({initial,csrf,onListingsChanged,onSaved,signalAlerts,hidde
     }catch(e){setMessage((e as Error).message);}
     finally{setWorking(false);}
   }
+  if(category==='formations')return <FormationSettings/>;
+  if(category==='vataga')return <VatagaSettings/>;
   if(category==='listings')return <ListingManagement csrf={csrf} onChanged={onListingsChanged}/>;
   const editable=category!=='alerts'&&category!=='hotkeys'&&category!=='appearance'&&category!=='account';
   return category==='account'?null:<form className="settings" onSubmit={event=>{event.preventDefault();if(editable)void save();}}>
+    {category==='density'&&<DensitySettings value={value.density??densityDefaults} change={c=>{setMessage('');update('density',c);}}/>}
     {category==='appearance'&&<AppearanceSettings/>}
     {category==='exchanges'&&<section className="settings-block">
       <div className="section-title"><h2>Бессрочные контракты USDT</h2><span>Версия {version}</span></div>
@@ -189,9 +208,14 @@ function SettingsForm({initial,csrf,onListingsChanged,onSaved,signalAlerts,hidde
       <div className="fields"><label>На всех графиках
         <input required type="number" min={chartWindowDepth.min} max={chartWindowDepth.max} value={depth}
           onChange={event=>setDepth(event.target.value)}/>
-      </label></div>
+      </label>{!browserOnly&&<FormationDepthFields/>}</div>
+      {!browserOnly&&<p>Для формаций укажите от {chartWindowDepth.min} до {chartWindowDepth.max} свечей или оставьте поле пустым, чтобы видеть формацию целиком. Оба значения сохраняются сразу в этом браузере.</p>}
       {!browserOnly&&<ChartNetworkSettings csrf={csrf}/>}
       {chartControls}
+      <p className="chart-attribution">
+        <a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">TradingView Lightweight Charts™</a>
+        <br/>Copyright (с) 2025 TradingView, Inc. · <a href="/lightweight-charts-license.txt" target="_blank" rel="noopener noreferrer">Apache 2.0</a>
+      </p>
     </section>}
     {category==='alerts'&&<><SignalAlertSettings alerts={signalAlerts}/>{!browserOnly&&<PriceAlertSettings/>}</>}
     {category==='hotkeys'&&<ChartHotkeySettings/>}
@@ -216,11 +240,11 @@ function SettingsForm({initial,csrf,onListingsChanged,onSaved,signalAlerts,hidde
     </section>)}</>}
     {editable&&<div className="settings-actions">
       <button type="submit" className="primary" disabled={working}>Сохранить настройки</button>
-      <button type="button" disabled={working} onClick={()=>{
+      {category!=='density'&&<button type="button" disabled={working} onClick={()=>{
         if(!window.confirm('Заменить черновик стартовым профилем? Несохранённые изменения будут потеряны.'))return;
         setValue(structuredClone(profile));setMarkets(marketDrafts(profile));
         setDepth(String(chartWindowDepth.initial));
-        setMessage('Стартовый профиль загружен в черновик');}}>Стартовый профиль</button>
+        setMessage('Стартовый профиль загружен в черновик');}}>Стартовый профиль</button>}
       {!browserOnly&&<button type="button" disabled={working} onClick={()=>{
         if(!window.confirm('Загрузить настройки из базы данных? Несохранённые изменения будут потеряны.'))return;
         setWorking(true);

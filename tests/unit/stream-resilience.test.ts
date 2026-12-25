@@ -1,5 +1,6 @@
 import {afterEach,expect,it,vi} from 'vitest';
 import {Engine} from '../../apps/server/src/market/engine.ts';
+import {binanceAdapter} from '../../apps/server/src/exchanges/binance/adapter.ts';
 import {checkMarketHealth,supervise} from '../../apps/server/src/market/supervisor.ts';
 import {createApp} from '../../apps/server/src/api/app.ts';
 import type {Adapter,MarketObservation} from '../../apps/server/src/exchanges/adapter.ts';
@@ -37,6 +38,63 @@ function fixture(){
   }
   return {engine,adapter,stop,store,connections,items,mark};
 }
+
+it('spreads high turnover Binance contracts across bounded groups and keeps memberships on re-ranking',async()=>{
+  vi.useFakeTimers();
+  const {engine,adapter,stop,items}=fixture();
+  const contracts=Array.from({length:60},(_,i)=>({...items[0],symbol:'COIN'+i+'USDT',id:'binance:usdt-perp:COIN'+i+'USDT',
+    turnover24h:String(90000000-i)}));
+  adapter.loadUniverse=async()=>contracts;
+  const subscribe=vi.fn(adapter.subscribe);
+  const pending=Promise.withResolvers<[]>();
+  const history=vi.fn(()=>pending.promise);
+  adapter.loadHistory=history;
+  const task=supervise({...adapter,subscribe,grouping:binanceAdapter().grouping},engine,stop.signal);
+  try{
+    await vi.advanceTimersByTimeAsync(1);
+    const groups=subscribe.mock.calls.map(([symbols])=>symbols);
+    expect(groups.map(g=>g.length)).toEqual([30,30]);
+    expect(groups[0]).toContain('COIN0USDT');
+    expect(groups[1]).toContain('COIN1USDT');
+    expect(new Set(groups.flat()).size).toBe(60);
+    expect(history.mock.calls.length).toBeLessThanOrEqual(8);
+    pending.resolve([]);
+    contracts[0].turnover24h='9000000';
+    await vi.advanceTimersByTimeAsync(305000);
+    expect(subscribe).toHaveBeenCalledTimes(2);
+  }finally{pending.resolve([]);stop.abort();await task;engine.clearOutput();}
+});
+
+it('reports a handshake timeout even when ready rejects before the stream end callback',async()=>{
+  vi.useFakeTimers();
+  const {engine,adapter,stop}=fixture();
+  const log={warn:vi.fn(),error:vi.fn()};
+  adapter.subscribe=()=>({ready:Promise.reject(Error('Таймаут открытия WebSocket')),done:new Promise(()=>{}),close(){}});
+  const task=supervise(adapter,engine,stop.signal,undefined,log);
+  try{
+    await vi.advanceTimersByTimeAsync(1);
+    expect(log.warn).toHaveBeenCalledWith(expect.objectContaining({reason:'Таймаут открытия WebSocket'}),expect.any(String));
+  }finally{stop.abort();await task;engine.clearOutput();}
+});
+
+it('does not fill the entire chart queue with historical OI during initial warmup',async()=>{
+  vi.useFakeTimers();
+  const {engine,adapter,stop,items}=fixture();
+  const group=Array.from({length:60},(_,i)=>({...items[0],symbol:'COIN'+i+'USDT',id:'binance:usdt-perp:COIN'+i+'USDT'}));
+  adapter.loadUniverse=async()=>group;
+  adapter.grouping!.size=60;
+  const first=Promise.withResolvers<[]>();
+  const history=vi.fn(()=>first.promise);
+  adapter.loadOiHistory=history;
+  const task=supervise(adapter,engine,stop.signal);
+  try{
+    await vi.advanceTimersByTimeAsync(10);
+    expect(history).toHaveBeenCalledTimes(1);
+    first.resolve([]);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(history).toHaveBeenCalledTimes(60);
+  }finally{first.resolve([]);stop.abort();await task;engine.clearOutput();}
+});
 
 it('logs and restarts a failed exchange loop, and stops retrying on shutdown',async()=>{
   vi.useFakeTimers();

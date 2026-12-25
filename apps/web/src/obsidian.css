@@ -95,14 +95,17 @@ html:root[data-theme=dark]{--positive:#41d5a7;--negative:#f06e78}
 .rail-row .pair-quote{min-width:0;white-space:nowrap}
 .rail-row .spark{min-width:0}
 .rail-veil{display:none}
-@media(max-width:1210px){
+@media(max-width:1370px){
   .obs .top{padding:0 14px;gap:16px}
   .obs .top nav,.obs .top-end{gap:6px}
   .obs .obs-tools{gap:7px}
   .obs-tools :is(.segment button,.rail-toggle){padding-inline:7px}
 }
+@media(max-width:1180px){
+  .obs .top nav button span{display:none}
+}
 @media(max-width:1050px){
-  .obs .top nav button span,.obs-tools .rail-toggle span{display:none}
+  .obs-tools .rail-toggle span{display:none}
   .obs .top nav button{padding-inline:12px}
   .obs .top nav button svg{width:20px;height:20px}
   .obs[data-rail=true] #rail{position:absolute;inset:0 auto 0 0;z-index:3;box-shadow:20px 0 80px #0009}

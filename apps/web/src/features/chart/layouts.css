@@ -1,18 +1,16 @@
 .zoom-setting{max-width:440px;padding:12px 14px;border:1px solid var(--border);border-radius:10px;background:var(--panel)}
 .zoom-setting label,.zoom-setting>div{display:flex;align-items:center;justify-content:space-between}
-.zoom-setting input[type=range]{width:100%;margin:12px 0 6px;padding:0;accent-color:var(--accent);cursor:pointer}
+.zoom-setting .volume-slider{margin:5px 0 2px}
 .zoom-setting small{color:var(--muted)}
 .zoom-setting strong{color:var(--accent);font-variant-numeric:tabular-nums}
 .zoom-setting button{background:none;border:0;color:var(--muted);padding:3px 6px;font-size:11px}
 .zoom-setting button:hover{color:var(--text)}
 .layout-settings,.layout-editor{display:grid;gap:12px;margin-block:16px;min-width:0}
 .layout-settings label,.layout-save,.layout-frames,.layout-presets,.layout-choices{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
-.layout-settings label input[type="checkbox"]{width:auto;margin:0}
 .layout-editor{border-top:1px solid var(--border);padding-top:12px;margin:0}
 .layout-editor h3{margin:0}
 .layout-editor .layout-frames label{gap:4px;color:var(--muted)}
-.layout-editor .layout-frames select{padding:5px;width:auto}
-.layout-frames select,.layout-save input,#session-hours select{background:var(--surface-input,#111820);border:1px solid var(--border);border-radius:5px;padding:7px;color:inherit}
+.layout-editor .layout-frames select{width:auto;min-width:66px}
 .layout-save input{min-width:0;max-width:185px}
 .layout-choices button{padding:5px;border-radius:5px}
 .layout-choices button[aria-pressed=true]{color:var(--accent);border-color:currentColor}

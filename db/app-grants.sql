@@ -8,6 +8,7 @@ GRANT USAGE ON SCHEMA public TO kontur_app;
 GRANT SELECT, UPDATE ON feed_counter, workspace TO kontur_app;
 GRANT SELECT, INSERT ON settings_versions, listing_event_announcements, listing_history TO kontur_app;
 GRANT SELECT, INSERT, DELETE ON sessions, signals, coverage_gaps TO kontur_app;
+GRANT SELECT, INSERT, UPDATE ON watchlist_natr TO kontur_app;
 GRANT SELECT, INSERT, UPDATE ON listing_announcements, listing_events, listing_sync,
   telegram_integration TO kontur_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON instruments, detector_state, bars, oi_samples,

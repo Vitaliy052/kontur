@@ -30,7 +30,7 @@ export function binanceCatalog(rows:unknown[],tickers:unknown[],updatedAt:number
       trades24h:t?.count??null,volatility24h:dailyPriceRange(t?.highPrice,t?.lowPrice),updatedAt}];
   });
 }
-const rawTrade=z.object({e:z.literal('aggTrade'),s:symbolSchema,p:decimalText,q:decimalText,
+const rawTrade=z.object({m:z.boolean().optional(),e:z.literal('aggTrade'),s:symbolSchema,p:decimalText,q:decimalText,
   a:z.string().regex(/^\d+$/),T:z.number().int().nonnegative(),st:z.literal(1).optional()});
 export function binanceTrade(raw:string,receivedAt:number):Trade|null {
   let data:unknown;
@@ -45,7 +45,7 @@ export function binanceTrade(raw:string,receivedAt:number):Trade|null {
   const qty=new Decimal(t.q);
   if(price.lte(0)||qty.lte(0)) return null;
   return tradeSchema.parse({kind:'trade',instrumentId:instrumentId('binance',t.s),eventAt:t.T,receivedAt,
-    tradeId:t.a,source:'aggTrade',quality:'complete',price:t.p,qtyBase:t.q,quoteTurnover:price.times(qty).toFixed()});
+    tradeId:t.a,buyerMaker:t.m,source:'aggTrade',quality:'complete',price:t.p,qtyBase:t.q,quoteTurnover:price.times(qty).toFixed()});
 }
 export function binanceBars(rows:unknown[],before:number,frame:ChartFrame='3m',observedAt=before):Bar[] {
   const duration=frameMs(frame);

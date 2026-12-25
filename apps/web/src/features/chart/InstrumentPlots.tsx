@@ -1,3 +1,5 @@
+import {useContext,useState} from 'react';
+import {FormationContext,formationFrame} from '../formations/formation-overlay.ts';
 import {chartFrames,type ChartFrame} from '../../../../../packages/contracts/src/time.ts';
 import type {Chart,Signal} from '../../../../../packages/contracts/src/wire.ts';
 import {ChartOptionPicker} from './ChartOptionPicker.tsx';
@@ -16,7 +18,13 @@ export function InstrumentPlots({id,chart,onOpen,signal,at,initialDepth,target='
 }){
   const {visible,observe}=useChartVisibility();
   const quoteFeed=useInstrumentQuote(id,chart,visible&&at===undefined);
-  const {layout,change,setFrame,frames}=useLayout();
+  const {layout,change,setFrame,frames:saved}=useLayout();
+  const formation=useContext(FormationContext);
+  const [override,setOverride]=useState<ChartFrame>();
+  // Keep the user's saved multi-chart layout intact when opening an overlay.
+  const overlay=formation&&formationFrame(formation.item);
+  const first=overlay&&!saved.includes(overlay)?(override??overlay):undefined;
+  const frames=first?[first,...saved.slice(1)]:saved;
   const rows=patterns[layout.pattern].slice(1),cols=rows[0].length;
   function divider(axis:'x'|'y'){
     const horizontal=axis==='x';
@@ -35,7 +43,8 @@ export function InstrumentPlots({id,chart,onOpen,signal,at,initialDepth,target='
       height:target==='watch'?'calc(100dvh - 154px)':'calc(94dvh - '+(signal?154:110)+'px)',minHeight:rows.length*225}}>
     {frames.map((frame,index)=><section className="watch-plot" style={{gridArea:'abcdef'[index]}} key={index} aria-label={frameLabels[frame]}>
       <header>
-        <ChartOptionPicker label={'Таймфрейм графика '+(index+1)} value={frame} options={frameOptions} onChange={next=>setFrame(index,next)}/>
+        <ChartOptionPicker label={'Таймфрейм графика '+(index+1)} value={frame} options={frameOptions} onChange={next=>first&&index===0?setOverride(next):setFrame(index,next)}/>
+        {formation&&overlay&&index===0&&!frames.includes(overlay)&&<small>{'line' in formation.item?'Наклонная':'Тренд'} на {frameLabels[overlay]}</small>}
         <Snapshot title={id.split(':')[2]+' · '+frameLabels[frame]}/>
         {onOpen&&<button type="button" data-tooltip="Развернуть график" aria-label={'Развернуть '+frameLabels[frame]} onClick={()=>onOpen(id,frame)}>↗</button>}
       </header>

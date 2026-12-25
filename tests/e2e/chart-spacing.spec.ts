@@ -280,12 +280,200 @@ test('workspace sessions, ruler, profiles, chart export and navigation',async({p
   expect(errors).toEqual([]);
 });
 
+test('Vataga hover picks a group once and the icon always opens group 1',async({page},info)=>{
+  const calls:{instrumentId:string;group:number}[]=[];
+  await fixture(page,'dark');
+  await page.route('**/api/vataga/open',route=>{
+    calls.push(route.request().postDataJSON());
+    return route.fulfill({json:{ok:true}});
+  });
+  const card=page.locator('.signal-card').nth(2);
+  const button=card.locator('.vataga-button');
+  const picker=card.getByRole('group',{name:'Группа окон Vataga'});
+  await button.hover();
+  await expect(picker).toBeVisible();
+  await expect(picker.getByRole('button')).toHaveCount(4);
+  const bounds=(await picker.boundingBox())!;
+  expect(bounds.x+bounds.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  const clip=(await card.boundingBox())!;
+  await page.screenshot({path:info.outputPath('group-picker.png'),clip:{...clip,width:page.viewportSize()!.width-clip.x}});
+  await page.mouse.move(1,1);
+  await expect(picker).toBeHidden();
+  expect(calls).toEqual([]);
+  for(const group of [2,3,4,1]){
+    await button.hover();
+    await expect(picker).toBeVisible();
+    const option=picker.getByRole('button',{name:'Группа '+group});
+    const box=(await option.boundingBox())!;
+    await page.mouse.move(box.x+box.width/2,box.y+box.height/2,{steps:8});
+    await option.click();
+    await expect(picker).toBeHidden();
+    await expect(page.getByText('Vataga приняла запрос · SOLUSDT · Binance Futures · группа '+group)).toBeVisible();
+  }
+  await button.hover();
+  await expect(picker).toBeVisible();
+  await button.click();
+  await expect(picker).toBeHidden();
+  await expect.poll(()=>calls).toEqual([2,3,4,1,1].map(group=>({instrumentId:ids[2],group})));
+});
+
+test('Vataga resizes the picker immediately, across tabs and after reload',async({page},info)=>{
+  test.setTimeout(60_000);
+  const calls:number[]=[];
+  await fixture(page,'dark');
+  await page.route('**/api/vataga/open',route=>{
+    calls.push(route.request().postDataJSON().group);
+    return route.fulfill({json:{ok:true}});
+  });
+  const card=page.locator('.signal-card').first();
+  const icon=card.locator('.vataga-button');
+  const menu=card.locator('.vataga-groups');
+  const settings=page.getByRole('dialog',{name:'Настройки'});
+  const count=settings.getByRole('combobox',{name:'Количество групп'});
+  async function change(next:number){
+    await page.getByRole('button',{name:'Настройки',exact:true}).click();
+    await settings.getByRole('button',{name:'Линковка'}).click();
+    await count.selectOption(String(next));
+    if(next===2)await settings.locator('.vataga-settings').screenshot({path:info.outputPath('count.png')});
+    await settings.getByRole('button',{name:'Закрыть',exact:true}).click();
+  }
+  await change(2);
+  await icon.hover();
+  await expect(menu.getByRole('button')).toHaveCount(2);
+  const tab=await page.context().newPage();
+  await fixture(tab,'light');
+  await tab.getByRole('button',{name:'Настройки',exact:true}).click();
+  const other=tab.getByRole('dialog',{name:'Настройки'});
+  await other.getByRole('button',{name:'Линковка'}).click();
+  const otherCount=other.getByRole('combobox',{name:'Количество групп'});
+  await expect(otherCount).toHaveValue('2');
+  await otherCount.selectOption('1');
+  await expect(menu).toHaveCount(0);
+  await tab.close();
+  await icon.hover();
+  await expect(menu).toHaveCount(0);
+  expect(calls).toEqual([]);
+  await icon.click();
+  await expect.poll(()=>calls).toEqual([1]);
+  await change(18);
+  await page.reload();
+  await page.setViewportSize({width:380,height:720});
+  await icon.hover();
+  await expect(menu.getByRole('button')).toHaveCount(18);
+  const last=menu.getByRole('button',{name:'Группа 18'});
+  await expect(last).toBeInViewport({ratio:1});
+  await menu.screenshot({path:info.outputPath('groups.png')});
+  await last.click();
+  await expect.poll(()=>calls).toEqual([1,18]);
+  await change(3);
+  await icon.hover();
+  await expect(menu.getByRole('button')).toHaveCount(3);
+  expect(calls).toEqual([1,18]);
+});
+
+test('Vataga remembers the default group, keeps one-off picks temporary and resets an unavailable default',async({page})=>{
+  const calls:number[]=[];
+  await page.addInitScript(()=>localStorage.setItem('kontur.vataga.groupCount','6'));
+  await fixture(page,'dark');
+  await page.route('**/api/vataga/open',route=>{
+    calls.push(route.request().postDataJSON().group);
+    return route.fulfill({json:{ok:true}});
+  });
+  const settings=page.getByRole('dialog',{name:'Настройки'});
+  const count=settings.getByLabel('Количество групп',{exact:true});
+  const primary=settings.getByLabel('Группа по умолчанию',{exact:true});
+  const open=async()=>{
+    await page.getByRole('button',{name:'Настройки',exact:true}).click();
+    await settings.getByRole('button',{name:'Линковка'}).click();
+  };
+  const close=()=>settings.getByRole('button',{name:'Закрыть',exact:true}).click();
+  await open();
+  await expect(count).toHaveValue('6');
+  await expect(primary).toHaveValue('1');
+  await expect(primary.locator('option')).toHaveCount(6);
+  await primary.selectOption('4');
+  await close();
+  await page.reload();
+  const card=page.locator('.signal-card').first();
+  const icon=card.locator('.vataga-button');
+  await expect(icon).toHaveAccessibleName(/группа 4/);
+  await icon.click();
+  await expect.poll(()=>calls).toEqual([4]);
+  await expect(icon).toBeEnabled();
+  await page.mouse.move(1,1);
+  await icon.hover();
+  await expect(card.getByRole('button',{name:'Группа 4',exact:true})).toHaveAttribute('aria-current','true');
+  await card.getByRole('button',{name:'Группа 2'}).click();
+  await icon.click();
+  await expect.poll(()=>calls).toEqual([4,2,4]);
+  await open();
+  await count.selectOption('5');
+  await expect(primary).toHaveValue('4');
+  await count.selectOption('1');
+  await expect(primary).toBeDisabled();
+  await expect(primary).toHaveValue('1');
+  await count.selectOption('6');
+  await expect(primary).toHaveValue('1');
+  await close();
+  await expect(icon).toHaveAccessibleName(/группа 1/);
+  expect(calls).toEqual([4,2,4]);
+});
+
+test('Vataga uses Binance by default and remembers the source exchange option',async({page},info)=>{
+  const source='bybit:usdt-perp:1000PEPEUSDT';
+  const requests:string[]=[];
+  await fixture(page,'dark',[source,ids[0]]);
+  let release!:()=>void;
+  const wait=new Promise<void>(resolve=>{release=resolve;});
+  await page.route('**/api/vataga/open',async route=>{
+    const request=route.request();
+    expect(request.method()).toBe('POST');
+    expect(request.headers()['x-csrf-token']).toBe('spacing-fixture');
+    expect(request.postDataJSON().group).toBe(requests.length===0?1:4);
+    requests.push(request.postDataJSON().instrumentId);
+    if(requests.length===1){
+      await wait;
+      return route.fulfill({json:{ok:true}});
+    }
+    return route.fulfill({status:422,json:{error:'Vataga не нашла инструмент'}});
+  });
+  const card=page.locator('.signal-card').filter({hasText:'1000PEPEUSDT'}).first();
+  const button=card.getByRole('button',{name:/в Vataga/});
+  await expect(button).toHaveAccessibleName(/Binance Futures/);
+  await expect.poll(()=>button.locator('img').evaluate(img=>(img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await card.screenshot({path:info.outputPath('card.png')});
+  await button.click();
+  await expect(button).toBeDisabled();
+  await expect.poll(()=>requests).toEqual(['binance:usdt-perp:1000PEPEUSDT']);
+  release();
+  await expect(page.getByText(/Vataga приняла запрос/)).toBeVisible();
+  await page.getByRole('button',{name:'Настройки',exact:true}).click();
+  const dialog=page.getByRole('dialog',{name:'Настройки'});
+  await dialog.getByRole('button',{name:'Линковка'}).click();
+  await expect(dialog.getByRole('radio',{name:/Binance Futures Даже/})).toBeChecked();
+  await dialog.getByRole('radio',{name:/Биржа инструмента/}).check();
+  await expect(dialog.locator('.vataga-notice')).toHaveCount(0);
+  await dialog.screenshot({path:info.outputPath('settings.png')});
+  await dialog.getByRole('button',{name:'Закрыть',exact:true}).click();
+  await page.reload();
+  await expect(button).toHaveAccessibleName(/Bybit Futures/);
+  await card.getByRole('button',{name:'Расширенный график'}).click();
+  const expanded=page.locator('.expanded-instrument');
+  await expanded.getByRole('button',{name:/в Vataga · Bybit Futures/}).hover();
+  await expanded.getByRole('button',{name:'Группа 4'}).click();
+  await expect(expanded.getByRole('alert').filter({hasText:'Vataga не нашла инструмент'})).toBeVisible();
+  await expanded.getByRole('button',{name:'Следующая монета'}).click();
+  await expect(expanded.getByRole('button',{name:/BTCUSDT в Vataga · Binance Futures/})).toBeVisible();
+  expect(requests).toEqual(['binance:usdt-perp:1000PEPEUSDT',source]);
+});
+
 test('CoinGlass opens the selected perpetual in a new tab from all chart views',async({page})=>{
   const base='https://www.coinglass.com/tv/ru/';
   await page.context().route('https://www.coinglass.com/**',r=>r.fulfill({contentType:'text/html',body:'<title>CoinGlass</title>'}));
   await fixture(page,'dark',[ids[0],'bybit:usdt-perp:1000PEPEUSDT']);
   const check=async(container:Locator,contract:string)=>{
     const link=container.getByRole('link',{name:/CoinGlass/});
+    await expect(container.getByRole('button',{name:/в Vataga/})).toBeVisible();
     await expect(link).toBeVisible();
     await expect(link).toHaveAttribute('href',base+contract);
     await expect(link).toHaveAttribute('target','_blank');

@@ -1,3 +1,4 @@
+import {densitySchema} from './density.ts';
 import {z} from 'zod';
 import {decimalText, exchangeSchema, instrumentSchema, symbolSchema} from './market.ts';
 import {chartWindowDepth} from './profile.ts';
@@ -16,6 +17,7 @@ const marketFiltersSchema=z.strictObject({
 export type MarketFilters=z.infer<typeof marketFiltersSchema>;
 
 export const settingsSchema = z.strictObject({
+  density:densitySchema.optional(),
   btcGuard:btcGuardConfigSchema.optional(),
   exchanges:z.array(exchangeSchema).max(2).refine(a => new Set(a).size===a.length),
   ...marketFiltersSchema.shape,

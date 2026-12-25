@@ -5,7 +5,29 @@ import type {Store} from '../storage/store.ts';
 import type {NativeChartSource} from './chart-history.ts';
 import {SharedRead} from './shared-read.ts';
 
-export function natr5m(bars:Bar[],before:number):number|null {
+type RangeBar=Pick<Bar,'openAt'|'high'|'low'|'close'|'final'>;
+export const natrDepth=96;
+// Only use a complete, aligned window. The live minute must never enter Wilder smoothing.
+export function natrFromMinutes(minutes:readonly Bar[],before:number){
+  const first=before-natrDepth*300_000;
+  if(minutes.length<natrDepth*5)return null;
+  const offset=minutes.findIndex(b=>b.openAt===first);
+  if(offset<0||offset+natrDepth*5>minutes.length)return null;
+  const bars:RangeBar[]=[];
+  for(let i=0;i<natrDepth*5;i++){
+    const b=minutes[offset+i];
+    if(b.openAt!==first+i*60_000||!b.final||b.quality!=='complete')return null;
+    if(i%5===0)bars.push({openAt:b.openAt,high:b.high,low:b.low,close:b.close,final:true});
+    else{
+      const current=bars.at(-1)!;
+      if(+b.high>+current.high)current.high=b.high;
+      if(+b.low<+current.low)current.low=b.low;
+      current.close=b.close;
+    }
+  }
+  return natr5m(bars,before);
+}
+export function natr5m(bars:RangeBar[],before:number):number|null {
   const period=14;
   const step=frameMs('5m');
   const closed=bars.filter(bar=>bar.final&&bar.openAt<before);
@@ -51,7 +73,8 @@ export function btcCorrelation(instrument:Bar[],bitcoin:Bar[],before:number):num
 }
 
 export function createInstrumentMetrics(store:Store,native?:NativeChartSource,
-  loadFunding?:(exchange:Exchange,signal:AbortSignal)=>Promise<Map<string,FundingQuote>>) {
+  loadFunding?:(exchange:Exchange,signal:AbortSignal)=>Promise<Map<string,FundingQuote>>,
+  sharedNatr?:(id:string,before:number,value:number|null)=>number|null) {
   const candles=new Map<string,{before:number;value:SharedRead<Bar[]>}>();
   const funding=new Map<Exchange,{expires:number;value:SharedRead<Map<string,FundingQuote>>}>();
 
@@ -101,6 +124,7 @@ export function createInstrumentMetrics(store:Store,native?:NativeChartSource,
     const [history,bitcoin,quote]=await Promise.all([
       bars(id,before,signal),bars(instrumentId(exchange,'BTCUSDT'),before,signal),nextFunding(exchange,symbol,signal),
     ]);
-    return {...result,natr5m:natr5m(history.slice(-100),before),correlationBtc:btcCorrelation(history,bitcoin,before),funding:quote};
+    const measured=natr5m(history.filter(b=>b.final&&b.openAt<before).slice(-natrDepth),before);
+    return {...result,natr5m:sharedNatr?.(id,before,measured)??measured,correlationBtc:btcCorrelation(history,bitcoin,before),funding:quote};
   };
 }

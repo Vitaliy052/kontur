@@ -143,7 +143,15 @@ test('stage 2: market NATR requires opt-in and reports partial coverage',async({
   expect(requests.some(r=>r.searchParams.get('natr')==='market')).toBe(false);
   await scan.check();
   await expect.poll(()=>requests.some(r=>r.searchParams.get('natr')==='market')).toBe(true);
+  const nav=page.getByRole('navigation',{name:'Разделы',exact:true});
+  await nav.getByRole('button',{name:'Скринер',exact:true}).click();
+  await nav.getByRole('button',{name:'Сетка',exact:true}).click();
+  await expect(scan).toBeChecked();
+  await nav.getByRole('button',{name:'Список наблюдения',exact:true}).click();
+  await expect(scan).toBeChecked();
   await scan.uncheck();
+  await nav.getByRole('button',{name:'Сетка',exact:true}).click();
+  await expect(scan).not.toBeChecked();
   await expect.poll(()=>requests.at(-1)?.searchParams.get('natr')).toBe('visible');
 });
 

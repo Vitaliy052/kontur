@@ -4,6 +4,35 @@ import {WebSocketServer} from 'ws';
 import {binanceAdapter,binanceTransport} from '../../apps/server/src/exchanges/binance/adapter.ts';
 import {MarketMetrics} from '../../apps/server/src/ops/metrics.ts';
 
+it('ends a large Binance feed when marks and delayed trades mask a stalled trade stream',async()=>{
+  const server=new WebSocketServer({host:'127.0.0.1',port:0});
+  await once(server,'listening');
+  const port=(server.address() as {port:number}).port;
+  const connected=once(server,'connection');
+  vi.useFakeTimers({toFake:['Date','setInterval','clearInterval']});
+  const adapter=binanceAdapter({...binanceTransport,ws:'ws://127.0.0.1:'+port+'/market/stream'});
+  const delivered=vi.fn();
+  const symbols=Array.from({length:60},(_,i)=>'COIN'+i+'USDT');
+  const stream=adapter.subscribe(symbols,delivered,new AbortController().signal,true);
+  const ended=vi.fn();
+  void stream.done.then(ended);
+  try{
+    const [socket]=await connected;
+    await stream.ready;
+    const trade=(a:number,T:number)=>socket.send(JSON.stringify({e:'aggTrade',s:symbols[0],p:'1',q:'2',a,T}));
+    await vi.advanceTimersByTimeAsync(20000);
+    trade(1,Date.now());
+    await vi.waitFor(()=>expect(delivered).toHaveBeenCalledTimes(1));
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(ended).not.toHaveBeenCalled();
+    socket.send(JSON.stringify({e:'markPriceUpdate',E:Date.now(),s:symbols[1],p:'1'}));
+    trade(2,Date.now()-60000);
+    await vi.waitFor(()=>expect(delivered).toHaveBeenCalledTimes(3));
+    await vi.advanceTimersByTimeAsync(15000);
+    expect(ended).toHaveBeenCalledWith(expect.stringMatching(/сделок/));
+  }finally{stream.close();vi.useRealTimers();await new Promise<void>(resolve=>server.close(()=>resolve()));}
+});
+
 it('counts malformed frames, delivers subsequent trades and reconnects only on a burst',async()=>{
   const server=new WebSocketServer({host:'127.0.0.1',port:0});
   await once(server,'listening');

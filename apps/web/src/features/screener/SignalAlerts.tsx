@@ -57,7 +57,9 @@ export function useSignalAlerts(visible:string[],active:boolean,hiddenRules:Read
     const choice=preferences.sound;
     if(!preferences.muted&&choice!=='off'&&preferences.volume>0&&audio?.state==='running'&&startedAt>=nextSound.current) {
       nextSound.current=startedAt+Math.max(soundInterval,playTone(audio,choice,preferences.volume));
+      return true;
     }
+    return false;
   },[preferences.sound,preferences.volume,preferences.muted]);
   const highlight=useCallback((keys:string[],seq:number)=>{
     const startedAt=performance.now();
@@ -133,7 +135,7 @@ export function useSignalAlerts(visible:string[],active:boolean,hiddenRules:Read
     return ()=>clearTimeout(timer);
   },[highlights]);
 
-  return {preferences,setPreferences,soundReady,enableSound,receive,highlights,highlight,notifications,dismiss,
+  return {preferences,setPreferences,soundReady,enableSound,receive,sound,highlights,highlight,notifications,dismiss,
     preview:async(sound:Sound)=>{
       if(!await enableSound()||!context.current) return false;
       playTone(context.current,sound,preferences.volume);
@@ -167,9 +169,10 @@ function SignalToast({signal,color,onOpen,onDismiss}:{signal:Signal;color:Color;
   </button><span className="signal-toast-ticker"><CopyTicker symbol={signal.instrumentId.split(':')[2]}/></span></div>;
 }
 
-export function SignalNotifications({alerts,onOpen}:{alerts:SignalAlerts;onOpen:()=>void}) {
+export function SignalNotifications({alerts,onOpen,children,background=true}:{alerts:SignalAlerts;onOpen:()=>void;children?:React.ReactNode;background?:boolean}) {
   return <aside className="signal-notifications" aria-label="Новые сигналы" aria-live="polite" aria-relevant="additions">
-    {alerts.notifications.map(signal=><SignalToast key={signal.seq} signal={signal} color={alerts.preferences.color}
+    {children}
+    {background&&alerts.notifications.map(signal=><SignalToast key={signal.seq} signal={signal} color={alerts.preferences.color}
       onOpen={onOpen} onDismiss={alerts.dismiss}/>) }
   </aside>;
 }

@@ -14,9 +14,9 @@ const maxLag=20_000;
 const concurrency=8;
 const restRetryMs=15_000;
 
-async function distribute<T>(items:T[],fn:(item:T)=>Promise<void>) {
+async function distribute<T>(items:T[],fn:(item:T)=>Promise<void>,workersLimit=concurrency) {
   let index=0;
-  const workers=await Promise.allSettled(Array.from({length:Math.min(items.length,concurrency)},async ()=>{
+  const workers=await Promise.allSettled(Array.from({length:Math.min(items.length,workersLimit)},async ()=>{
     while(index<items.length) await fn(items[index++]);
   }));
   const failed=workers.find(worker=>worker.status==='rejected');
@@ -109,8 +109,13 @@ async function run(adapter:Adapter,engine:Engine,outer:AbortSignal,diagnostic:Di
       }
     }
     scan=nextScan;
+    // At startup the catalogue is sorted by turnover. Spread the busiest Binance
+    // contracts across sockets, preserving existing subscriptions on refresh.
+    const spread=exchange==='binance'&&!groups.size&&Number.isFinite(groupSize);
+    const target=spread?Math.ceil(remaining.size/groupSize):0;
     for(const [id,item] of remaining) {
-      let group=[...groups].find(group=>group.desired.size<groupSize);
+      let group=groups.size<target?undefined:[...groups].find(g=>g.desired.size<groupSize);
+      if(group&&spread)for(const other of groups)if(other.desired.size<group.desired.size)group=other;
       if(!group) {
         group={desired:new Map(),warmed:new Set(),state:'subscribing',lastTrade:0,awaitingTrade:false,stop:new AbortController()};
         groups.add(group);
@@ -152,8 +157,12 @@ async function run(adapter:Adapter,engine:Engine,outer:AbortSignal,diagnostic:Di
           const alertIds=new Set(engine.priceAlerts?.instrumentIds()??[]);
           const alertOnly=diagnostic?[]:universe.filter(item=>alertIds.has(item.id));
           const guardOnly=diagnostic||!(settings.btcGuard??defaultBtcGuard).enabled?[]:universe.filter(item=>item.symbol==='BTCUSDT');
-          const desired=[...new Map([...scanned,...chartOnly,...alertOnly,...guardOnly].map(item=>[item.id,item])).values()];
+          const pinned=exchange==='binance'&&!diagnostic&&settings.density?.enabled
+            ?universe.filter(i=>settings.density!.pins.includes(i.symbol)):[];
+          const desired=[...new Map([...scanned,...pinned,...chartOnly,...alertOnly,...guardOnly].map(item=>[item.id,item])).values()];
           reconcile(desired,new Set(scanned.map(item=>item.id)));
+          engine.formations?.catalogue(desired,Date.now());
+          if(exchange==='binance')engine.density?.catalogue([...new Set([...scanned,...pinned])],Date.now());
           idle=settings.exchanges.includes(exchange)?'warming':'off';
           catalogueIssue=undefined;
           revision=requestedRevision;
@@ -179,6 +188,8 @@ async function run(adapter:Adapter,engine:Engine,outer:AbortSignal,diagnostic:Di
 
 async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=>ReadonlySet<string>,report:()=>void,outer:AbortSignal,log?:Log) {
   const exchange=adapter.exchange;
+  // Two smaller Binance groups share the former eight concurrent history reads.
+  const historyWorkers=exchange==='binance'?4:concurrency;
   let delay=1000;
   let gaps:{at:number;ids:string[]}|undefined;
   let gapReason='Переподключение';
@@ -200,6 +211,7 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
     let warmRetry:Promise<void>|undefined;
     let replacement:Promise<void>|undefined;
     let failure:string|undefined;
+    let streamEnd:string|undefined;
     const queue:MarketObservation[]=[];
     const warmed=group.warmed;
     let selectedMap=new Map(group.desired);
@@ -296,8 +308,11 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
       update('subscribing');
       const symbols=()=>[...selectedMap.values()];
       stream=manageStream((ids,deliver)=>adapter.subscribe(ids,deliver,signal,true,()=>engine.metrics.badFrame(exchange)),symbols().map(item=>item.symbol),observe);
-      void stream.done.then(reason=>{failure??=reason;controller.abort();});
-      await stream.ready;
+      void stream.done.then(reason=>{streamEnd=reason;failure??=reason;controller.abort();});
+      await stream.ready.catch(error=>{
+        streamEnd=error instanceof Error?error.message:'Ошибка открытия WebSocket';
+        throw error;
+      });
       const observedAt=Date.now();
       if(gaps) {
         await engine.store.groupGap(exchange,gaps.at,observedAt,gapReason,gaps.ids);
@@ -358,7 +373,7 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
           controller.abort();
           throw error;
         }
-      });
+      },historyWorkers);
       await warmBatch(symbols(),true);
       const poll=adapter.pollOi;
       polling=poll?.(()=>symbols().filter(x=>scan().has(x.id)&&warmed.has(x.id)).map(x=>x.symbol),observe,signal).catch(error=>{
@@ -370,7 +385,14 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
         try {await engine.mergeOiHistory(item.id,await loadOi(item.symbol,before,85,signal));}
         catch(error) {if(!signal.aborted) console.warn(exchange,'история OI:',error instanceof Error?error.message:String(error));}
       }
-      if(loadOi) warmingOi=distribute(symbols().filter(x=>scan().has(x.id)&&warmed.has(x.id)),item=>warmOi(item,observedAt));
+      // The shared chart network runs only one background request at a time.
+      // Keep at most one historical OI request queued per group during startup.
+      if(loadOi) warmingOi=(async()=>{
+        for(const item of symbols()){
+          if(signal.aborted)break;
+          if(scan().has(item.id)&&warmed.has(item.id))await warmOi(item,observedAt);
+        }
+      })();
       const reportGroup=()=>update(warmed.size?'live':'warming',deferred.size?'Ожидают историю · '+deferred.size:undefined);
       reportGroup();
       let stableSince=Date.now();
@@ -382,7 +404,7 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
       while(!signal.aborted) {
         await sleep(2000,undefined,{signal});
         if(!warmRetry&&deferred.size) {
-          const due=symbols().filter(item=>group.desired.has(item.id)&&(deferred.get(item.id)??Infinity)<=Date.now()).slice(0,concurrency);
+          const due=symbols().filter(item=>group.desired.has(item.id)&&(deferred.get(item.id)??Infinity)<=Date.now()).slice(0,historyWorkers);
           if(due.length) warmRetry=warmBatch(due,false).catch(()=>{}).finally(()=>{warmRetry=undefined;});
         }
         if(!repair) {
@@ -399,7 +421,7 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
                 const bars=await adapter.loadHistory(item.symbol,range.before,limit,signal);
                 if(!signal.aborted) await engine.restoreBars(item.id,bars.filter(bar=>bar.openAt>=range.first));
               }catch(error) {if(!signal.aborted) console.warn(exchange,'дозагрузка свечей:',error instanceof Error?error.message:String(error));}
-            });
+            },historyWorkers);
           })().catch(err=>log?.warn({exchange,err},'Сбой восстановления свечей')).finally(()=>{repair=undefined;});
         }
         const now=Date.now();
@@ -448,7 +470,12 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
       warmed.clear();
       group.lastTrade=0;
       group.awaitingTrade=true;
-      if(!outer.aborted) update('recovering',failure);
+      if(!outer.aborted) {
+        log?.warn({exchange,contracts:selectedMap.size,firstSymbol:selectedMap.values().next().value?.symbol,
+          lastTradeAgeMs:lastTrade?Date.now()-lastTrade:null,queued:queue.length,buffered,
+          reason:streamEnd?.replace(/wss?:\/\/\S+/gi,'WS').slice(0,160)??'Сбой запуска или обработки группы'},'Переподключение группы рынка');
+        update('recovering',failure);
+      }
       await pumping;
       await Promise.allSettled([polling,warmingOi,repair,warmRetry,replacement]);
       const at=Date.now();

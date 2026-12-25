@@ -28,11 +28,16 @@
   color:var(--text-secondary,#dbe5ec);font-size:11px;font-weight:650;
   font-variant-numeric:tabular-nums;white-space:nowrap}
 .market-grid-metrics>span{flex:none}
-@container chart-card (width < 422px){
+@container chart-card (width < 454px){
   .market-grid-card>header{gap:2px;padding-inline:4px}
   .market-grid-card .chart-open-actions{gap:0}
   .market-grid-card .chart-open-actions :is(button,.coinglass-link){width:20px}
   .market-grid-card .market-grid-metrics{gap:3px}
+}
+@container chart-card (width < 422px){
+  .market-grid-card .market-grid-symbol h2{font-size:11.5px}
+  .market-grid-card .market-grid-metrics{font-size:10.5px}
+  .market-grid-card .metric-natr{padding-inline:2px}
 }
 .market-grid-card .chart{border-radius:0 0 var(--chart-radius) var(--chart-radius)}
 .market-grid-empty{border:1px dashed var(--border);border-radius:8px;color:var(--muted)}

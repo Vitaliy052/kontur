@@ -61,7 +61,7 @@
 .watch-settings-panel input[type=number]{margin-top:5px;padding:6px 8px;min-width:0;color:var(--text);background:var(--surface-raised,#18212a);border:1px solid var(--border);border-radius:6px}
 .watch-exchanges{flex:none}
 .watch-exchanges button{padding:4px 7px;font-size:12px;font-weight:650}
-.watch-sidebar select,.watch-sidebar input{min-width:0;color:inherit;background:var(--surface-raised,#18212a);border:1px solid var(--border);border-radius:6px;padding:6px 8px}
+.watch-sidebar input:not([type=checkbox]){min-width:0;color:inherit;background:var(--surface-raised,#18212a);border:1px solid var(--border);border-radius:6px;padding:6px 8px}
 .watch-filters{display:flex;gap:6px;padding:8px}
 .watch-filters input{width:100%}
 .watch-filters button{padding:5px 7px;font-size:12px}
@@ -70,7 +70,6 @@
 .watch-thresholds>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding-top:8px}
 .watch-thresholds label,.watch-thresholds input{display:block;width:100%}
 .watch-attention .watch-attention-toggle{display:flex;align-items:center;gap:7px;margin-top:8px;color:var(--text-secondary,#dbe5ec)}
-.watch-attention .watch-attention-toggle input{width:auto;margin:0;accent-color:var(--accent)}
 .watch-attention p{margin:6px 0 0;font-size:11px;line-height:1.5}
 .watch-attention input:disabled{opacity:.6}
 .watch-table-scroll{max-height:calc(100dvh - 198px);overflow:auto;scrollbar-width:thin}

@@ -46,7 +46,7 @@ test('opens one or four charts with the same metrics from each trading tab',asyn
   await page.goto('/');
   const nav=page.getByRole('navigation',{name:'Разделы'});
   await expect(nav).toBeVisible();
-  await expect(nav.getByRole('button',{name:'Формации',exact:true})).toHaveCount(0);
+  await expect(nav.getByRole('button',{name:'Формации',exact:true})).toBeVisible();
   await expect(nav.getByRole('button',{name:'Настройки',exact:true})).toHaveCount(0);
   await expect(nav.getByRole('button',{name:'Журнал',exact:true})).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Выйти',exact:true})).toHaveCount(0);
@@ -56,7 +56,8 @@ test('opens one or four charts with the same metrics from each trading tab',asyn
   const settingsDialog=page.getByRole('dialog',{name:'Настройки',exact:true});
   const settings=settingsDialog.getByRole('navigation',{name:'Разделы настроек'});
   await expect(settings).toBeVisible();
-  await expect(settings.getByRole('button',{name:'Формации',exact:true})).toHaveCount(0);
+  await expect(settings.getByRole('button',{name:'Формации',exact:true})).toBeVisible();
+  await expect(settings.getByRole('button',{name:'Линковка',exact:true})).toBeVisible();
   await settings.getByRole('button',{name:'Account',exact:true}).click();
   await expect(settingsDialog.getByRole('button',{name:'Выйти',exact:true})).toBeVisible();
   await page.keyboard.press('Escape');

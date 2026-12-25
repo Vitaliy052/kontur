@@ -1,0 +1,190 @@
+import {Worker} from 'node:worker_threads';
+import {densityDefaults,isDensitySymbol,type DensityFeed,type DensityConfig} from '../../../../../packages/contracts/src/density.ts';
+import type {Bar,Instrument,Trade} from '../../../../../packages/contracts/src/market.ts';
+import type {Settings} from '../../../../../packages/contracts/src/settings.ts';
+import {RestClient} from '../../exchanges/rest.ts';
+import type {ChartNetwork} from '../../exchanges/chart-network.ts';
+import type {NativeChartSource} from '../chart-history.ts';
+import {natrFromMinutes} from '../instrument-metrics.ts';
+import {distanceLimit} from './ranking.ts';
+import {activity,broadActivity,rotate,Tape} from './selection.ts';
+import type {BookReport,Command,Report,Snapshot,Target} from './book.ts';
+
+type Options={rest:string;url:string;network?:ChartNetwork;native:NativeChartSource;
+  natr?:(id:string,before:number,value:number|null)=>number|null;
+  minutes?:(id:string)=>readonly Bar[]|undefined};
+const empty=():BookReport=>({ready:[],shallow:[],levels:[],hidden:[],asOf:0});
+export class DensityService{
+  private options:Options;
+  private rest:RestClient;
+  private config=densityDefaults;
+  private instruments=new Map<string,Instrument>();
+  private tapes=new Map<string,Tape>();
+  private selected=new Map<string,number>();
+  private worker?:Worker;
+  private abort=new AbortController();
+  private incoming=empty();
+  private pending=new Map<string,number>();
+  private reading=false;
+  private next=0;
+  private retry=0;
+  private ranked=0;
+  private priority=0;
+  private checked=0;
+  private catalogAt=0;
+  private state:DensityFeed['state']='warming';
+  private fallback=new Map<string,Bar[]>();
+  private loading=false;
+  constructor(options:Options){
+    this.options=options;
+    this.rest=new RestClient(options.rest,600,options.network);
+  }
+  catalogue(items:Instrument[],now:number){
+    this.instruments=new Map(items.filter(item=>isDensitySymbol(item.symbol)).map(item=>[item.symbol,item]));
+    for(const id of this.tapes.keys())if(!this.instruments.has(id.split(':')[2]))this.reset(id);
+    this.catalogAt=now;
+    if(!this.selected.size)this.next=0;
+  }
+  observe(t:Trade){
+    if(!this.config.enabled||!t.instrumentId.startsWith('binance:'))return;
+    const symbol=t.instrumentId.split(':')[2];
+    if(!this.instruments.has(symbol))return;
+    let tape=this.tapes.get(t.instrumentId);
+    if(!tape){tape=new Tape();this.tapes.set(t.instrumentId,tape);}
+    tape.observe(t,this.selected.has(symbol));
+  }
+  reset(id:string){
+    this.tapes.delete(id);this.fallback.delete(id);
+    if(this.selected.delete(id.split(':')[2]))this.next=0;
+  }
+  private post(command:Command){this.worker?.postMessage(command);}
+  private launch(){
+    const worker=this.worker=new Worker(new URL('./worker.ts',import.meta.url),{workerData:{url:this.options.url},execArgv:[]});
+    worker.on('message',(event:Report)=>{
+      if(worker!==this.worker)return;
+      if(event.kind==='report')this.incoming=event.data;
+      else if(event.kind==='read')this.pending.set(event.symbol,event.token);
+      else if(this.pending.get(event.symbol)===event.token)this.pending.delete(event.symbol);
+    });
+    worker.on('error',error=>console.error('Поток стаканов Binance',error.message));
+    worker.on('exit',()=>{
+      if(worker!==this.worker)return;
+      this.close();this.retry=Date.now()+10000;
+    });
+  }
+  close(){
+    const w=this.worker;this.worker=undefined;
+    this.abort.abort();this.abort=new AbortController();
+    this.pending.clear();this.incoming=empty();this.selected.clear();this.next=0;
+    if(w)void w.terminate();
+  }
+  private async snapshot(){
+    if(this.reading)return;
+    const first=this.pending.entries().next().value;
+    if(!first)return;
+    const [symbol,token]=first;
+    this.pending.delete(symbol);
+    if(!this.selected.has(symbol))return;
+    this.reading=true;
+    const signal=this.abort.signal;
+    try{
+      const depth=this.config.depth;
+      const data=await this.rest.get<Snapshot>('/fapi/v1/depth?symbol='+encodeURIComponent(symbol)+'&limit='+depth,
+        depth===100?5:depth===500?10:20,AbortSignal.any([signal,AbortSignal.timeout(24000)]),{background:true});
+      if(!signal.aborted)this.post({kind:'snapshot',symbol,token,data});
+    }catch{if(!signal.aborted)this.post({kind:'snapshot',symbol,token});}
+    finally{this.reading=false;if(!signal.aborted)void this.snapshot();}
+  }
+  // With formations disabled, use the same shared history cache and the same background budget.
+  private backfill(now:number){
+    if(this.loading||this.options.minutes)return;
+    const before=Math.floor(now/60000)*60000;
+    const item=[...this.instruments.values()].filter(i=>Number(i.turnover24h)>=this.config.day&&
+      (this.fallback.get(i.id)?.at(-1)?.openAt??0)<before-60000)
+      .sort((a,b)=>(this.fallback.get(a.id)?.at(-1)?.openAt??0)-(this.fallback.get(b.id)?.at(-1)?.openAt??0))[0];
+    if(!item)return;
+    this.loading=true;
+    const signal=this.abort.signal;
+    void this.options.native(item.id,before,485,'1m',signal,{background:true}).then(bars=>{
+      if(!signal.aborted)this.fallback.set(item.id,bars);
+    }).catch(()=>{}).finally(()=>{this.loading=false;});
+  }
+  private pick(now:number,c:DensityConfig){
+    const ranked=[],extra=[],available=new Set<string>();
+    this.checked=0;
+    for(const item of this.instruments.values()){
+      const tape=this.tapes.get(item.id);
+      if(!tape||now-tape.last>30000||now-tape.start<60000)continue;
+      available.add(item.symbol);
+      const bars=this.options.minutes?.(item.id)??this.fallback.get(item.id);
+      const latest=bars?.at(-1)?.openAt;
+      const complete=bars&&latest!==undefined&&latest>=now-125000&&bars.length>=30&&
+        (!c.natr||bars.length>=480+((latest/60000+1)%5));
+      if(!complete&&c.scope==='strict')continue;
+      this.checked++;
+      const candidate=complete?activity(item,bars,tape,now,c):undefined;
+      if(candidate)ranked.push(candidate);
+      else{
+        const other=broadActivity(item,bars,tape,now,c);
+        if(other)extra.push(other);
+      }
+    }
+    this.priority=ranked.length;
+    this.ranked=ranked.length+extra.length;
+    const order=[...ranked.sort((a,b)=>b.score-a.score),...extra.sort((a,b)=>b.score-a.score)];
+    this.selected=rotate(order.map(i=>i.symbol),this.selected,available,now,c,c.scope==='wide'?this.priority:0);
+    this.next=now+(this.selected.size?c.rotationSec:Math.min(10,c.rotationSec))*1000;
+  }
+  private volatility(id:string,now:number){
+    const before=Math.floor(now/300000)*300000;
+    const cached=this.options.natr?.(id,before,null);
+    if(cached!=null)return cached;
+    const bars=this.options.minutes?.(id)??this.fallback.get(id);
+    const value=bars&&bars.length>=480&&bars.at(-1)!.openAt>=before-60000?natrFromMinutes(bars,before):null;
+    if(value!==null)return this.options.natr?.(id,before,value)??value;
+    return this.options.natr?.(id,before-300000,null)??null;
+  }
+  tick(settings:Settings,now:number){
+    const c=settings.density??densityDefaults;
+    if(this.config!==c){
+      if(this.config.depth!==c.depth)this.close();
+      const selectionKeys=['scope','minuteTurnover','minuteTrades','limit','rotationSec','graceMin','day','quarter','natr','quality','pins'] as const;
+      if(selectionKeys.some(key=>JSON.stringify(this.config[key])!==JSON.stringify(c[key]))){
+        this.next=0;this.selected.clear();
+      }
+      this.config=c;
+    }
+    if(!settings.exchanges.includes('binance')||!c.enabled||this.options.network?.signal.aborted||now-this.catalogAt>900000){
+      this.state=!c.enabled||!settings.exchanges.includes('binance')?'off':this.options.network?.signal.aborted?'local':'warming';
+      if(this.worker||this.loading)this.close();
+      this.tapes.clear();this.checked=0;this.ranked=0;this.priority=0;
+      return;
+    }
+    this.backfill(now);
+    if(now>=this.next)this.pick(now,c);
+    const targets:Target[]=[];
+    for(const symbol of this.selected.keys()){
+      const i=this.instruments.get(symbol),tape=i&&this.tapes.get(i.id);
+      if(!i||!tape||now-tape.last>30000){this.selected.delete(symbol);continue;}
+      const {bid,ask}=tape.read(now,c.flowMinutes);
+      const reach=c.adaptiveDistance?distanceLimit(c,this.volatility(i.id,now),tape.rangePct(now,c.rangeMinutes)):undefined;
+      targets.push({symbol,reach,tick:Number(i.tickSize),flow:{bid,ask,fills:tape.take()}});
+    }
+    if(targets.length&&!this.worker&&now>=this.retry)this.launch();
+    if(this.worker){
+      this.post({kind:'targets',config:c,targets});
+      void this.snapshot();
+    }
+    this.state=targets.length?'live':this.checked?'empty':'warming';
+  }
+  list(now:number):DensityFeed{
+    const live=now-this.incoming.asOf<4000?this.incoming:empty();
+    const ready=live.ready.filter(s=>this.selected.has(s));
+    const state=this.state==='live'&&!ready.length?'reconnecting':this.state;
+    return {state,health:live.health,asOf:now,ready,total:this.instruments.size,checked:this.checked,ranked:this.ranked,priority:this.priority,
+      selected:[...this.selected.keys()],shallow:live.shallow.filter(s=>this.selected.has(s)),
+      missingPins:this.config.pins.filter(s=>!this.instruments.has(s)),
+      hidden:live.hidden.filter(l=>this.selected.has(l.instrument.split(':')[2])),
+      levels:live.levels.filter(l=>this.selected.has(l.instrument.split(':')[2]))};
+  }
+}

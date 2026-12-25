@@ -21,7 +21,7 @@ export function binanceAdapter(config=binanceTransport,network?:import('../chart
   }
   return {
     exchange:'binance',
-    grouping:{size:60,rotationMs:config.rotationMs-15*60_000},
+    grouping:{size:30,rotationMs:config.rotationMs-15*60_000},
     async loadFunding(signal) {
       return binanceFunding(await rest.get<unknown[]>('/fapi/v1/premiumIndex',10,signal,{background:true,purpose:'funding'}));
     },
@@ -57,7 +57,7 @@ export function binanceAdapter(config=binanceTransport,network?:import('../chart
         if(!ids.length) {await sleep(1000,undefined,{signal});continue;}
         const symbol=ids[i++%ids.length];
         const delay=Math.max(60_000/(config.weightPerMin*0.7),config.targetOiPeriodSec*1000/ids.length);
-        if(inFlight.size>=4) await Promise.race(inFlight);
+        if(inFlight.size>=2) await Promise.race(inFlight);
         const work=rest.get<unknown>('/fapi/v1/openInterest?'+new URLSearchParams({symbol}),1,signal).then(body=>{
           const event=binanceOi(body,symbol,Date.now());
           if(event) onEvent(event);
@@ -84,6 +84,8 @@ export function binanceAdapter(config=binanceTransport,network?:import('../chart
         const waiting=new Set(commands.map(x=>x.id));
         return openSocket({url:subscribeInUrl?query:config.ws,commands,freshMs:config.freshMs,rotationMs:config.rotationMs,onBadFrame,
           exchange:'binance',traffic:network?.streams,
+          // Quotes alone can keep a stalled shard alive. Small groups may genuinely be quiet.
+          tradeFreshMs:scoped&&group.length>=10?30_000:undefined,
           process(raw,at,classify) {
             const frame=JSON.parse(raw) as {id?:number;result?:unknown;code?:number;data?:unknown};
             if(frame.code!==undefined) return 'error';
@@ -107,6 +109,7 @@ export function binanceAdapter(config=binanceTransport,network?:import('../chart
             if(!allowed.has(symbol)) return 'other';
             const event=market.e==='aggTrade'?binanceTrade(raw,at):market.e==='forceOrder'?binanceLiquidation(market,at):binanceMark(market,at);
             if(event) onEvent(event);
+            if(event?.kind==='trade')return {tradeAt:event.eventAt};
             return event?'market':'invalid';
           }},signal);
       });

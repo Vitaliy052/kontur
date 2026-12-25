@@ -60,6 +60,38 @@ async function drawingPixels(page:Page,color:number[]){
   },color);
 }
 
+test('theme controls stay compact and keyboard accessible in exchange, linking and chart settings',async({page})=>{
+  const {errors}=await setup(page);
+  await page.getByRole('button',{name:'Настройки',exact:true}).click();
+  const dialog=page.getByRole('dialog',{name:'Настройки'});
+  const choose=(name:string)=>dialog.getByRole('button',{name,exact:true}).click();
+  const panel=dialog.locator('.settings-dialog-panel');
+  for(const [width,theme] of [[1280,'Тёмная'],[380,'Светлая']] as const){
+    await page.setViewportSize({width,height:800});
+    await choose('Оформление');
+    await dialog.getByRole('radio',{name:theme,exact:true}).check();
+    await choose('Биржи');
+    const enabled=dialog.getByRole('group',{name:'Binance',exact:true}).getByRole('checkbox');
+    await expect(enabled).toHaveCSS('width','16px');
+    await enabled.press('Space');
+    await expect(enabled).not.toBeChecked();
+    await enabled.press('Space');
+    await expect(enabled).toBeChecked();
+    await choose('Линковка');
+    const select=dialog.getByLabel('Группа по умолчанию',{exact:true});
+    if(await page.evaluate(()=>CSS.supports('appearance:base-select')&&CSS.supports('selector(::picker(select))'))){
+      await select.click();
+      await expect(select.locator('option[value="2"]')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeVisible();
+    }
+    await choose('Графики');
+    await expect(dialog.locator('select').first()).toBeVisible();
+    expect(await panel.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+  }
+  expect(errors).toEqual([]);
+});
+
 test('switches the whole dashboard to light, persists it and restores the original dark theme',async({page})=>{
   const {errors,send}=await setup(page);
   const nav=page.getByRole('navigation',{name:'Разделы',exact:true});

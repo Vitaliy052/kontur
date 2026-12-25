@@ -1,0 +1,31 @@
+.vataga-picker{display:inline-flex;flex:none;align-items:center}
+.inspector-head .vataga-picker{margin-top:0}
+.vataga-picker .vataga-groups{position:fixed;inset:auto;margin:0;padding:7px;gap:4px;
+  min-width:156px;width:max-content;max-width:228px;border:1px solid var(--line-strong,#455262);border-radius:9px;
+  background:var(--panel);color:var(--text);box-shadow:0 6px 20px #0005}
+.vataga-groups:popover-open{display:grid}
+.vataga-groups small{grid-column:1/-1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  color:var(--muted);font-size:11px;line-height:16px;text-align:center;padding-bottom:2px}
+.vataga-picker .vataga-groups button[type=button]{width:100%;height:30px;padding:0;
+  border:1px solid var(--border);border-radius:5px;background:var(--surface-raised,#18212a);
+  color:var(--text);font-size:13px;font-weight:650;line-height:1}
+.vataga-picker .vataga-groups button[aria-current=true]{border-color:var(--accent);background:var(--selected-bg);color:var(--selected-text)}
+.vataga-picker .vataga-groups button:is(:hover,:focus-visible){background:var(--surface-hover);color:var(--text);border-color:var(--accent)}
+button.vataga-button{display:inline-grid;place-items:center;flex:none;padding:0;width:32px;height:32px}
+.vataga-button img{pointer-events:none}
+.vataga-button:disabled{opacity:.55;cursor:progress}
+.vataga-notice{display:flex;align-items:center;gap:9px;position:fixed;bottom:24px;left:50%;transform:translateX(-50%);
+  z-index:2000;width:max-content;max-width:90vw;padding:10px 14px;border:1px solid var(--border);border-radius:8px;
+  background:var(--panel);color:var(--text);font-size:13px;line-height:1.45;box-shadow:0 6px 24px #0004;pointer-events:none}
+.vataga-notice[role=alert]{border-color:var(--negative,#ef6873)}
+.vataga-settings h2{display:flex;align-items:center;gap:9px}
+.vataga-settings fieldset{display:grid;gap:8px;padding:0;border:0;margin:20px 0}
+.vataga-settings legend{padding:0;margin-bottom:10px;font-size:14px;font-weight:600}
+.vataga-settings fieldset>label{display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid var(--border);border-radius:8px;cursor:pointer}
+.vataga-settings fieldset>label:has(:checked){background:var(--selected-bg);border-color:var(--selected-border)}
+.vataga-settings strong,.vataga-settings small{display:block;font-size:13px;line-height:1.4}
+.vataga-settings small{margin-top:3px;font-size:12px;color:var(--muted)}
+.vataga-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:12px;max-width:460px}
+.vataga-fields label{display:grid;gap:7px;font-size:12px;color:var(--text-secondary)}
+.vataga-fields select{width:100%}
+.vataga-fields+p{margin:0}

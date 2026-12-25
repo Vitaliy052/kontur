@@ -8,7 +8,8 @@ import type {StreamKind,StreamTraffic} from './stream-traffic.ts';
 type Subscription = {
   url:string; commands:object[]; heartbeat?:object; freshMs:number; rotationMs:number;
   exchange:Exchange;traffic?:StreamTraffic;
-  process(raw:string,at:number,classify:(kind:StreamKind)=>void):'ack'|'error'|'market'|'other'|'invalid';
+  tradeFreshMs?:number;
+  process(raw:string,at:number,classify:(kind:StreamKind)=>void):'ack'|'error'|'market'|{tradeAt:number}|'other'|'invalid';
   onBadFrame?:()=>void;
 };
 export function openSocket(options:Subscription, signal:AbortSignal):Stream {
@@ -29,6 +30,7 @@ export function openSocket(options:Subscription, signal:AbortSignal):Stream {
   let stopped=false;
   let subscribed=false;
   let healthAt=Date.now();
+  let tradeAt=healthAt;
   const anomalies:number[]=[];
   function invalid(at:number) {
     options.onBadFrame?.();
@@ -58,7 +60,11 @@ export function openSocket(options:Subscription, signal:AbortSignal):Stream {
   let deadline=setTimeout(()=>finish('Таймаут открытия WebSocket'),18_000);
   const rotation=setTimeout(()=>finish('Плановое переподключение'),options.rotationMs);
   const liveness=setInterval(()=>{
-    if(Date.now()-healthAt>options.freshMs) finish('Поток не присылает рыночные сообщения');
+    const now=Date.now();
+    if(now-healthAt>options.freshMs) finish('Поток не присылает рыночные сообщения');
+    else if(subscribed&&options.tradeFreshMs&&now-tradeAt>=options.tradeFreshMs){
+      finish(healthAt>tradeAt?'Нет свежих сделок при активном потоке':'Нет сделок и других рыночных сообщений');
+    }
   },5000);
   const ping=options.heartbeat?setInterval(()=>{
     if(socket.readyState===WebSocket.OPEN) socket.send(JSON.stringify(options.heartbeat));
@@ -66,6 +72,7 @@ export function openSocket(options:Subscription, signal:AbortSignal):Stream {
   socket.on('open',()=>{
     if(stopped)return;
     opened=true;
+    tradeAt=healthAt=Date.now();
     if(metrics){metrics.connections++;metrics.active++;transport?.on('data',receive);}
     clearTimeout(deadline);
     function sendNext() {
@@ -101,7 +108,10 @@ export function openSocket(options:Subscription, signal:AbortSignal):Stream {
     }
     if(result==='invalid') return invalid(at);
     if(result==='error') return finish('Биржа отклонила подписку');
-    if(result==='market') healthAt=at;
+    if(typeof result==='object'){
+      tradeAt=Math.max(tradeAt,Math.min(at,result.tradeAt));
+      healthAt=at;
+    }else if(result==='market')healthAt=at;
     if(!subscribed&&result==='ack'&&++acks===options.commands.length) {
       subscribed=true;
       clearTimeout(deadline);

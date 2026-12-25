@@ -29,6 +29,7 @@ export const barSchema=chartBarSchema('3m');
 export type Bar = z.infer<typeof barSchema>;
 export const tradeSchema = z.object({
   kind: z.literal('trade'), instrumentId: instrumentSchema, eventAt: timeSchema, receivedAt: timeSchema,
+  buyerMaker:z.boolean().optional(),
   tradeId: z.string().min(1).max(80), source: z.enum(['aggTrade','publicTrade']),
   quality: z.literal('complete'), price: decimalText, qtyBase: decimalText,
   quoteTurnover: z.string().regex(/^\d{1,64}(\.\d{1,48})?$/),

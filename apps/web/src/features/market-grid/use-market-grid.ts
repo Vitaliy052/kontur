@@ -1,7 +1,7 @@
 import {exchanges,exchangeNames} from '../../../../../packages/contracts/src/exchanges.ts';
 import {useVisibleEffect} from '../../visible-effect.ts';
 import {storage} from '../../storage.ts';
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import type {Exchange,WatchlistRow} from '../../../../../packages/contracts/src/market.ts';
 import {chartFrames} from '../../../../../packages/contracts/src/time.ts';
 import type {ChartFrame} from '../../../../../packages/contracts/src/time.ts';
@@ -22,21 +22,44 @@ export const rankings={
 export type Ranking=keyof typeof rankings;
 type Venue=Exchange|'all';
 type Snapshot={rows?:WatchlistRow[];at?:number;failed?:boolean};
+const marketKey='kontur.watch.natrMarket';
+export type WatchFeed={
+  snapshots:Partial<Record<Exchange,Snapshot>>;
+  publish:(exchange:Exchange,rows:WatchlistRow[])=>void;
+  market:boolean;setScan:(enabled:boolean)=>void;
+};
 
 export function useMarketGrid(active:boolean,venue:Venue,initialDepth:number,railOpen=false) {
   const [ranking,setRanking]=useState<Ranking>('gain');
   const favorites=useFavorites();
-  const [scanVenue,setScanVenue]=useState<Venue>();
-  const scan=active&&ranking==='natr'&&scanVenue===venue;
+  const [choice,setChoice]=useState(()=>storage.getItem(marketKey));
+  const setScan=(enabled:boolean)=>{setChoice(String(enabled));storage.setItem(marketKey,String(enabled));};
+  const scan=ranking==='natr'&&choice==='true'&&import.meta.env.MODE!=='browser';
   const visible=useRef<string[]>([]);
-  useEffect(()=>{if(!active||ranking!=='natr'||scanVenue!==venue)setScanVenue(undefined);},[active,ranking,scanVenue,venue]);
   const [page,setPage]=useState(1);
   const layout=useChartGridLayout(9);
   useEffect(()=>setPage(1),[layout.capacity]);
   useEffect(()=>setPage(1),[venue]);
   const chartZoom=useSharedChartZoom(initialDepth);
   const [frame,setFrame]=useState<ChartFrame>(()=>chartFrames.find(frame=>frame===storage.getItem('kontur.marketGrid.frame'))??'5m');
-  const [snapshots,setSnapshots]=useState<Partial<Record<Exchange,Snapshot>>>({});
+  const [received,setSnapshots]=useState<Partial<Record<Exchange,Snapshot>>>({});
+  const publish=useCallback((exchange:Exchange,rows:WatchlistRow[])=>{
+    const at=Date.now();
+    setSnapshots(prev=>({...prev,[exchange]:{rows,at}}));
+  },[]);
+  const snapshots=useMemo(()=>{
+    // Reuse a recently loaded catalogue on tab changes, without reviving expired NATR.
+    const current={...received},now=Date.now();
+    for(const exchange of exchanges){
+      const s=current[exchange];
+      if(!s?.at)continue;
+      if(now-s.at>15*60000)delete current[exchange];
+      else if(s.rows?.some(r=>r.natrAsOf&&now-r.natrAsOf>15*60000)){
+        current[exchange]={...s,rows:s.rows.map(r=>r.natrAsOf&&now-r.natrAsOf>15*60000?{...r,natr5m:null,natrAsOf:undefined}:r)};
+      }
+    }
+    return current;
+  },[received,active,railOpen]);
   const flagVenues=useMemo(()=>exchanges.filter(exchange=>favorites.some(id=>id.startsWith(exchange+':'))),[favorites]);
   const scope=ranking!=='flags'?venue:flagVenues.length>1?'all':flagVenues[0];
   const selected=useMemo(()=>scope==='all'?exchanges:scope?[scope]:[],[scope]);
@@ -53,7 +76,7 @@ export function useMarketGrid(active:boolean,venue:Venue,initialDepth:number,rai
           const priority=shown?visible.current.filter(id=>id.startsWith(exchange+':')).join(','):'';
           const params=new URLSearchParams({exchange,priority,natr:shown&&scan?'market':'visible'});
           const rows=await api<WatchlistRow[]>('watchlist?'+params,{signal:controller.signal});
-          if(!controller.signal.aborted) setSnapshots(prev=>({...prev,[exchange]:{rows,at:Date.now()}}));
+          if(!controller.signal.aborted) publish(exchange,rows);
         }catch{
           if(!controller.signal.aborted) setSnapshots(prev=>({...prev,[exchange]:{...prev[exchange],failed:true}}));
         }
@@ -62,7 +85,7 @@ export function useMarketGrid(active:boolean,venue:Venue,initialDepth:number,rai
     }
     void refresh();
     return ()=>{controller.abort();clearTimeout(timer);};
-  },[active,railOpen,source,interval,scope,scan]);
+  },[active,railOpen,source,interval,scope,scan,publish]);
   const catalog=useMemo(()=>railOpen?exchanges.flatMap(exchange=>snapshots[exchange]?.rows??[]):[],[railOpen,snapshots]);
   const catalogLoading=exchanges.some(exchange=>!snapshots[exchange]);
   const catalogFailed=exchanges.some(exchange=>snapshots[exchange]?.failed);
@@ -101,7 +124,8 @@ export function useMarketGrid(active:boolean,venue:Venue,initialDepth:number,rai
   const failed=selected.filter(exchange=>snapshots[exchange]?.failed).map(exchange=>exchangeNames[exchange]);
   return {catalog,catalogLoading,catalogFailed,venue,ranking,frame,page:currentPage,pageCount,leaders,pending,failed,updatedAt,natrCount,total:roster.length,
     flagCount:favorites.length,
-    chartZoom,layout,roster,scan,setScan:(enabled:boolean)=>setScanVenue(enabled?venue:undefined),
+    chartZoom,layout,roster,scan,setScan,
+    watchFeed:{snapshots,publish,market:import.meta.env.MODE!=='browser'&&choice!=='false',setScan},
     changeRanking:(next:Ranking)=>{
       if(next===ranking) return;
       setRanking(next);

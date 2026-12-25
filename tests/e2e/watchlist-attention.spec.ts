@@ -25,6 +25,57 @@ async function setup(page:Page,theme:'dark'|'light') {
   await page.getByRole('navigation',{name:'Разделы',exact:true}).getByRole('button',{name:'Список наблюдения',exact:true}).click();
 }
 
+test('watchlist continues past sixteen NATR readings without scrolling and remembers opt-out',async({page})=>{
+  await setup(page,'dark');
+  const watch=page.getByRole('region',{name:'Список наблюдения'});
+  const scan=watch.getByRole('checkbox',{name:'Рассчитывать NATR по всему рынку'});
+  const requests:URL[]=[];
+  await page.route('**/api/watchlist?*',route=>{
+    const url=new URL(route.request().url());
+    requests.push(url);
+    const exchange=url.searchParams.get('exchange');
+    const count=url.searchParams.get('natr')==='market'?22:16;
+    return route.fulfill({json:Array.from({length:22},(_,i)=>({
+      id:exchange+':usdt-perp:COIN'+i+'USDT',exchange,symbol:'COIN'+i+'USDT',
+      turnover24h:'10000000',priceChange24h:1,trades24h:10000,volatility24h:2,
+      natr5m:i<count?1:null,natrAsOf:i<count?Date.now():undefined,
+    }))});
+  });
+  const reopen=async()=>{
+    await page.reload();
+    await page.getByRole('navigation',{name:'Разделы',exact:true}).getByRole('button',{name:'Список наблюдения',exact:true}).click();
+  };
+  await reopen();
+  await expect(watch.getByText(/NATR · 22 из 22/)).toBeVisible({timeout:9000});
+  await expect(scan).toBeChecked();
+  await scan.uncheck();
+  await expect(watch.getByText(/NATR · 16 из 22/)).toBeVisible();
+  requests.length=0;
+  await reopen();
+  await expect(scan).not.toBeChecked();
+  await expect(watch.getByText(/NATR · 16 из 22/)).toBeVisible();
+  expect(requests.some(r=>r.searchParams.get('natr')==='market')).toBe(false);
+  await scan.check();
+  await expect(watch.getByText(/NATR · 22 из 22/)).toBeVisible();
+  await watch.getByRole('button',{name:'Bybit',exact:true}).click();
+  await expect(scan).toBeChecked();
+  await expect.poll(()=>requests.some(r=>r.searchParams.get('exchange')==='bybit'&&r.searchParams.get('natr')==='market')).toBe(true);
+});
+
+test('a minimum NATR cannot hide an unknown row from the visible calculation queue',async({page})=>{
+  await setup(page,'dark');
+  const watch=page.getByRole('region',{name:'Список наблюдения'});
+  await expect(watch.locator('tbody tr')).toHaveCount(5);
+  await watch.getByRole('checkbox',{name:'Рассчитывать NATR по всему рынку'}).uncheck();
+  await watch.getByRole('button',{name:'Настройки списка наблюдения'}).click();
+  await watch.getByLabel('NATR от, %').fill('2.5');
+  await page.keyboard.press('Escape');
+  const request=await page.waitForRequest(req=>req.url().includes('/api/watchlist?'),{timeout:10000});
+  const params=new URL(request.url()).searchParams;
+  expect(params.get('natr')).toBe('visible');
+  expect(params.get('priority')?.split(',')).toContain('binance:usdt-perp:EMPTYUSDT');
+});
+
 for(const theme of ['dark','light'] as const)test(`independent metric brightness preserves rows, direction and saved settings in ${theme} theme`,async({page})=>{
   await setup(page,theme);
   const watch=page.getByRole('region',{name:'Список наблюдения'});

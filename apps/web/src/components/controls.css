@@ -1,0 +1,139 @@
+/* Keep native form semantics, including validation, keyboard navigation and FormData. */
+:root{
+  --control-line:color-mix(in srgb,var(--line-strong) 78%,var(--border));
+  --control-shadow:0 10px 28px #0003,0 2px 6px #0002;
+  --control-focus:color-mix(in srgb,var(--accent) 18%,transparent);
+  --control-ink:var(--text,#e8eef4);
+  --check-ink:var(--page-bg,#101319);
+}
+:root:is([data-theme=light],[data-theme=terminal]){--check-ink:white}
+:root[data-theme=terminal]{
+  --muted:#414a56;--line-strong:#717780;--surface-hover:#dedede;
+  --selected-bg:#d5dfef;--selected-border:#7387a6;--selected-text:#173563
+}
+
+/* The same field and chevron for short chart selectors and full-width settings. */
+html body select,.obs .select-menu-toggle,.obs .watch-picker-toggle{
+  box-sizing:border-box;min-width:0;max-width:100%;min-height:32px;
+  padding:6px 10px;background-color:var(--surface-input);color:var(--control-ink);
+  border:1px solid var(--control-line);border-radius:7px;line-height:1.35;
+  font-variant-numeric:tabular-nums;cursor:pointer
+}
+.obs .select-menu-toggle{min-width:132px;font-size:12px}
+.obs .watch-picker-toggle{min-height:28px;padding:4px 8px;gap:10px}
+.obs .watch-picker-chevron,.obs .select-menu-chevron{
+  flex:none;width:7px;height:7px;margin:0 2px;border:solid var(--muted);
+  border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)
+}
+.obs :is(select,.watch-picker-toggle,.select-menu-toggle):enabled:hover{
+  border-color:var(--line-strong);background-color:var(--surface-hover)
+}
+.obs .watch-picker:has(:popover-open) .watch-picker-toggle,.obs .select-menu-toggle[aria-expanded=true]{
+  background:var(--selected-bg);border-color:var(--accent);color:var(--selected-text)
+}
+.obs .watch-picker:has(:popover-open) .watch-picker-chevron,.obs .select-menu-toggle[aria-expanded=true] .select-menu-chevron{
+  transform:translateY(2px) rotate(225deg);border-color:var(--accent)
+}
+
+/* Browsers without customizable selects retain their system picker. */
+@supports (appearance:base-select) and selector(::picker(select)){
+  select,select::picker(select){appearance:base-select}
+  select{display:inline-flex;align-items:center;justify-content:space-between;gap:10px}
+  select::picker-icon{
+    content:"";flex:none;width:6px;height:6px;margin:0 2px;box-sizing:content-box;
+    border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)
+  }
+  .obs select:open{border-color:var(--accent);background:var(--selected-bg);color:var(--selected-text)}
+  select:open::picker-icon{transform:translateY(2px) rotate(225deg);border-color:var(--accent)}
+  select::picker(select){
+    color:var(--control-ink);background:var(--panel);border:1px solid var(--line-strong);
+    box-shadow:var(--control-shadow);border-radius:9px;padding:4px;margin-block:4px;
+    min-width:anchor-size(width);max-width:calc(100vw - 16px);max-height:min(310px,55dvh);
+    overflow:auto;scrollbar-width:thin;overscroll-behavior:contain
+  }
+  select option{
+    display:flex;align-items:center;gap:12px;min-height:30px;padding:6px 9px;
+    font:inherit;font-size:12px;line-height:1.35;cursor:pointer;
+    color:var(--control-ink);border-radius:5px;overflow-wrap:anywhere
+  }
+  select option:is(:hover,:focus-visible){background:var(--surface-hover)}
+  select option:checked{background:var(--selected-bg);color:var(--selected-text);font-weight:600}
+  select option:focus-visible{outline:1px solid var(--accent);outline-offset:-1px}
+  select option::checkmark{order:1;margin-left:auto;color:var(--accent)}
+}
+
+/* Custom checkboxes and radio buttons follow the current chart palette. */
+body label:has(>input:is([type=checkbox],[type=radio])){cursor:pointer}
+.obs .section-title label:has(input[type=checkbox]),.obs .market-settings-toggle{
+  display:inline-flex;align-items:center;gap:7px;min-height:24px;flex-shrink:0
+}
+.obs .section-title:has(input[type=checkbox]){flex-wrap:wrap;gap:4px 12px}
+.obs .layout-settings>label:has(input[type=checkbox]){flex-wrap:nowrap}
+body input:is([type=checkbox],[type=radio]){
+  appearance:none;display:inline-grid;place-content:center;vertical-align:middle;flex:0 0 16px;
+  width:16px;height:16px;margin:0;padding:0;cursor:pointer;box-sizing:border-box;
+  background:var(--surface-input);color:var(--check-ink);border:1px solid color-mix(in srgb,var(--muted) 68%,var(--border));
+  border-radius:4px
+}
+body input[type=radio]{border-radius:50%}
+body input:is([type=checkbox],[type=radio]):enabled:hover{border-color:var(--accent);box-shadow:0 0 0 3px var(--control-focus)}
+body input:is([type=checkbox],[type=radio]):checked{background:var(--accent);border-color:var(--accent)}
+body input[type=checkbox]:checked::after{
+  content:"";width:8px;height:4px;border:solid currentColor;border-width:0 0 2px 2px;
+  transform:translateY(-1px) rotate(-45deg)
+}
+body input[type=radio]:checked::after{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+
+/* Field state, buttons and elevated menus. Keep compact chart tools at their own sizes. */
+.obs .fields label{min-width:0;align-content:end}
+.market-settings .fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+.market-settings .fields label:last-child{grid-column:1/-1}
+.settings-block .fields:has(.volume-slider){
+  grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:12px 18px;margin-bottom:12px
+}
+.signal-alert-controls .fields:has(.volume-slider){margin-bottom:0}
+.settings-block .fields .volume-slider{margin:4px 0}
+.fields:has(input[type=datetime-local]){grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))}
+.settings-session input[type=month]{border:1px solid;padding:5px 9px;margin-left:4px;cursor:pointer}
+.obs .settings-session input[type=month],
+.obs .fields input:not([type=range],[type=checkbox],[type=radio]),.obs .layout-save input,
+.obs .watch-settings-panel input[type=number],.obs .watch-filters input,.obs .pin-panel input{
+  min-height:32px;border-color:var(--control-line);border-radius:7px;background:var(--surface-input);color:var(--control-ink)
+}
+.obs :is(.settings-dialog,.watch-settings-panel,.watch-filters) input:not([type=range],[type=checkbox],[type=radio]):enabled:hover{
+  border-color:var(--line-strong)
+}
+.obs :is(.settings-dialog,.watch-settings-panel,.watch-filters) input:not([type=range],[type=checkbox],[type=radio]):focus,
+.obs select:focus-visible{
+  outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--control-focus)
+}
+body :is(button,input,select,textarea):disabled{opacity:.5;cursor:not-allowed}
+body :is(button,summary,input[type=checkbox],input[type=radio],select):focus-visible{
+  outline:2px solid var(--accent);outline-offset:2px
+}
+.obs :is(.select-menu-options,.watch-picker-popover,.watch-settings-panel,.pb-popup,.vataga-groups),
+#session-hours{border-radius:9px;box-shadow:var(--control-shadow);scrollbar-width:thin}
+.obs :is(.select-menu-options,.watch-settings-panel,.pb-popup){border-color:var(--line-strong)}
+.obs .settings-nav,.obs .settings-dialog-panel{scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent}
+.obs .settings-nav button[aria-pressed=true] strong{color:var(--selected-text)}
+.obs .settings-block h2{font-size:17px}
+.obs .settings-block>.settings-block{margin-top:16px}
+.obs .settings-block :is(.segment,.layout-choices) button[aria-pressed=true]{
+  color:var(--selected-text);border-color:var(--selected-border);background:var(--selected-bg)
+}
+.obs .settings-block .layout-choices button[aria-pressed=true]{border-color:var(--accent)}
+.obs .settings-block :is(.segment,.layout-choices) button:not([aria-pressed=true]):enabled:hover{
+  background:var(--surface-hover);border-color:var(--line-strong)
+}
+.obs :is(.settings-block,.watch-settings-panel,.chart-help) summary{
+  cursor:pointer;color:var(--text-secondary);font-size:12px;line-height:1.5
+}
+.obs :is(.settings-block,.watch-settings-panel,.chart-help) summary:hover{color:var(--accent)}
+.obs .settings-block details{margin-top:10px}
+.obs .settings-block summary::marker{color:var(--muted)}
+.obs .settings-block details[open] summary::marker{color:var(--accent)}
+.obs .settings-actions{z-index:1;flex-wrap:wrap}
+@media(forced-colors:active){
+  body input:is([type=checkbox],[type=radio]){appearance:auto}
+  body input:is([type=checkbox],[type=radio])::after{display:none}
+}

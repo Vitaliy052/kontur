@@ -1,7 +1,7 @@
 import {lazy,Suspense} from 'react';
 import {LayoutSettings} from './features/chart/Layouts.tsx';
 import {Sessions} from './features/sessions/Sessions.tsx';
-const Journal=lazy(()=>import('./features/journal/Journal.tsx').then(m=>({default:m.Journal})));
+const Playbook=lazy(()=>import('./features/playbook/Playbook.tsx'));
 import {withTimeout} from './request-signal.ts';
 import {exchangeName,exchangeNames,exchanges} from '../../../packages/contracts/src/exchanges.ts';
 import {LiveChart} from './features/chart/LiveChart.tsx';
@@ -28,6 +28,7 @@ import type {ChartFrame} from '../../../packages/contracts/src/time.ts';
 import {InstrumentPanel} from './features/chart/InstrumentPanel.tsx';
 import {ExpandedInstrument} from './features/chart/ExpandedInstrument.tsx';
 import {ChartOpenButtons} from './features/chart/ChartOpenButtons.tsx';
+import {VatagaProvider} from './features/chart/Vataga.tsx';
 import {DrawingProvider,useChartShortcut} from './features/chart/DrawingTools.tsx';
 import {ChartFeedContext} from './features/chart/use-chart-fallback.tsx';
 import {ChartScreenActive} from './features/chart/chart-loading.ts';
@@ -39,6 +40,12 @@ import {SignalCardHeader} from './features/screener/SignalCardHeader.tsx';
 import {SignalAlertRing,SignalNotifications,useSignalAlerts} from './features/screener/SignalAlerts.tsx';
 import {Listings} from './features/listings/Listings.tsx';
 import {MarketGrid} from './features/market-grid/MarketGrid.tsx';
+import {DensityCount,DensityNotifications} from './features/density/DensityAlerts.tsx';
+import {DensityProvider} from './features/density/feed.tsx';
+import {DensityBoard} from './features/density/DensityBoard.tsx';
+import {FormationGrid} from './features/formations/FormationGrid.tsx';
+import {saveFilters as saveFormationFilters,useFilters as useFormationFilters} from './features/formations/filters.ts';
+import {FormationContext,formationFrame,type FormationView} from './features/formations/formation-overlay.ts';
 import {useMarketGrid} from './features/market-grid/use-market-grid.ts';
 import {useChartGridLayout} from './features/chart/use-chart-grid-layout.ts';
 import {ChartPages} from './features/chart/ChartPages.tsx';
@@ -54,6 +61,7 @@ import {FavoritesToggle,FavoriteRail} from './features/watchlist/FavoriteRail.ts
 import {FavoriteButton} from './features/watchlist/Favorites.tsx';
 import './theme.css';
 import './obsidian.css';
+import './components/controls.css';
 
 const number=(value:unknown)=>new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(Number(value)).replace(/\s/g,' ');
 const timestamp=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit',second:'2-digit'});
@@ -96,9 +104,21 @@ function mergeBars(existing:Bar[],incoming:Bar[]) {
 const mergePoints=<T extends {time:number}>(a:T[],b:T[])=>[...new Map([...a,...b].map(x=>[x.time,x])).values()]
   .sort((x,y)=>x.time-y.time).slice(-20_000);
 const blankChart=(id:string):Chart=>({instrumentId:id,bars:[],signals:[],oi:[],liq:[],status:'Наблюдение'});
-type Tab='journal'|'screener'|'market'|'watchlist'|'listings';
+type Tab='density'|'formations'|'playbook'|'screener'|'market'|'watchlist'|'listings';
 const exchangeOptions=[['all','Все биржи'],...exchanges.map(id=>[id,exchangeNames[id]] as const)] as const;
-type Detail={id:string;tradeAt?:number;ids?:string[];signal?:Signal;frame:ChartFrame;startLive?:boolean;expanded?:boolean};
+type Venue=typeof exchangeOptions[number][0];
+function VenueSelector({label,value,onChange}:{label:string;value:Venue;onChange:(venue:Venue)=>void}){
+  return <div><h3>{label}</h3>
+    <div className="segment" role="group" aria-label={label}>{exchangeOptions.map(([id,name])=>
+      <button type="button" key={id} aria-pressed={value===id}
+        onClick={()=>{if(id!==value)onChange(id);}}>{name}</button>)}</div>
+  </div>;
+}
+function FormationVenues(){
+  const filters=useFormationFilters();
+  return <VenueSelector label="Биржи формаций" value={filters.venue} onChange={venue=>saveFormationFilters({...filters,venue})}/>;
+}
+type Detail={id:string;formation?:FormationView;tradeAt?:number;ids?:string[];signal?:Signal;frame:ChartFrame;startLive?:boolean;expanded?:boolean};
 const retryMs=(attempt:number)=>Math.min(30_000,1500*2**attempt);
 function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
   const priceAlerts=usePriceAlerts();
@@ -127,6 +147,10 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
   const [watchId,setWatchId]=useState('');
   const [tab,setTab]=useState<Tab>(browserOnly?'market':'screener');
   const [listingRevision,setListingRevision]=useState(0);
+  const [densityTarget,setDensityTarget]=useState<{instrument:string;id:string}>();
+  const [densityId,setDensityId]=useState('');
+  const [densitySettings,setDensitySettings]=useState(false);
+  const [formationSettings,setFormationSettings]=useState(false);
   const [settingsOpen,setSettingsOpen]=useState(false);
   const marketExchanges=data?.workspace.value.marketExchanges??data?.workspace.value.exchanges;
   const marketVenue=marketExchanges?.length===1?marketExchanges[0]:'all';
@@ -165,7 +189,7 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
   const screenerMuted=signalAlerts.preferences.muted||signalAlerts.preferences.sound==='off'||signalAlerts.preferences.volume===0;
   const receiveAlert=signalAlerts.receive;
   const marketIds=market.leaders.map(row=>row.id);
-  const subscribed=tab==='market'?(detail?[detail.id,...marketIds.filter(id=>id!==detail.id)].slice(0,9):marketIds).sort():
+  const subscribed=tab==='density'?[detail?.id??densityId].filter(Boolean):tab==='formations'?(detail?[detail.id]:[]):tab==='market'?(detail?[detail.id,...marketIds.filter(id=>id!==detail.id)].slice(0,9):marketIds).sort():
     tab==='watchlist'?[detail?.id??watchId].filter(Boolean):
     detail?[detail.id,...visiblePage.filter(id=>id!==detail.id)].slice(0,9):visiblePage;
   const idsKey=subscribed.join(',');
@@ -401,9 +425,9 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
     window.addEventListener('kontur.open-price-alert',open);
     return ()=>window.removeEventListener('kontur.open-price-alert',open);
   },[]);
-  const notifications=<>{backgroundAlerts?<SignalNotifications alerts={signalAlerts} onOpen={()=>{
+  const notifications=<><SignalNotifications background={backgroundAlerts} alerts={signalAlerts} onOpen={()=>{
     setTab('screener');setDetail(undefined);closeSettings();
-  }}/>:null}<PriceAlertNotifications onOpen={id=>{setTab('watchlist');setWatchId(id);setDetail({id,frame:'3m',startLive:true});closeSettings();}}/></>;
+  }}><DensityNotifications/></SignalNotifications><PriceAlertNotifications onOpen={id=>{setTab('watchlist');setWatchId(id);setDetail({id,frame:'3m',startLive:true});closeSettings();}}/></>;
   const sequence=detail?.ids??(tab==='market'?marketIds:tab==='screener'?visible:[]);
   const move=detail&&!detail.signal&&sequence.length>1&&sequence.includes(detail.id)?(direction:number)=>{
     const id=sequence[(sequence.indexOf(detail.id)+direction+sequence.length)%sequence.length];
@@ -417,16 +441,19 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
   const rail=<FavoriteRail visible={railOpen} close={closeRail} blocked={!!detail||settingsOpen} onMark={setWatchId}
     catalog={market.catalog} loading={market.catalogLoading} failed={market.catalogFailed}
     open={(id,ids)=>setDetail({id,frame:tab==='market'?market.frame:frame,ids})}/>;
-  return <DrawingProvider csrf={csrf}>{tab==='screener'&&!settingsOpen&&<ScreenerMarkerShortcut onToggle={toggleSignalMarkers}/>}
+  return <DensityProvider alerts={{desktop:signalAlerts.preferences.desktop,sound:signalAlerts.sound,open:row=>{
+    setDensityTarget({id:row.id,instrument:row.instrument});setDensityId(row.instrument);
+    setTab('density');setDetail(undefined);closeSettings();closeRail();
+  }}} active={!browserOnly&&!!data} config={data?.settings.value.density}><DrawingProvider csrf={csrf}>{tab==='screener'&&!settingsOpen&&<ScreenerMarkerShortcut onToggle={toggleSignalMarkers}/>}
     <ChartFeedContext.Provider value={{sources:data?.sources??{},
-    socketInterrupted:browserOnly||connection==='Связь прервана'}}><div data-rail={railOpen} className={'shell obs'+(tab==='screener'||tab==='market'?' shell-chart-tabs':'')}>
+    socketInterrupted:browserOnly||connection==='Связь прервана'}}><div data-rail={railOpen} className={'shell obs'+(tab==='screener'||tab==='market'||tab==='formations'||tab==='density'||tab==='playbook'?' shell-chart-tabs':'')}>
     <header className="top"><Brand/><nav aria-label="Разделы">{([
-      ['screener','Скринер','pulse'],['market','Сетка','grid'],['watchlist','Список наблюдения','bookmark'],['listings','Листинги','list'],['journal','Дневник','book'],
-    ] as const).filter(([key])=>!browserOnly||key!=='listings').map(([key,label,icon])=><button key={key} aria-label={label} title={label} className={tab===key?'active':''} aria-current={tab===key?'page':undefined}
-      onClick={()=>{setTab(key);setDetail(undefined);}}><Icon name={icon}/><span>{label}</span></button>)}</nav>
+      ['screener','Скринер','pulse'],['market','Сетка','grid'],['formations','Формации','trend'],['density','Плотности','density'],['watchlist','Список наблюдения','bookmark'],['listings','Листинги','list'],['playbook','Плэйбук','book'],
+    ] as const).filter(([key])=>!browserOnly||key!=='listings'&&key!=='formations'&&key!=='density').map(([key,label,icon])=><button key={key} aria-label={label} title={label} className={tab===key?'active':''} aria-current={tab===key?'page':undefined}
+      onClick={()=>{if(key!=='density')setDensityTarget(undefined);setTab(key);setDetail(undefined);}}><Icon name={icon}/><span>{label}</span>{key==='density'&&<DensityCount/>}</button>)}</nav>
       <div className="top-end"><Sessions/><span data-tooltip={browserOnly?'Сканирование изменений цены работает, пока вкладка видна. Настройки хранятся в этом браузере.':undefined} className={'live '+(connection==='В эфире'?'connected':'')}>{connection}</span>
         <button type="button" className="settings-toggle" data-tooltip="Настройки" aria-label="Настройки" aria-haspopup="dialog"
-          onClick={()=>setSettingsOpen(true)}>
+          onClick={()=>{setDensitySettings(false);setFormationSettings(false);setSettingsOpen(true);}}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"
             strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M10 3h4l.6 2.6 1.7 1 2.5-.8 2 3.4-1.9 1.8v2l1.9 1.8-2 3.4-2.5-.8-1.7 1L14 21h-4l-.6-2.6-1.7-1-2.5.8-2-3.4 1.9-1.8v-2L3.2 9.2l2-3.4 2.5.8 1.7-1L10 3Z"/>
@@ -436,7 +463,7 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
       </div>
     </header>
     <ChartScreenActive.Provider value={screenActive}>
-    <main className={'content'+(tab==='watchlist'?' content-watchlist':tab==='market'?' content-market-grid':tab==='screener'?' content-screener':'')}>
+    <main className={'content'+(tab==='watchlist'?' content-watchlist':tab==='market'||tab==='formations'?' content-market-grid':tab==='screener'?' content-screener':'')}>
       {tab==='screener'&&<div className="screener-toolbar obs-tools" role="group" aria-label="Управление графиками скринера">
         {railToggle}
         <Timeframes value={frame} label="Таймфрейм скринера" onChange={next=>{setFrame(next);storage.setItem('kontur.chartFrame',next);}}/>
@@ -459,10 +486,15 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
         </div>
       </div>}
       {error&&<p className="error" role="alert">{error}</p>}
-      {tab==='journal'&&<Suspense fallback={<p>Загружаю дневник…</p>}><Journal csrf={csrf} signals={recent}
-        onChart={(id,tradeAt)=>setDetail({id,tradeAt,frame:'1m'})}/></Suspense>}
-      {tab==='watchlist'&&<Watchlist selected={watchId} onSelect={setWatchId} charts={charts} initialDepth={initialDepth}
+      {tab==='playbook'&&<Suspense fallback={<p>Загружаю плэйбук…</p>}><Playbook active={screenActive} venue={marketVenue==='all'?'binance':marketVenue}/></Suspense>}
+      {tab==='watchlist'&&<Watchlist feed={market.watchFeed} selected={watchId} onSelect={setWatchId} charts={charts} initialDepth={initialDepth}
         onOpen={(id,frame,ids)=>setDetail({id,frame,ids})}/>}
+      {tab==='density'&&<DensityBoard key={densityTarget?.id??'browse'} initialLevel={densityTarget} charts={charts} initialDepth={initialDepth} onSelect={setDensityId} onMark={setWatchId}
+        onSettings={()=>{setDensitySettings(true);setSettingsOpen(true);}}
+        onOpen={(id,frame,ids,expanded)=>setDetail({id,frame,ids,expanded,startLive:true})}/>}
+      {tab==='formations'&&<FormationGrid active={screenActive} onMark={setWatchId}
+        onSettings={()=>{setDensitySettings(false);setFormationSettings(true);setSettingsOpen(true);}}
+        onOpen={(formation,expanded)=>setDetail({formation,id:formation.item.instrument,frame:formationFrame(formation.item),startLive:true,expanded})}/>}
       {tab==='market'&&<MarketGrid rail={rail} railToggle={railToggle} onMark={setWatchId} market={market} charts={charts} shortcutsEnabled={!detail&&!settingsOpen} initialDepth={initialDepth}
         onOpen={(id,frame)=>setDetail({id,frame})} onOpenExpanded={(id,frame)=>setDetail({id,frame,expanded:true})}/>}
       {tab==='listings'&&<Listings revision={listingRevision}/>}
@@ -496,7 +528,7 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
       {tab==='screener'&&visible.length>0&&screenerLayout.compact&&<ChartPages label="Страницы скринера" page={currentScreenerPage} pageCount={screenerPages} onChange={setScreenerPage}/>}
     </main>
     </ChartScreenActive.Provider>
-    {detail&&<LiveChart cache={charts} id={detail.id}>{chart=>detail.expanded?<ExpandedInstrument key={detail.id+'|'+(detail.signal?.id??'live')}
+    {detail&&<FormationContext.Provider value={detail.formation}><LiveChart cache={charts} id={detail.id}>{chart=>detail.expanded?<ExpandedInstrument key={detail.id+'|'+(detail.signal?.id??'live')}
       id={detail.id} move={move} tradeAt={detail.tradeAt} startLive={detail.startLive} signal={detail.signal} chart={chart} initialDepth={initialDepth}
       onClose={()=>setDetail(undefined)}
       onOpenSingle={(id,frame,historical)=>setDetail({...detail,id,frame,expanded:false,startLive:!historical})}>{notifications}</ExpandedInstrument>:
@@ -504,21 +536,16 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
       initialDepth={initialDepth}
       startLive={detail.startLive} hiddenRules={tab==='screener'?hiddenRules:undefined}
       showSignalMarkers={tab==='screener'?signalMarkers:tab!=='watchlist'}
-      revision={detail.signal?pumpRevisions[detail.signal.id]??0:0} onClose={()=>setDetail(undefined)}/>}</LiveChart>}
-    {settingsOpen&&<Settings onListingsChanged={()=>setListingRevision(n=>n+1)} initial={data?.settings} csrf={csrf} signalAlerts={signalAlerts}
+      revision={detail.signal?pumpRevisions[detail.signal.id]??0:0} onClose={()=>setDetail(undefined)}/>}</LiveChart></FormationContext.Provider>}
+    {settingsOpen&&<Settings startDensity={densitySettings} startFormations={formationSettings} onListingsChanged={()=>setListingRevision(n=>n+1)} initial={data?.settings} csrf={csrf} signalAlerts={signalAlerts}
       onClose={closeSettings} onLogout={logout}
         onSaved={settings=>setData(prev=>prev&&({...prev,settings}))} hiddenRules={hiddenRules} onToggleRule={toggleRule}
         exchangeSelection={<div className="settings-exchanges">
-          <h3>Биржи скринера</h3>
-          <div className="segment" role="group" aria-label="Биржи скринера">{exchangeOptions.map(([id,label])=>
-            <button type="button" key={id} aria-pressed={filter===id} onClick={()=>{
-              if(id!==filter)void saveWorkspace({exchanges:id==='all'?[...exchanges]:[id]});
-            }}>{label}</button>)}</div>
-          <h3>Биржи сетки</h3>
-          <div className="segment" role="group" aria-label="Биржи сетки">{exchangeOptions.map(([id,label])=>
-            <button type="button" key={id} aria-pressed={marketVenue===id} onClick={()=>{
-              if(id!==marketVenue)void saveWorkspace({marketExchanges:id==='all'?[...exchanges]:[id]});
-            }}>{label}</button>)}</div>
+          <VenueSelector label="Биржи скринера" value={filter}
+            onChange={id=>void saveWorkspace({exchanges:id==='all'?[...exchanges]:[id]})}/>
+          <VenueSelector label="Биржи сетки" value={marketVenue}
+            onChange={id=>void saveWorkspace({marketExchanges:id==='all'?[...exchanges]:[id]})}/>
+          {!browserOnly&&<FormationVenues/>}
         </div>}
         chartControls={<><LayoutSettings/>
           <div className="settings-chart-actions">
@@ -538,7 +565,7 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
           </section>}
         </>}>{notifications}</Settings>}
     {!settingsOpen&&!detail?.expanded&&notifications}
-  </div></ChartFeedContext.Provider></DrawingProvider>;
+  </div></ChartFeedContext.Provider></DrawingProvider></DensityProvider>;
 }
 function App() {
   if(browserOnly)return <PriceAlertsProvider csrf=""><Dashboard csrf="" onLogout={ignoreLogout}/></PriceAlertsProvider>;
@@ -572,6 +599,8 @@ function PrivateApp() {
       <button type="button" className="primary" onClick={()=>{setUnavailable(false);setAttempt(x=>x+1);}}>Повторить</button></>:
       <p role="status">Проверяю сессию…</p>}
   </section></main>;
-  return session?<PriceAlertsProvider csrf={session}><Dashboard csrf={session} onLogout={logout.current}/></PriceAlertsProvider>:<Login onLogin={setSession}/>;
+  return session?<PriceAlertsProvider csrf={session}><VatagaProvider csrf={session}>
+    <Dashboard csrf={session} onLogout={logout.current}/>
+  </VatagaProvider></PriceAlertsProvider>:<Login onLogin={setSession}/>;
 }
 createRoot(document.getElementById('root')!).render(<ThemeProvider><TooltipProvider><App/></TooltipProvider></ThemeProvider>);

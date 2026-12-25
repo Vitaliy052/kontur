@@ -1,0 +1,16 @@
+.formation-grid .market-grid-controls{margin-bottom:5px}
+.formation-grid .segment b{margin-left:4px;font-variant-numeric:tabular-nums}
+.formation-summary,.formation-health{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;color:var(--muted);font-size:12px}
+.formation-health{margin:0 2px 9px}
+.formation-health span:last-child{margin-left:auto}
+.formation-grid .trend-phases b{font-weight:500;opacity:.85}
+@media(max-width:600px){
+  .obs .formation-grid .trend-phases{gap:0;justify-content:space-between;width:100%}
+  .obs .formation-grid .trend-phases button{padding-inline:4px;font-size:11px}
+  .formation-grid .trend-phases b{margin-left:2px}
+}
+.formation-settings .settings-block{grid-column:1/-1}
+.formation-settings .trend-surge{display:flex;align-items:center;gap:8px;margin-top:12px}
+.formation-settings .trend-surge input{width:auto}
+.formation-settings .formation-fields{grid-template-columns:repeat(auto-fit,minmax(min(174px,100%),1fr));gap:14px;margin:16px 0 4px}
+@media(max-width:600px){.formation-summary{display:none}.formation-health{font-size:11px;gap:4px 8px}}

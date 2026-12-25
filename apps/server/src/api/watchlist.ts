@@ -1,13 +1,13 @@
 import {z} from 'zod';
 import type {FastifyInstance} from 'fastify';
 import {exchangeSchema,instrumentSchema,timeSchema} from '../../../../packages/contracts/src/market.ts';
-import type {Exchange,Instrument,InstrumentQuote,WatchlistRow} from '../../../../packages/contracts/src/market.ts';
+import type {Bar,Exchange,Instrument,InstrumentQuote,WatchlistRow} from '../../../../packages/contracts/src/market.ts';
 import {chartFrames,frameBucket,frameMs} from '../../../../packages/contracts/src/time.ts';
 import type {OiPoint} from '../../../../packages/contracts/src/wire.ts';
 import type {Adapter,OiPeriod} from '../exchanges/adapter.ts';
-import type {Store} from '../storage/store.ts';
+import type {Store,NatrReading} from '../storage/store.ts';
 import type {NativeChartSource} from '../market/chart-history.ts';
-import {natr5m} from '../market/instrument-metrics.ts';
+import {natr5m,natrDepth,natrFromMinutes} from '../market/instrument-metrics.ts';
 import {SharedRead} from '../market/shared-read.ts';
 import {whileConnected} from './client-signal.ts';
 
@@ -18,24 +18,62 @@ const instrumentQuery=z.object({instrumentId:instrumentSchema});
 const oiQuery=z.object({instrumentId:instrumentSchema,frame:z.enum(chartFrames),from:z.coerce.number().pipe(timeSchema),
   before:z.coerce.number().pipe(timeSchema).optional()});
 
-export function registerWatchlistRoutes(app:FastifyInstance,store:Store,adapters:Record<'binance'|'bybit',Adapter>,
-  stop:AbortSignal,native?:NativeChartSource) {
+type WatchlistStore=Pick<Store,'watchlist'|'chartInstrument'>&Partial<Pick<Store,'readNatr'|'saveNatr'>>;
+export function registerWatchlistRoutes(app:FastifyInstance,store:WatchlistStore,adapters:Record<'binance'|'bybit',Adapter>,
+  stop:AbortSignal,native?:NativeChartSource,closedMinutes?:(id:string)=>readonly Bar[]|undefined) {
   const natrCache=new Map<string,{before:number;value:number|null;retryAt?:number}>();
+  const maxAge=15*60_000;
+  const dirty=new Map<string,NatrReading>();
+  let flushTimer:ReturnType<typeof setTimeout>|undefined;
+  let writing=Promise.resolve();
+  function flush(){
+    clearTimeout(flushTimer);flushTimer=undefined;
+    const batch=[...dirty.values()];dirty.clear();
+    if(batch.length)writing=writing.then(()=>store.saveNatr?.(batch)).catch(err=>{
+      app.log.warn({err},'Не удалось сохранить NATR');
+      for(const row of batch)if(!dirty.has(row.id)&&row.before>=Date.now()-maxAge)dirty.set(row.id,row);
+    });
+    return writing;
+  }
+  const readNatr=store.readNatr?.bind(store);
+  if(native&&readNatr){
+    app.addHook('onReady',async()=>{
+      const now=Date.now();
+      try{
+        for(const row of await readNatr(now-maxAge,now)){
+          if(row.before>=now-maxAge&&row.before<=now)natrCache.set(row.id,{before:row.before,value:row.value});
+        }
+      }catch(err){app.log.warn({err},'Не удалось восстановить NATR');}
+    });
+    app.addHook('onClose',async()=>{await flush();});
+  }
   const scheduled=new Set<string>();
-  const waiting:{id:string;before:number}[]=[];
+  const waiting:{id:string;before:number;background:boolean}[]=[];
   const admittedAt=new Map<Exchange,number>();
   const nextSymbol=new Map<Exchange,number>();
   let active=0;
+  function remember(id:string,before:number,value:number|null,background=true){
+    const previous=natrCache.get(id);
+    if(previous&&(previous.before>before||previous.before===before&&previous.value!==null))return;
+    // Keep the actual close time on failure. Never label an old reading as fresh.
+    const reading={before,value};
+    const retryMs=!background&&!previous?6000:30_000;
+    natrCache.set(id,value===null?{...(previous??reading),retryAt:Date.now()+retryMs}:reading);
+    if(value!==null&&store.saveNatr&&!stop.aborted){
+      dirty.set(id,{id,before,value});
+      flushTimer??=setTimeout(flush,500).unref();
+    }
+    if(natrCache.size>2048)natrCache.delete(natrCache.keys().next().value!);
+  }
   function pump() {
     if(!native||stop.aborted) return;
     while(active<2&&waiting.length) {
-      const {id,before}=waiting.shift()!;
+      const {id,before,background}=waiting.shift()!;
       active++;
-      void native(id,before,96,'5m',AbortSignal.any([stop,AbortSignal.timeout(12_000)]),{background:true}).then(bars=>{
-        natrCache.set(id,{before,value:natr5m(bars,before)});
-        if(natrCache.size>2048) natrCache.delete(natrCache.keys().next().value!);
+      void native(id,before,natrDepth,'5m',AbortSignal.any([stop,AbortSignal.timeout(12_000)]),{background}).then(bars=>{
+        remember(id,before,natr5m(bars,before),background);
       }).catch(()=>{
-        natrCache.set(id,{before,value:null,retryAt:Date.now()+30_000});
+        remember(id,before,null,background);
       }).finally(()=>{
         scheduled.delete(id);
         active--;
@@ -46,36 +84,38 @@ export function registerWatchlistRoutes(app:FastifyInstance,store:Store,adapters
   function requestNatr(exchange:Exchange,rows:Instrument[],priority:string[],market:boolean) {
     const now=Date.now();
     const before=frameBucket(now,'5m');
-    // Reuse a complete 5m window from an open chart without queueing REST.
-    if(native?.peek)for(const {id} of rows){
+    // Both chart timeframes can cover the entire catalogue without new exchange requests.
+    for(const {id} of rows){
       const hit=natrCache.get(id);
       if(hit?.before===before&&hit.value!==null)continue;
-      const local=native.peek(id,before,96,'5m');
-      if(local.length!==96||local.some(b=>!b.final||b.quality==='partial'))continue;
-      natrCache.set(id,{before,value:natr5m(local,before)});
-      if(natrCache.size>2048)natrCache.delete(natrCache.keys().next().value!);
+      const local=native?.peek?.(id,before,natrDepth,'5m');
+      const cached=local?.length===natrDepth&&local.every(b=>b.final&&b.quality==='complete')?natr5m(local,before):null;
+      const minutes=cached===null?closedMinutes?.(id):undefined;
+      const value=cached??(minutes?natrFromMinutes(minutes,before):null);
+      if(value!==null)remember(id,before,value);
     }
     if(!market&&!priority.length)return;
     // Leave room for the other exchange when the market grid requests both at once.
     let pending=[...scheduled].filter(id=>id.startsWith(exchange+':')).length;
     if(!native||stop.aborted||!rows.length||pending>=6||now-(admittedAt.get(exchange)??-Infinity)<6000) return;
     const catalogue=new Set(rows.map(row=>row.id));
-    function schedule(id:string) {
+    function schedule(id:string,background:boolean) {
       const hit=natrCache.get(id);
-      if(!catalogue.has(id)||scheduled.has(id)||hit?.before===before&&(!hit.retryAt||hit.retryAt>now)) return;
+      if(!catalogue.has(id)||scheduled.has(id)||hit&&(hit.retryAt?hit.retryAt>now:hit.before===before))return;
       scheduled.add(id);
       admittedAt.set(exchange,now);
       pending++;
-      waiting.push({id,before});
+      waiting.push({id,before,background});
     }
     for(const id of priority) {
-      if(pending>=3) break;
-      schedule(id);
+      if(pending>=(market?3:6))break;
+      schedule(id,false);
     }
+    waiting.sort((a,b)=>Number(a.background)-Number(b.background));
     if(!market){pump();return;}
     let index=(nextSymbol.get(exchange)??0)%rows.length;
     for(let scanned=0;scanned<rows.length&&pending<6;scanned++) {
-      schedule(rows[index].id);
+      schedule(rows[index].id,true);
       index=(index+1)%rows.length;
     }
     nextSymbol.set(exchange,index);
@@ -98,10 +138,9 @@ export function registerWatchlistRoutes(app:FastifyInstance,store:Store,adapters
     const {exchange,priority}=query.data;
     const market=await store.watchlist(exchange);
     if(!reply.raw.destroyed)requestNatr(exchange,market,priority,query.data.natr==='market');
-    // At six rows per batch the opt-in market scan can take longer than
-    // one candle. Preserve its progress with the original close timestamp.
+    // Preserve scan progress across candle boundaries while replacement data is loading.
     const now=Date.now();
-    const cutoff=query.data.natr==='market'?now-15*60_000:frameBucket(now,'5m');
+    const cutoff=now-maxAge;
     return market.map(({id,symbol,exchange,priceChange24h,trades24h,volatility24h,turnover24h}):WatchlistRow=>{
       const hit=natrCache.get(id);
       const natr5m=hit&&hit.before>=cutoff&&hit.before<=now?hit.value:null;
@@ -149,4 +188,9 @@ export function registerWatchlistRoutes(app:FastifyInstance,store:Store,adapters
     try{return (await whileConnected(reply,signal=>points.read(signal))).filter(point=>point.time>=from&&point.time<before);}
     catch{return reply.code(503).send({error:'История OI временно недоступна'});}
   });
+  return function sharedNatr(id:string,before:number,value:number|null){
+    if(value!==null)remember(id,before,value);
+    const hit=natrCache.get(id);
+    return hit?.before===before?hit.value:value;
+  };
 }

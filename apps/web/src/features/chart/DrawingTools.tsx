@@ -142,10 +142,28 @@ const symbols:Record<ChartTool,string>={ray:'→',trend:'╱',rectangle:'▭',pr
 
 import {Snapshot} from './Snapshot.tsx';
 export function DrawingChart({id,...props}:{id:string}&Omit<MarketChartProps,'drawings'|'draft'|'onPoint'|'onRemove'|'onEdit'|'tools'>) {
+  return <DrawingWorkspace id={id} expanded={props.expanded} frame={props.frame}>
+    {controls=><MarketChart instrument={id} {...props} {...controls}/>}
+  </DrawingWorkspace>;
+}
+
+export type DrawingControls=Pick<MarketChartProps,'drawings'|'draft'|'onPoint'|'onRemove'|'onEdit'|'tools'|
+  'priceAlerts'|'onRemovePriceAlert'|'onEditPriceAlert'>;
+
+export type DrawingStore=Pick<NonNullable<React.ContextType<typeof DrawingContext>>,'drawings'|'load'|'add'|'remove'|'edit'>;
+
+export function DrawingWorkspace({id,expanded,frame,children,onDraw,store}:{
+  id:string;expanded?:boolean;frame?:MarketChartProps['frame'];children:(controls:DrawingControls)=>ReactNode;
+  onDraw?:()=>void;store?:DrawingStore;
+}){
+  // A replay must not arm a live alert or capture the live-chart snapshot.
+  const available=onDraw?tools:chartTools;
   const {theme}=useTheme();
   const drawingColors=chartPalettes[theme].drawings;
   const neutralLabel=theme==='light'||theme==='terminal'?'Тёмный цвет':'Белый цвет';
-  const {drawings,load,add,remove,edit,keys,color,choose,collapsed,toggle}=useContext(DrawingContext)!;
+  const shared=useContext(DrawingContext)!;
+  const {keys,color,choose,collapsed,toggle}=shared;
+  const {drawings,load,add,remove,edit}=store??shared;
   const rows=drawings[id]??empty;
   const priceAlerts=usePriceAlerts();
   const levels=useMemo(()=>priceAlerts.alerts.filter(alert=>alert.instrumentId===id),[priceAlerts.alerts,id]);
@@ -161,8 +179,9 @@ export function DrawingChart({id,...props}:{id:string}&Omit<MarketChartProps,'dr
     return ()=>{active=false;};
   },[load,id]);
   const select=useCallback((next?:ChartTool)=>{
+    if(next)onDraw?.();
     setMode(next);setPending(undefined);setError('');
-  },[]);
+  },[onDraw]);
   useEffect(()=>{
     function keydown(event:KeyboardEvent) {
       if(event.defaultPrevented||event.repeat||event.ctrlKey||event.metaKey||event.altKey||event.shiftKey) return;
@@ -172,14 +191,14 @@ export function DrawingChart({id,...props}:{id:string}&Omit<MarketChartProps,'dr
       if(!chart) return;
       const hovered=document.querySelector('[data-drawing-chart]:hover');
       if(hovered?hovered!==chart:!chart.contains(document.activeElement)) return;
-      const next=chartTools.find(tool=>keys[tool]===event.code);
+      const next=available.find(tool=>keys[tool]===event.code);
       if(next||event.key==='Escape'&&mode) {
         event.preventDefault();select(next);
       }
     }
     window.addEventListener('keydown',keydown);
     return ()=>window.removeEventListener('keydown',keydown);
-  },[keys,mode,select]);
+  },[keys,mode,select,available]);
 
   async function save(value:Annotation) {
     if(saving.current) return;
@@ -228,22 +247,23 @@ export function DrawingChart({id,...props}:{id:string}&Omit<MarketChartProps,'dr
       void save({kind:mode,from:pending,to:point,color});
     }
   }
-  return <MarketChart {...props} priceAlerts={levels} drawings={rows} draft={mode&&mode!=='priceAlert'?{kind:mode,from:pending,color}:undefined}
-      onRemovePriceAlert={alert=>void eraseLevel(alert)}
-      onEditPriceAlert={moveLevel}
-      onPoint={mode?place:undefined} onRemove={drawing=>void erase(drawing)} onEdit={update} tools={<>
+  return children({
+    priceAlerts:levels,drawings:rows,draft:mode&&mode!=='priceAlert'?{kind:mode,from:pending,color}:undefined,
+    onRemovePriceAlert:alert=>void eraseLevel(alert),onEditPriceAlert:moveLevel,
+    onPoint:mode?place:undefined,onRemove:drawing=>void erase(drawing),onEdit:update,tools:<>
       <div className="drawing-tools" data-collapsed={collapsed} role="group" aria-label="Инструменты рисования" ref={panel}>
         <button type="button" aria-label={collapsed?'Показать инструменты':'Скрыть инструменты'} aria-expanded={!collapsed}
           data-tooltip={collapsed?'Показать инструменты':'Скрыть инструменты'} onClick={toggle}>{collapsed?'›':'‹'}</button>
         {!collapsed&&<>
-          {chartTools.map(tool=><button type="button" key={tool} aria-label={chartToolLabels[tool]} aria-pressed={mode===tool}
+          {available.map(tool=><button type="button" key={tool} aria-label={chartToolLabels[tool]} aria-pressed={mode===tool}
             data-tooltip={chartToolLabels[tool]+(keys[tool]?' · '+hotkeyLabel(keys[tool]):'')} onClick={()=>select(mode===tool?undefined:tool)}>{symbols[tool]}</button>)}
-          {!props.expanded&&<Snapshot title={id.split(':')[2]+' · '+(props.frame??'3m')}/>}
+          {!onDraw&&!expanded&&<Snapshot title={id.split(':')[2]+' · '+(frame??'3m')}/>}
           {(['white','indigo'] as const).map(choice=><button type="button" className="drawing-color" key={choice}
             aria-label={choice==='white'?neutralLabel:'Фиолетовый цвет'} data-tooltip={choice==='white'?neutralLabel:'Фиолетовый цвет'}
             aria-pressed={color===choice} onClick={()=>choose(choice)}><span style={{background:drawingColors[choice]}}/></button>)}
         </>}
       </div>
       {error&&<div className="drawing-hint error" role="alert">{error}</div>}
-    </>}/>;
+    </>
+  });
 }

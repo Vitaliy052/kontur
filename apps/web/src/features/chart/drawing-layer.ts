@@ -82,61 +82,63 @@ export function createDrawingLayer(project:(p:Coordinate)=>Pixel|null,priceY:(pr
       return from&&to?[{drawing,from,to}]:[];
     });
   }
+  function paintCanvas(context:CanvasRenderingContext2D,mediaSize:{width:number;height:number}) {
+    if(!drawings.length&&(!draft||!cursor)) return;
+    const right=Math.min(mediaSize.width,rightEdge());
+    if(right<=0) return;
+    context.save();
+    context.beginPath();
+    context.rect(0,0,right,mediaSize.height);
+    context.clip();
+    function paint(from:Pixel,to:Pixel,color:string,rectangle:boolean,hovered=false) {
+      context.lineWidth=hovered?3.5:2;
+      context.strokeStyle=color;
+      if(rectangle) {
+        const width=to.x-from.x,height=to.y-from.y;
+        context.fillStyle=color;
+        const alpha=context.globalAlpha;
+        context.globalAlpha=hovered?.23:.13;
+        context.fillRect(from.x,from.y,width,height);
+        context.globalAlpha=alpha;
+        context.strokeRect(from.x,from.y,width,height);
+      } else {
+        context.beginPath();
+        context.moveTo(from.x,from.y);
+        context.lineTo(to.x,to.y);
+        context.stroke();
+      }
+    }
+    const visibleShapes=shapes(right);
+    hoveredId=draft?undefined:targetAt(visibleShapes,cursor,right)?.drawing.id;
+    for(const {drawing,from,to} of visibleShapes) {
+      const color=colors()[drawing.value.color??'white'];
+      const active=drawing.id===hoveredId||previews.has(drawing.id);
+      paint(from,to,color,drawing.value.kind==='rectangle',active);
+      if(!active||(drawing.value.kind!=='ray'&&drawing.value.kind!=='trend')) continue;
+      context.fillStyle=color;
+      for(const point of drawing.value.kind==='ray'?[from]:[from,to]) {
+        context.beginPath();
+        context.arc(point.x,point.y,4,0,Math.PI*2);
+        context.fill();
+      }
+    }
+    if(draft&&cursor&&cursor.x<=right) {
+      const color=colors()[draft.color];
+      context.globalAlpha=.72;
+      const anchor=draft.from?project(draft.from):null;
+      if(draft.kind==='ray') paint(cursor,{x:right,y:cursor.y},color,false);
+      else if(anchor) paint(anchor,cursor,color,draft.kind==='rectangle');
+      context.fillStyle=color;
+      context.beginPath();
+      context.arc(cursor.x,cursor.y,3,0,Math.PI*2);
+      context.fill();
+    }
+    context.restore();
+  }
   const renderer:IPrimitivePaneRenderer={
     draw(target) {
       if(!drawings.length&&(!draft||!cursor)) return;
-      target.useMediaCoordinateSpace(({context,mediaSize})=>{
-        const right=Math.min(mediaSize.width,rightEdge());
-        if(right<=0) return;
-        context.save();
-        context.beginPath();
-        context.rect(0,0,right,mediaSize.height);
-        context.clip();
-        function paint(from:Pixel,to:Pixel,color:string,rectangle:boolean,hovered=false) {
-          context.lineWidth=hovered?3.5:2;
-          context.strokeStyle=color;
-          if(rectangle) {
-            const width=to.x-from.x,height=to.y-from.y;
-            context.fillStyle=color;
-            const alpha=context.globalAlpha;
-            context.globalAlpha=hovered?.23:.13;
-            context.fillRect(from.x,from.y,width,height);
-            context.globalAlpha=alpha;
-            context.strokeRect(from.x,from.y,width,height);
-          } else {
-            context.beginPath();
-            context.moveTo(from.x,from.y);
-            context.lineTo(to.x,to.y);
-            context.stroke();
-          }
-        }
-        const visibleShapes=shapes(right);
-        hoveredId=draft?undefined:targetAt(visibleShapes,cursor,right)?.drawing.id;
-        for(const {drawing,from,to} of visibleShapes) {
-          const color=colors()[drawing.value.color??'white'];
-          const active=drawing.id===hoveredId||previews.has(drawing.id);
-          paint(from,to,color,drawing.value.kind==='rectangle',active);
-          if(!active||(drawing.value.kind!=='ray'&&drawing.value.kind!=='trend')) continue;
-          context.fillStyle=color;
-          for(const point of drawing.value.kind==='ray'?[from]:[from,to]) {
-            context.beginPath();
-            context.arc(point.x,point.y,4,0,Math.PI*2);
-            context.fill();
-          }
-        }
-        if(draft&&cursor&&cursor.x<=right) {
-          const color=colors()[draft.color];
-          context.globalAlpha=.72;
-          const anchor=draft.from?project(draft.from):null;
-          if(draft.kind==='ray') paint(cursor,{x:right,y:cursor.y},color,false);
-          else if(anchor) paint(anchor,cursor,color,draft.kind==='rectangle');
-          context.fillStyle=color;
-          context.beginPath();
-          context.arc(cursor.x,cursor.y,3,0,Math.PI*2);
-          context.fill();
-        }
-        context.restore();
-      });
+      target.useMediaCoordinateSpace(({context,mediaSize})=>paintCanvas(context,mediaSize));
     },
   };
   const views=[{renderer:()=>renderer}];
@@ -146,7 +148,7 @@ export function createDrawingLayer(project:(p:Coordinate)=>Pixel|null,priceY:(pr
     return targetAt(shapes(right),{x,y},right);
   }
   return {
-    primitive,
+    primitive,paintCanvas,
     update(next:Drawing[]) {
       drawings=next;
       for(const [id,drawing] of previews) {

@@ -9,6 +9,7 @@ import {CopyTicker} from '../../components/CopyTicker.tsx';
 
 import {LayoutPicker} from './Layouts.tsx';
 import {CoinGlassLink} from './CoinGlassLink.tsx';
+import {VatagaButton} from './Vataga.tsx';
 import {FavoriteButton} from '../watchlist/Favorites.tsx';
 
 export function ExpandedInstrument({id,tradeAt,startLive,move,chart,signal,onClose,onOpenSingle,children,initialDepth}:{
@@ -42,6 +43,7 @@ export function ExpandedInstrument({id,tradeAt,startLive,move,chart,signal,onClo
       {move&&<div className="segment"><button aria-label="Предыдущая монета" onClick={()=>move(-1)}>‹</button><button aria-label="Следующая монета" onClick={()=>move(1)}>›</button></div>}
       <LayoutPicker/>
       <FavoriteButton id={id}/>
+      <VatagaButton id={id}/>
       <CoinGlassLink id={id}/>
       <button ref={closeButton} type="button" onClick={onClose}>Закрыть</button>
     </header>
