@@ -41,6 +41,29 @@ it('hydrates once, updates approach to confirmed, hides stale data and isolates 
   service.drop(id);
   expect(service.bars(id)).toBeUndefined();
 });
+it('reuses closed-minute contacts without freezing live distance or mixing browser filters',async()=>{
+  const service=new FormationService(async()=>history.slice(0,78));
+  service.catalogue([{id,turnover24h:'20000000'}],78*minute);
+  service.start(id,78*minute);
+  service.observe(trade(78,'107.8'));
+  await service.tick(78*minute+4000);
+  const a=service.list(78*minute+5000).items[0];
+  expect(a.stage).toBe('approach');
+  expect(service.list(78*minute+5001,trendDefaults,{min:999,max:1000,distance:3,score:0,contacts:2}).items).toEqual([]);
+  service.observe(trade(78,'107.81',5100));
+  const b=service.list(78*minute+5200).items.find(x=>x.id===a.id)!;
+  expect(b.contacts).toBe(a.contacts);
+  expect(b.distance).not.toBe(a.distance);
+  expect(b.updatedAt).toBe(78*minute+5100);
+  service.observe(trade(78,'108.2',6000));
+  service.observe(trade(79,'109.3'));
+  service.observe(trade(80,'109.4'));
+  await service.drain();
+  const c=service.list(80*minute+5).items.find(x=>x.id===a.id)!;
+  expect(c.contacts).not.toBe(a.contacts);
+  expect(c.stage).toBe('formed');
+  expect(service.list(80*minute+6).items.find(x=>x.id===a.id)!.points).toBe(c.points);
+});
 it('retries an incomplete but contiguous tail without losing live candles',async()=>{
   const load=vi.fn(async()=>history).mockResolvedValueOnce(history.slice(72,78));
   const service=new FormationService(load);

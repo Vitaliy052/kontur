@@ -6,7 +6,8 @@ import {collectContacts} from './contacts.ts';
 import {quality} from './quality.ts';
 import {strongAnchor} from './anchor.ts';
 
-type Track={line:Line;firstSeen?:number;sent?:Stage;stageAt?:number};
+type Track={line:Line;firstSeen?:number;sent?:Stage;stageAt?:number;
+  shape:NonNullable<ReturnType<typeof collectContacts>>;through:number;grade?:ReturnType<typeof quality>};
 export function newDetector(instrument:string,profile:Profile){
   return {instrument,profile,series:newSeries(),tracks:[] as Track[],rejected:new Map<string,number>()};
 }
@@ -27,8 +28,9 @@ export function advanceDetector(state:Detector,bar:Bar):Snapshot[]{
   if(i===0)state.tracks=[];
   for(const b of found)for(const line of buildCandidates(series.pivots,b,p)){
     if(Math.abs(line.a.price-b.price)<1.5*r.atr){reject('shallow');continue;}
-    if(!collectContacts(rows,line,p)){reject('base');continue;}
-    state.tracks.push({line});
+    const shape=collectContacts(rows,line,p);
+    if(!shape){reject('base');continue;}
+    state.tracks.push({line,shape,through:i});
   }
   const shown:{track:Track;snapshot:Snapshot;rank:number}[]=[];
   const liquid=(!p.minTurnoverDay||rows.length>=1440&&series.turnoverDay>=p.minTurnoverDay)
@@ -40,8 +42,11 @@ export function advanceDetector(state:Detector,bar:Bar):Snapshot[]{
     if(p.anchor&&age>=15&&!strongAnchor(rows,a,age,p.anchor)){reject('weakAnchor');return false;}
     if(!validateBoundary(line,r,i,p)){reject('boundary');return false;}
     const price=priceAt(line,i),distance=100*Math.abs(r.close-price)/r.close;
-    const structure=collectContacts(rows,line,p);
+    // Closed bars determine contacts and quality. Reuse them across live ticks
+    // and browser filters, invalidating both on the next closed minute.
+    const structure=track.through===i?track.shape:collectContacts(rows,line,p);
     if(!structure){reject('structure');return false;}
+    track.through=i;track.shape=structure;track.grade=undefined;
     const last=structure.contacts.at(-1)!;
     if(i-last.i>last.i-a.i){reject('extension');return false;}
     if(track.sent==='formed'||age<p.minAge||!liquid||distance>p.maxPercent)return true;
@@ -52,7 +57,7 @@ export function advanceDetector(state:Detector,bar:Bar):Snapshot[]{
       const d=Math.abs(r.close-price);
       if(!structure.ready||(!structure.pending&&(d>=prev||d>1.5*r.atr)))return true;
     }
-    const {points,score,compression}=quality(line,structure,i,r.atr,p);
+    const {points,score,compression}=track.grade=quality(line,structure,i,r.atr,p);
     if(stage==='formed'&&score<p.minScore)return true;
     const asOf=bar.openAt+60000;
     const id=[instrument,line.side,a.at,b.at].join('/');

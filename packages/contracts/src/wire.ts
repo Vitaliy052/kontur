@@ -4,6 +4,7 @@ import type {Bar,Exchange,SourceState} from './market.ts';
 import type {RuleId,SettingsVersion,Workspace} from './settings.ts';
 import type {PriceAlertEvent} from './price-alerts.ts';
 
+export const signalRetentionMs=48*3600_000;
 export type Evidence = Record<string, string|number|boolean|null>;
 export type Candidate = {
   instrumentId:string; ruleId:RuleId; episodeKey:string; marketAt:number; receivedAt:number;

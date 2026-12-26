@@ -35,6 +35,7 @@ import {ChartScreenActive} from './features/chart/chart-loading.ts';
 import {clearRecentCharts} from './features/chart/recent-chart.ts';
 import {ruleLabels as labels,Settings} from './features/settings/Settings.tsx';
 import {visibleOrder,visibleSignals} from './features/screener/order.ts';
+import {useSignalFeed} from './features/screener/use-signal-feed.ts';
 import {CardMetrics} from './features/screener/CardMetrics.tsx';
 import {SignalCardHeader} from './features/screener/SignalCardHeader.tsx';
 import {SignalAlertRing,SignalNotifications,useSignalAlerts} from './features/screener/SignalAlerts.tsx';
@@ -142,7 +143,7 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
   const [signalMarkers,setSignalMarkers]=useState(()=>storage.getItem('kontur.screenerSignalMarkers')!=='false');
   const toggleSignalMarkers=useCallback(()=>setSignalMarkers(visible=>!visible),[]);
   useEffect(()=>storage.setItem('kontur.screenerSignalMarkers',String(signalMarkers)),[signalMarkers]);
-  const [screenerSignals,setScreenerSignals]=useState<Signal[]>([]);
+  const [{screenerSignals,recent},updateSignals]=useSignalFeed();
   const [detail,setDetail]=useState<Detail>();
   const [watchId,setWatchId]=useState('');
   const [tab,setTab]=useState<Tab>(browserOnly?'market':'screener');
@@ -160,7 +161,6 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
   const screenActive=!detail&&!settingsOpen;
   const market=useMarketGrid(screenActive&&tab==='market',marketVenue,initialDepth,screenActive&&railOpen&&(tab==='screener'||tab==='market'));
   const screenerZoom=useSharedChartZoom(initialDepth);
-  const [recent,setRecent]=useState<Signal[]>([]);
   const [pumpRevisions,setPumpRevisions]=useState<Record<string,number>>({});
   const [ticker,setTicker]=useState('');
   const [showPins,setShowPins]=useState(false);
@@ -212,14 +212,12 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
         cursor.current=snapshot.cursor;
         setData(snapshot);
         setPumpRevisions({});
-        setRecent(snapshot.signals);
-        setScreenerSignals([...snapshot.signals,...snapshot.signalAlternatives??[]].sort((a,b)=>b.seq-a.seq));
+        updateSignals({type:'snapshot',signals:snapshot.signals,signalAlternatives:snapshot.signalAlternatives});
         if(browserOnly){
           const {startScanner}=await import('./browser-market.ts');
           if(!stopped)stopRecovery=startScanner(setConnection,s=>{
             receiveAlert(s);
-            setScreenerSignals(old=>[s,...old.filter(i=>i.instrumentId!==s.instrumentId||i.ruleId!==s.ruleId)]);
-            setRecent(old=>[s,...old].slice(0,200));
+            updateSignals({type:'signal',signal:s});
           });
         }else connect(false);
       } catch(e) {
@@ -309,8 +307,7 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
             if(s.seq<=cursor.current) break;
             cursor.current=s.seq;
             if(feedReady) receiveAlert(s);
-            setScreenerSignals(old=>[s,...old.filter(i=>i.instrumentId!==s.instrumentId||i.ruleId!==s.ruleId)]);
-            setRecent(old=>[s,...old.filter(i=>i.id!==s.id)].slice(0,200));
+            updateSignals({type:'signal',signal:s});
             break;
           }
           case 'source.status':

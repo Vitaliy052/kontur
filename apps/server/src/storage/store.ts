@@ -10,7 +10,8 @@ import type {Candidate,ChartOiPoint,LiqPoint,OiPoint,Signal} from '../../../../p
 import {createPump} from '../rules/pump.ts';
 import type {PumpEpisode} from '../rules/pump.ts';
 
-export const signalRetentionMs=48*3600_000;
+import {signalRetentionMs} from '../../../../packages/contracts/src/wire.ts';
+export {signalRetentionMs};
 const storedSettingsSchema=settingsSchema.strip().extend({density:storedDensitySchema.optional()});
 
 export type NatrReading={id:string;before:number;value:number};

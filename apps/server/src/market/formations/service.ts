@@ -4,7 +4,6 @@ import type {NativeChartSource} from '../chart-history.ts';
 import {advanceDetector,newDetector} from './detector.ts';
 import {Minutes} from './minutes.ts';
 import {priceAt,direction} from './geometry.ts';
-import {collectContacts} from './contacts.ts';
 import {quality} from './quality.ts';
 import {liquidMinutes} from './liquidity.ts';
 import {detectTrend} from './trend.ts';
@@ -196,8 +195,7 @@ export class FormationService {
         const price=+live.close,linePrice=priceAt(line,rows.length);
         const distance=Math.abs(price-linePrice)*100/price;
         if(distance>profile.maxPercent)continue;
-        const shape=collectContacts(rows,line,profile);
-        if(!shape)continue;
+        const shape=track.shape;
         const stage=shape.contacts.length>=3?'formed':'approach';
         const prev=rows.at(-1)!;
         if(stage==='approach'){
@@ -205,7 +203,7 @@ export class FormationService {
           if(!shape.ready||gap>1.5*prev.atr||(!shape.pending&&!track.sent&&gap>=previousGap))continue;
         }
         const firstSeen=track.firstSeen??live.openAt;
-        const {score,points,compression}=quality(line,shape,rows.length-1,rows.at(-1)!.atr,profile);
+        const {score,points,compression}=track.grade??=quality(line,shape,rows.length-1,rows.at(-1)!.atr,profile);
         const item:Formation={id:[id,line.side,a.at,b.at].join('/'),instrument:id,stage,line,
           contacts:shape.contacts,asOf:live.openAt,firstSeen,updatedAt:live.lastTradeAt!,
           age:rows.length-1-a.i,score:stage==='formed'?score:null,points:stage==='formed'?points:{},
