@@ -57,6 +57,28 @@ it('preserves spare depth during trade recovery without counting paused books or
   }finally{service.close();}
 });
 
+it('resumes a fresh tape in a free slot without extending the original grace deadline',()=>{
+  const service=new DensityService({rest:'http://localhost',url:'ws://localhost',native:async()=>[],minutes:()=>[]});
+  vi.spyOn(service as unknown as {launch():void},'launch').mockImplementation(()=>{});
+  const settings={...profile,density:{...densityDefaults,limit:1,minuteTrades:3,minuteTurnover:0,rotationSec:60,graceMin:2}};
+  const symbol='AAAUSDT',id='binance:usdt-perp:'+symbol,now=100000;
+  const trade=(T:number)=>service.observe(binanceTrade(JSON.stringify({e:'aggTrade',s:symbol,p:'100',q:'100',a:T,T,m:false}),T)!);
+  service.catalogue([{symbol,id,turnover24h:'10000000'} as Instrument],now);
+  try{
+    [60000,28000,27000,26000].forEach(age=>trade(now-age));
+    service.tick(settings,now);
+    expect(service.list(now).selected).toEqual([symbol]);
+    service.tick(settings,now+6000);
+    expect(service.list(now+6000).selected).toEqual([]);
+    trade(now+44000);
+    service.tick(settings,now+45000);
+    expect(service.list(now+45000)).toMatchObject({ranked:0,selected:[symbol]});
+    trade(now+125000);
+    service.tick(settings,now+126000);
+    expect(service.list(now+126000).selected).toEqual([]);
+  }finally{service.close();}
+});
+
 it('does not hide queued work when a different channel drains',()=>{
  const m=new MarketMetrics(), a={}, b={};
  m.queue('binance',100,5000,a);m.queue('binance',25,20,b);

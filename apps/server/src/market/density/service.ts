@@ -21,7 +21,7 @@ export class DensityService{
   private instruments=new Map<string,Instrument>();
   private tapes=new Map<string,Tape>();
   private selected=new Map<string,number>();
-  private previousTargets=new Map<string,{target:Target;at:number}>();
+  private previousTargets=new Map<string,{target:Target;at:number;qualifiedAt:number}>();
   private worker?:Worker;
   private abort=new AbortController();
   private incoming=empty();
@@ -158,6 +158,13 @@ export class DensityService{
     this.ranked=ranked.length+extra.length;
     const order=[...ranked.sort((a,b)=>b.score-a.score),...extra.sort((a,b)=>b.score-a.score)];
     this.selected=rotate(order.map(i=>i.symbol),this.selected,available,now,c,c.scope==='wide'?this.priority:0);
+    // A brief silence pauses a book, but must not erase the user's remaining
+    // grace period. A fresh, mature tape and a genuinely free slot are required.
+    for(const [symbol,prior] of this.previousTargets){
+      if(this.selected.size>=c.limit)break;
+      if(!this.selected.has(symbol)&&available.has(symbol)&&now-prior.at<=90000&&now-prior.qualifiedAt<c.graceMin*60000)
+        this.selected.set(symbol,prior.qualifiedAt);
+    }
     // The first handful of instruments can mature seconds before the rest.
     // Fill empty slots during warm-up without accelerating a full roster's rotation.
     const fill=!this.selected.size||((warming||this.previousTargets.size>0)&&this.selected.size<c.limit);
@@ -192,14 +199,14 @@ export class DensityService{
     // Freeze selection during catalogue outages while existing streams remain fresh.
     if(now>=this.next&&now-this.catalogAt<=900000)this.pick(now,c);
     const targets:Target[]=[];
-    for(const symbol of this.selected.keys()){
+    for(const [symbol,qualifiedAt] of this.selected){
       const i=this.instruments.get(symbol),tape=i&&this.tapes.get(i.id);
       if(!i||!tape||now-tape.last>30000){this.selected.delete(symbol);this.next=Math.min(this.next,now+1000);continue;}
       const {bid,ask}=tape.read(now,c.flowMinutes);
       const reach=c.adaptiveDistance?distanceLimit(c,this.volatility(i.id,now),tape.rangePct(now,c.rangeMinutes)):undefined;
       const target={symbol,reach,tick:Number(i.tickSize),flow:{bid,ask,fills:tape.take()}};
       targets.push(target);
-      this.previousTargets.set(symbol,{at:now,target:{...target,flow:{bid,ask,fills:[]}}});
+      this.previousTargets.set(symbol,{at:now,qualifiedAt,target:{...target,flow:{bid,ask,fills:[]}}});
     }
     if(targets.length&&!this.worker&&now>=this.retry)this.launch();
     if(this.worker){
