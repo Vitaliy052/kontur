@@ -25,6 +25,38 @@ it('fills free slots as soon as the next tapes mature, then respects the rotatio
   }finally{service.close();}
 });
 
+it('preserves spare depth during trade recovery without counting paused books or replaying fills',()=>{
+  const service=new DensityService({rest:'http://localhost',url:'ws://localhost',native:async()=>[],minutes:()=>[]});
+  const settings={...profile,density:{...densityDefaults,limit:1,minuteTrades:1,minuteTurnover:0,rotationSec:60}};
+  const symbol='AAAUSDT',id='binance:usdt-perp:'+symbol,now=100000;
+  const trade=(T:number)=>service.observe(binanceTrade(JSON.stringify({e:'aggTrade',s:symbol,p:'100',q:'100',a:T,T,m:false}),T)!);
+  const postMessage=vi.fn();
+  const internal=service as unknown as {worker:unknown;incoming:{ready:string[];asOf:number}};
+  internal.worker={postMessage,terminate:vi.fn()};
+  service.catalogue([{symbol,id,turnover24h:'10000000',tickSize:'0.01'} as Instrument],now);
+  const targets=()=>postMessage.mock.calls.at(-1)![0].targets;
+  try{
+    trade(now-60000);trade(now-1000);
+    service.tick(settings,now);
+    internal.incoming.ready=[symbol];internal.incoming.asOf=now;
+    expect(service.list(now).ready).toEqual([symbol]);
+    trade(now+100);
+    service.tick(settings,now+1000);
+    expect(targets()[0].flow.fills).toHaveLength(1);
+    service.reset(id);
+    service.tick(settings,now+2000);
+    expect(service.list(now+2000)).toMatchObject({ready:[],selected:[],levels:[]});
+    expect(targets()).toMatchObject([{symbol,paused:true,flow:{fills:[]}}]);
+    trade(now+3000);trade(now+62000);
+    service.tick(settings,now+64000);
+    expect(service.list(now+64000).selected).toEqual([symbol]);
+    expect(targets()[0].paused).toBeUndefined();
+    service.reset(id);
+    service.tick(settings,now+155000);
+    expect(targets()).toEqual([]);
+  }finally{service.close();}
+});
+
 it('does not hide queued work when a different channel drains',()=>{
  const m=new MarketMetrics(), a={}, b={};
  m.queue('binance',100,5000,a);m.queue('binance',25,20,b);

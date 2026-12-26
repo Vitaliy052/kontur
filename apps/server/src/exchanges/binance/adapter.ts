@@ -5,6 +5,7 @@ import {frameBucket,type ChartFrame} from '../../../../../packages/contracts/src
 import {RestClient,type ChartRequest} from '../rest.ts';
 import {batches,openSocket} from '../socket.ts';
 import type {Adapter} from '../adapter.ts';
+import {pairedStream,pairCounters} from './paired.ts';
 
 export const binanceTransport = {
   rest:'https://fapi.binance.com', ws:'wss://fstream.binance.com/market/stream',
@@ -14,6 +15,7 @@ export const binanceTransport = {
 export function binanceAdapter(config=binanceTransport,network?:import('../chart-network.ts').ChartNetwork):Adapter {
   const rest=new RestClient(config.rest,config.weightPerMin,network);
   const oiHistory=new RestClient(config.rest,config.historicalOiPerMinute,network);
+  const counters=pairCounters();
   function loadKlines(symbol:string,before:number,limit:number,signal:AbortSignal,frame:ChartFrame,request?:ChartRequest) {
     return rest.get<unknown[]>('/fapi/v1/klines?'+new URLSearchParams({
       symbol,interval:frame,endTime:String(before-1),limit:String(limit),
@@ -21,6 +23,7 @@ export function binanceAdapter(config=binanceTransport,network?:import('../chart
   }
   return {
     exchange:'binance',
+    pairedStats:()=>({...counters}),
     grouping:{size:30,rotationMs:config.rotationMs-15*60_000},
     async loadFunding(signal) {
       return binanceFunding(await rest.get<unknown[]>('/fapi/v1/premiumIndex',10,signal,{background:true,purpose:'funding'}));
@@ -81,8 +84,9 @@ export function binanceAdapter(config=binanceTransport,network?:import('../chart
         const query=new URL(url.href+(url.search?'&':'?')+'streams='+topics.join('/')).href;
         const subscribeInUrl=url.pathname==='/market/stream'&&!url.searchParams.has('streams')&&!url.hash&&query.length<=7500;
         const commands=subscribeInUrl?[]:batches(topics,config.subscriptionBatch).map((params,i)=>({method:'SUBSCRIBE',params,id:i+1}));
-        const waiting=new Set(commands.map(x=>x.id));
-        return openSocket({url:subscribeInUrl?query:config.ws,commands,freshMs:config.freshMs,rotationMs:config.rotationMs,onBadFrame,
+        const open=(send:typeof onEvent)=>{
+          const waiting=new Set(commands.map(x=>x.id));
+          return openSocket({url:subscribeInUrl?query:config.ws,commands,freshMs:config.freshMs,rotationMs:config.rotationMs,onBadFrame,
           exchange:'binance',traffic:network?.streams,
           // Quotes alone can keep a stalled shard alive. Small groups may genuinely be quiet.
           tradeFreshMs:scoped&&group.length>=10?30_000:undefined,
@@ -96,7 +100,7 @@ export function binanceAdapter(config=binanceTransport,network?:import('../chart
               let recognized=false;
               for(const mark of data) if(allowed.has(mark?.s)) {
                 const event=binanceMark(mark,at);
-                if(event) {onEvent(event);recognized=true;}
+                if(event) {send(event);recognized=true;}
               }
               return recognized?'market':'other';
             }
@@ -108,10 +112,12 @@ export function binanceAdapter(config=binanceTransport,network?:import('../chart
             if(!symbol) return 'invalid';
             if(!allowed.has(symbol)) return 'other';
             const event=market.e==='aggTrade'?binanceTrade(raw,at):market.e==='forceOrder'?binanceLiquidation(market,at):binanceMark(market,at);
-            if(event) onEvent(event);
+            if(event) send(event);
             if(event?.kind==='trade')return {tradeAt:event.eventAt};
             return event?'market':'invalid';
           }},signal);
+        };
+        return scoped&&group.length>=10?pairedStream(open,onEvent,signal,counters):open(onEvent);
       });
       const close=()=>{for(const stream of streams) stream.close();};
       return {ready:Promise.all(streams.map(stream=>stream.ready)).then(()=>{}),

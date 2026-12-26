@@ -150,7 +150,9 @@ await access(webRoot);
 await registerStatic(app,webRoot);
 await app.listen({host,port});
 if(local&&mode==='live'&&process.env.KONTUR_SAMPLE_MINUTES){
-  startMarketSample(engine,Number(process.env.KONTUR_SAMPLE_MINUTES),stop.signal);
+  startMarketSample(engine,Number(process.env.KONTUR_SAMPLE_MINUTES),stop.signal,()=>({
+    paired:adapters.binance.pairedStats?.(),traffic:chartNetwork?.streams.snapshot().binance,
+  }));
 }
 app.log.warn({event:'started',mode,port},'Контур запущен');
 if(mode==='live') listings.start();

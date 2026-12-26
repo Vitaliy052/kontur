@@ -21,6 +21,7 @@ export class DensityService{
   private instruments=new Map<string,Instrument>();
   private tapes=new Map<string,Tape>();
   private selected=new Map<string,number>();
+  private previousTargets=new Map<string,{target:Target;at:number}>();
   private worker?:Worker;
   private abort=new AbortController();
   private incoming=empty();
@@ -42,6 +43,7 @@ export class DensityService{
   }
   catalogue(items:Instrument[],now:number){
     this.instruments=new Map(items.filter(item=>isDensitySymbol(item.symbol)).map(item=>[item.symbol,item]));
+    for(const symbol of this.previousTargets.keys())if(!this.instruments.has(symbol))this.previousTargets.delete(symbol);
     for(const id of this.tapes.keys())if(!this.instruments.has(id.split(':')[2]))this.reset(id);
     this.catalogAt=now;
     if(!this.selected.size)this.next=0;
@@ -82,6 +84,7 @@ export class DensityService{
     });
   }
   close(){
+    this.previousTargets.clear();
     const w=this.worker;this.worker=undefined;
     this.abort.abort();this.abort=new AbortController();
     this.reading.clear();this.pending.clear();this.incoming=empty();this.selected.clear();this.next=0;
@@ -157,7 +160,7 @@ export class DensityService{
     this.selected=rotate(order.map(i=>i.symbol),this.selected,available,now,c,c.scope==='wide'?this.priority:0);
     // The first handful of instruments can mature seconds before the rest.
     // Fill empty slots during warm-up without accelerating a full roster's rotation.
-    const fill=!this.selected.size||(warming&&this.selected.size<c.limit);
+    const fill=!this.selected.size||((warming||this.previousTargets.size>0)&&this.selected.size<c.limit);
     this.next=now+(fill?Math.min(10,c.rotationSec):c.rotationSec)*1000;
   }
   private volatility(id:string,now:number){
@@ -175,7 +178,7 @@ export class DensityService{
       if(this.config.depth!==c.depth)this.close();
       const selectionKeys=['scope','minuteTurnover','minuteTrades','limit','rotationSec','graceMin','day','quarter','natr','quality','pins'] as const;
       if(selectionKeys.some(key=>JSON.stringify(this.config[key])!==JSON.stringify(c[key]))){
-        this.next=0;this.selected.clear();
+        this.next=0;this.selected.clear();this.previousTargets.clear();
       }
       this.config=c;
     }
@@ -194,14 +197,25 @@ export class DensityService{
       if(!i||!tape||now-tape.last>30000){this.selected.delete(symbol);this.next=Math.min(this.next,now+1000);continue;}
       const {bid,ask}=tape.read(now,c.flowMinutes);
       const reach=c.adaptiveDistance?distanceLimit(c,this.volatility(i.id,now),tape.rangePct(now,c.rangeMinutes)):undefined;
-      targets.push({symbol,reach,tick:Number(i.tickSize),flow:{bid,ask,fills:tape.take()}});
+      const target={symbol,reach,tick:Number(i.tickSize),flow:{bid,ask,fills:tape.take()}};
+      targets.push(target);
+      this.previousTargets.set(symbol,{at:now,target:{...target,flow:{bid,ask,fills:[]}}});
     }
     if(targets.length&&!this.worker&&now>=this.retry)this.launch();
     if(this.worker){
+      // Depth has its own sequence and connection. Preserve it in spare slots
+      // during trade recovery, without ranking it or replaying old fills.
+      for(const [symbol,{target,at}] of this.previousTargets){
+        if(this.selected.has(symbol))continue;
+        if(targets.length>=c.limit||now-at>90000||!this.instruments.has(symbol)){
+          this.previousTargets.delete(symbol);continue;
+        }
+        targets.push({...target,paused:true});
+      }
       this.post({kind:'targets',config:c,targets});
       void this.snapshot();
     }
-    this.state=targets.length?'live':this.checked?'empty':'warming';
+    this.state=this.selected.size?'live':this.checked?'empty':'warming';
   }
   list(now:number):DensityFeed{
     const live=now-this.incoming.asOf<4000?this.incoming:empty();

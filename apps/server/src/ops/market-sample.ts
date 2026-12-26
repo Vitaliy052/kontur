@@ -3,7 +3,7 @@ import {availableParallelism} from 'node:os';
 import type {Engine} from '../market/engine.ts';
 
 // Local, time-limited observations. No additional exchange requests or alert delivery.
-export function startMarketSample(engine:Engine,minutes:number,stop:AbortSignal){
+export function startMarketSample(engine:Engine,minutes:number,stop:AbortSignal,transport?:()=>unknown){
   if(!Number.isInteger(minutes)||minutes<1||minutes>120||stop.aborted)return;
   const start=Date.now(),end=start+minutes*60000;
   try{mkdirSync('output',{recursive:true});}
@@ -26,7 +26,7 @@ export function startMarketSample(engine:Engine,minutes:number,stop:AbortSignal)
       const settings=engine.settings;
       const config=version!==settings.version?settings.value.density:undefined;
       version=settings.version;
-      const data={start,now,end,version,config,sources,cores:availableParallelism(),cpu:process.cpuUsage(),
+      const data={start,now,end,version,config,sources,transport:transport?.(),cores:availableParallelism(),cpu:process.cpuUsage(),
         heap:process.memoryUsage().heapUsed,metrics:engine.metrics.snapshot(),feed,
         withoutMaker:feed&&engine.density?.sampleControl(feed.asOf)};
       out.write(JSON.stringify(data)+'\n');

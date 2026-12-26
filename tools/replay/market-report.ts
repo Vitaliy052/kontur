@@ -7,6 +7,7 @@ import type {MarketMetrics} from '../../apps/server/src/ops/metrics.ts';
 export type Sample={
   start:number;end:number;now:number;cores:number;cpu:NodeJS.CpuUsage;heap:number;
   version:number;config?:DensityConfig;metrics:ReturnType<MarketMetrics['snapshot']>;
+  transport?:{paired?:Record<string,number>;traffic?:{active:number;frameBytes:number;perSecond:number}};
   sources:Partial<Record<'binance'|'bybit',Pick<SourceState,'state'|'selected'|'ready'|'active'>&{unavailable:number}>>;
   feed?:DensityFeed;withoutMaker?:string[];
 };
@@ -108,7 +109,7 @@ export function marketAnalysis(){
       afterBoth:{samples:after.length,binanceNotLive:after.filter(t=>t.binance!=='live').length,bybitNotLive:after.filter(t=>t.bybit!=='live').length,
         incompleteB:after.filter(t=>t.unavailableB).length,incompleteY:after.filter(t=>t.unavailableY).length},
       total:describe(timeline),lastFive:describe(stable),last:timeline.at(-1),health:last.feed?.health,sources:last.sources,
-      metrics:last.metrics,examples:[...examples.values()],timeline};
+      metrics:last.metrics,transport:last.transport,examples:[...examples.values()],timeline};
   }};
 }
 

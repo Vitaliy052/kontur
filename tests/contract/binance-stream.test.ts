@@ -4,7 +4,7 @@ import {WebSocketServer} from 'ws';
 import {binanceAdapter,binanceTransport} from '../../apps/server/src/exchanges/binance/adapter.ts';
 import {MarketMetrics} from '../../apps/server/src/ops/metrics.ts';
 
-it('ends a large Binance feed when marks and delayed trades mask a stalled trade stream',async()=>{
+it('ends a large Binance feed when marks mask a stall on both trade streams',async()=>{
   const server=new WebSocketServer({host:'127.0.0.1',port:0});
   await once(server,'listening');
   const port=(server.address() as {port:number}).port;
@@ -26,11 +26,40 @@ it('ends a large Binance feed when marks and delayed trades mask a stalled trade
     await vi.advanceTimersByTimeAsync(20000);
     expect(ended).not.toHaveBeenCalled();
     socket.send(JSON.stringify({e:'markPriceUpdate',E:Date.now(),s:symbols[1],p:'1'}));
-    trade(2,Date.now()-60000);
-    await vi.waitFor(()=>expect(delivered).toHaveBeenCalledTimes(3));
+    await vi.waitFor(()=>expect(delivered).toHaveBeenCalledTimes(2));
     await vi.advanceTimersByTimeAsync(15000);
     expect(ended).toHaveBeenCalledWith(expect.stringMatching(/сделок/));
   }finally{stream.close();vi.useRealTimers();await new Promise<void>(resolve=>server.close(()=>resolve()));}
+});
+
+it('keeps a second Binance feed hot, rejects stale backlogs and reports loss of both feeds',async()=>{
+  const server=new WebSocketServer({host:'127.0.0.1',port:0});
+  await once(server,'listening');
+  const port=(server.address() as {port:number}).port;
+  const adapter=binanceAdapter({...binanceTransport,ws:'ws://127.0.0.1:'+port+'/market/stream'});
+  const delivered=vi.fn();
+  const symbols=Array.from({length:26},(_,i)=>'COIN'+i+'USDT');
+  const stream=adapter.subscribe(symbols,delivered,new AbortController().signal,true);
+  try{
+    await stream.ready;
+    await vi.waitFor(()=>expect(server.clients.size).toBe(2));
+    const [a,b]=[...server.clients];
+    const trade=(id:number,age=0)=>JSON.stringify({e:'aggTrade',s:symbols[0],p:'1',q:'2',a:id,T:Date.now()-age});
+    const pair=[trade(1),JSON.stringify({e:'markPriceUpdate',E:Date.now(),s:symbols[1],p:'1'}),
+      JSON.stringify({e:'forceOrder',o:{s:symbols[1],S:'SELL',ap:'1',z:'100',T:Date.now()}})];
+    for(const frame of pair){a.send(frame);b.send(frame);}
+    await vi.waitFor(()=>expect(adapter.pairedStats!().duplicates).toBe(3));
+    expect(delivered).toHaveBeenCalledTimes(3);
+    a.send(trade(2,19717));
+    await vi.waitFor(()=>expect(adapter.pairedStats!().covered).toBe(1));
+    expect(delivered).toHaveBeenCalledTimes(3);
+    b.send(trade(2));
+    await vi.waitFor(()=>expect(delivered).toHaveBeenCalledTimes(4));
+    expect(delivered.mock.calls[3][0].tradeId).toBe('2');
+    b.send(trade(3,12269));
+    expect(await stream.done).toContain('Задержка');
+    expect(delivered).toHaveBeenCalledTimes(4);
+  }finally{stream.close();await new Promise<void>(resolve=>server.close(()=>resolve()));}
 });
 
 it('counts malformed frames, delivers subsequent trades and reconnects only on a burst',async()=>{

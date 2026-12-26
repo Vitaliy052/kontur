@@ -11,6 +11,7 @@ export type OiPeriod='5m'|'15m'|'1h'|'4h';
 export interface Adapter {
   readonly exchange:Exchange;
   readonly grouping?:{size:number;rotationMs:number};
+  pairedStats?():Record<string,number>;
   loadUniverse(signal:AbortSignal,onDiscard?:(count:number,total:number)=>void):Promise<Instrument[]>;
   loadFunding(signal:AbortSignal):Promise<Map<string,FundingQuote>>;
   loadHistory(symbol:string,before:number,limit:number,signal:AbortSignal):Promise<Bar[]>;

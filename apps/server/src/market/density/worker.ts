@@ -17,7 +17,7 @@ function reset(e:Entry,wait=0){
   e.book=undefined;e.token=undefined;e.buffer=[];e.retry=Date.now()+wait;e.lateSince=undefined;e.received=undefined;
 }
 function request(e:Entry){
-  if(e.book||e.token||!e.buffer.length||Date.now()<e.retry)return;
+  if(e.target.paused||e.book||e.token||!e.buffer.length||Date.now()<e.retry)return;
   e.token=++serial;
   send({kind:'read',symbol:e.target.symbol,token:e.token});
 }
@@ -94,8 +94,8 @@ class Channel{
       reset(e);remove.push(s);
     }
     // Stage subscriptions while the shared REST budget serves snapshot requests.
-    const pending=[...this.entries].filter(([s,e])=>this.subscribed.has(s)&&!e.book&&now-e.last<12000).length;
-    const add=[...this.entries.keys()].filter(s=>!this.subscribed.has(s)).slice(0,Math.max(0,3-pending));
+    const pending=[...this.entries].filter(([s,e])=>!e.target.paused&&this.subscribed.has(s)&&!e.book&&now-e.last<12000).length;
+    const add=[...this.entries.keys()].filter(s=>!this.entries.get(s)!.target.paused&&!this.subscribed.has(s)).slice(0,Math.max(0,3-pending));
     for(const [method,symbols] of [['UNSUBSCRIBE',remove],['SUBSCRIBE',add]] as const){
       if(symbols.length)this.ws.send(JSON.stringify({method,params:symbols.map(s=>s.toLowerCase()+'@depth'),id:++serial}));
     }
@@ -116,7 +116,7 @@ function report(){
   for(const [symbol,channel] of owners){
     const e=channel.entries.get(symbol)!;
     // Hide a silent book. The next update must still join the exact previous sequence.
-    if(!e.book?.synced||asOf-e.last>5000)continue;
+    if(e.target.paused||!e.book?.synced||asOf-e.last>5000)continue;
     ready.push(symbol);
     if(e.target.reach?.natr5m!=null)health.booksWithRange++;
     if(e.book.shallow)shallow.push(symbol);
