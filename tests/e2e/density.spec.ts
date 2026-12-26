@@ -193,5 +193,13 @@ test('Binance density board, settings, overlays and removed levels',async({page}
   await toast.click();
   await expect(board.locator('.density-main footer')).toContainText('Продажа · 102.4');
   await expect(board.locator('.density-entry[data-current=true]')).toContainText('INIT');
+  // A fourth live arrival must wait for a visible slot, not disappear.
+  levels=[0,1,2,3].map(i=>({...base,id:'batch'+i,score:80+i,price:105+i}));
+  await expect(toast).toHaveCount(3);
+  await expect(toast.first()).toContainText('108');
+  await toast.first().click();
+  await expect(toast.last()).toContainText('105');
+  levels=[];
+  await expect(toast).toHaveCount(0);
   expect(errors).toEqual([]);
 });

@@ -69,10 +69,10 @@ export function DensityProvider({config=densityDefaults,active,children,alerts}:
           if(announced.has(key))return false;
           announced.set(key,now);
           return !initial;
-        }).sort((a,b)=>a.score-b.score).slice(-3);
-        setIds(list=>[...list.filter(id=>current.has(id)),...fresh.map(l=>l.id)].slice(-3));
+        }).sort((a,b)=>b.score-a.score);
+        setIds(list=>[...list.filter(id=>current.has(id)),...fresh.map(l=>l.id)]);
         if(fresh.length&&config.arrivalSound&&now>=playingUntil&&handlers.current.sound())playingUntil=now+1000;
-        if(handlers.current.desktop)for(const row of fresh){
+        if(handlers.current.desktop)for(const row of fresh.slice(0,3)){
           const n=desktopAlert(row,r=>handlers.current.open(r));
           if(n)desktop.set(row.id,n);
         }

@@ -8,7 +8,7 @@ const minute=60000;
 type Bucket={at:number;bid:number;ask:number;trades:number;low:number;high:number};
 export class Tape{
   private seconds:Bucket[]=[];
-  private fills:Flow['fills']=[];
+  private fills=new Map<string,Flow['fills'][number]>();
   start=0;
   last=0;
   observe(t:Trade,selected:boolean){
@@ -22,7 +22,14 @@ export class Tape{
     b.low=Math.min(b.low,+t.price);b.high=Math.max(b.high,+t.price);
     b[t.buyerMaker?'bid':'ask']+=+t.quoteTurnover;
     b.trades++;
-    if(selected&&this.fills.length<20000)this.fills.push([+t.price,+t.quoteTurnover,t.buyerMaker]);
+    if(selected){
+      const key=at+'/'+(t.buyerMaker?+t.price:-t.price);
+      const fill=this.fills.get(key);
+      if(fill){
+        fill[1]+=+t.quoteTurnover;
+        fill[3]=Math.max(fill[3]!,t.eventAt);
+      }else if(this.fills.size<20000)this.fills.set(key,[+t.price,+t.quoteTurnover,t.buyerMaker,t.eventAt]);
+    }
   }
   read(now:number,minutes:number){
     const len=Math.max(1,Math.min(minutes,Math.floor((now-this.start)/minute)));
@@ -48,7 +55,11 @@ export class Tape{
     }
     return high>low&&low>0?(high-low)*100/low:0;
   }
-  take(){const fills=this.fills;this.fills=[];return fills;}
+  take(){
+    const fills=[...this.fills.values()];
+    this.fills.clear();
+    return fills;
+  }
 }
 export function activity(item:Instrument,bars:readonly Bar[],tape:Tape,now:number,c:DensityConfig){
   if(Number(item.turnover24h)<c.day||bars.length<30||bars.at(-1)!.openAt<now-125000)return;

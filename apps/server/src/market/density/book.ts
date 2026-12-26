@@ -5,15 +5,16 @@ import type {DensityCandidate,DensityConfig,DensityLevel,DensityReach,DepthHealt
 type Rows=[string,string][];
 export type Snapshot={lastUpdateId:number;bids:Rows;asks:Rows};
 export type Diff={U:number;u:number;pu:number;b:Rows;a:Rows;s:string;E:number};
-export type Flow={bid:number;ask:number;fills:[number,number,boolean][]};
+export type Flow={bid:number;ask:number;fills:[number,number,boolean,number?][]};
 export type Target={symbol:string;tick:number;flow:Flow;reach?:DensityReach};
 export type BookReport={health?:DepthHealth;ready:string[];shallow:string[];levels:DensityLevel[];hidden:HiddenDensity[];asOf:number};
 export type Command={kind:'targets';config:DensityConfig;targets:Target[]}|{kind:'snapshot';symbol:string;token:number;data?:Snapshot};
 export type Report={kind:'report';data:BookReport}|{kind:'read'|'cancel';symbol:string;token:number};
 type Side='bid'|'ask';
-type Placement={mid:number;moves:number[]};
+type Move={at:number;from:number;removedAt:number};
+type Placement={mid:number;moves:Move[]};
 type Removed=Placement&{at:number;price:number;amount:number};
-type Track=Placement&{nearSince?:number;level:DensityCandidate;high:number;low:number;traded:number;armed:boolean;lastFill:number;recoveredAt:number};
+type Track=Placement&{nearSince?:number;level:DensityCandidate;high:number;low:number;fills:{at:number;amount:number}[];armed:boolean;lastFill:number;recoveredAt:number};
 type Pull={at:number;price:number;confirmedAt:number};
 const sides=['bid','ask'] as const;
 export function median(values:number[]){
@@ -25,6 +26,12 @@ export function threshold(c:DensityConfig,flow:number,typical:number){
   return Math.max(densityMinimum,c.mode==='auto'?Math.max(c.floor,flow*c.flowSec/60):c.fixed,typical*c.multiple);
 }
 
+function priceKey(side:Side,price:number){return side==='bid'?price:-price;}
+export function resetMirror(previous:DensityConfig,next:DensityConfig){
+  return !next.makerFilter||!next.mirror||!next.mirrorMemorySec||
+    previous.mirrorTolerance!==next.mirrorTolerance||previous.sizeTolerance!==next.sizeTolerance||
+    previous.mergeTicks!==next.mergeTicks;
+}
 function apply(book:Map<number,number>,rows:Rows){
   for(const [p,q] of rows){
     const price=Number(p),qty=Number(q);
@@ -43,23 +50,26 @@ export class OrderBook{
   private tracks={bid:new Map<number,Track>(),ask:new Map<number,Track>()};
   private pulls={bid:[] as Pull[],ask:[] as Pull[]};
   private removed={bid:[] as Removed[],ask:[] as Removed[]};
-  // Keyed by the lifetime of a tracked price, never shared across snapshots.
-  private lastMirror=new Map<string,number>();
+  private lastMirror:Map<number,number>;
   private target:Target;
   private config:DensityConfig;
   synced=false;
   shallow=false;
-  constructor(snapshot:Snapshot,target:Target,config:DensityConfig){
+  constructor(snapshot:Snapshot,target:Target,config:DensityConfig,memory=new Map<number,number>()){
+    this.lastMirror=memory;
     this.target=target;this.config=config;
     if(!Number.isSafeInteger(snapshot.lastUpdateId)||!snapshot.bids.length||!snapshot.asks.length)throw Error('Empty snapshot');
     this.seq=snapshot.lastUpdateId;
     apply(this.maps.bid,snapshot.bids);apply(this.maps.ask,snapshot.asks);
     this.end={bid:+snapshot.bids.at(-1)![0],ask:+snapshot.asks.at(-1)![0]};
+    for(const key of memory.keys()){
+      const price=Math.abs(key),side=key>0?'bid':'ask';
+      const covered=side==='bid'?price>=this.end.bid:price<=this.end.ask;
+      if(covered&&(this.maps[side].get(price)??0)<densityMinimum)memory.delete(key);
+    }
   }
   update(target:Target,config:DensityConfig,now:number){
-    if(!config.makerFilter||!config.mirror||!config.mirrorMemorySec||
-        this.config.mirrorTolerance!==config.mirrorTolerance||this.config.sizeTolerance!==config.sizeTolerance||
-        this.config.mergeTicks!==config.mergeTicks)this.lastMirror.clear();
+    if(resetMirror(this.config,config))this.lastMirror.clear();
     if(this.config.holdDistance!==config.holdDistance){
       for(const side of sides)for(const t of this.tracks[side].values()){
         t.nearSince=undefined;t.level.heldSec=0;
@@ -73,14 +83,29 @@ export class OrderBook{
       }
     }
     this.target=target;this.config=config;
-    for(const [p,amount,buyerMaker] of target.flow.fills){
-      const t=this.tracks[buyerMaker?'bid':'ask'].get(p);
-      if(t){t.traded+=amount;t.lastFill=now;}
-      // A trade can arrive on the market stream shortly after a book deletion.
-      const removed=this.removed[buyerMaker?'bid':'ask'];
-      for(let i=removed.length-1;i>=0&&removed[i].at>=now-2000;i--)if(removed[i].price===p)removed.splice(i,1);
-      const pulls=this.pulls[buyerMaker?'bid':'ask'];
-      for(let i=pulls.length-1;i>=0&&pulls[i].at>=now-2000;i--)if(pulls[i].price===p)pulls.splice(i,1);
+    for(const [p,amount,buyerMaker,at=now] of target.flow.fills){
+      const side=buyerMaker?'bid':'ask';
+      const t=this.tracks[side].get(p);
+      if(t&&at>=t.level.since&&at>=now-5000){
+        t.fills=t.fills.filter(fill=>fill.at>=now-5000);
+        t.fills.push({at,amount});t.lastFill=Math.max(t.lastFill,at);
+      }
+      // A late trade can disprove a removal even after the replacement was matched.
+      const removed=this.removed[side],pulls=this.pulls[side];
+      for(const rows of [removed,pulls]){
+        for(let i=rows.length-1;i>=0&&rows[i].at>=now-2000;i--){
+          if(rows[i].price===p&&Math.abs(rows[i].at-at)<=2000)rows.splice(i,1);
+        }
+      }
+      const correct=(placement:Placement)=>{
+        for(let i=placement.moves.length-1;i>=0;i--){
+          const move=placement.moves[i];
+          if(move.removedAt<now-2000)break;
+          if(move.from===p&&Math.abs(move.removedAt-at)<=2000){placement.moves.splice(0,i+1);break;}
+        }
+      };
+      for(const active of this.tracks[side].values())if(active.moves.length)correct(active);
+      for(const old of removed)if(old.moves.length)correct(old);
     }
   }
   push(d:Diff,now:number){
@@ -89,6 +114,10 @@ export class OrderBook{
     if(this.synced?d.pu!==this.seq:d.U>this.seq)throw Error('Depth gap');
     this.seq=d.u;
     apply(this.maps.bid,d.b);apply(this.maps.ask,d.a);
+    if(this.lastMirror.size){
+      for(const [price,qty] of d.b)if(+price*+qty<densityMinimum)this.lastMirror.delete(+price);
+      for(const [price,qty] of d.a)if(+price*+qty<densityMinimum)this.lastMirror.delete(-price);
+    }
     const bid=this.ordered('bid'),ask=this.ordered('ask');
     if(!bid.length||!ask.length||bid[0]>=ask[0])throw Error('Invalid spread');
     this.synced=true;
@@ -135,23 +164,25 @@ export class OrderBook{
       const demoted=c.penaltyMin>0&&pulls.filter(p=>p.confirmedAt<=now&&Math.abs(p.price/price-1)*100<=c.pullPct).length>=c.pulls;
       const level:DensityCandidate={heldSec:old?.level.heldSec??0,moves:old?.moves.length??0,id:instrument+'/'+side+'/'+price+'/'+since,instrument,side,price,amount,since,
         distance:distance(price),ratio:amount/typical,threshold:limit,flow,refills:old?.level.refills??0,demoted,count:1};
-      const track:Track=old??{level,mid,moves:[],high:amount,low:amount,traded:0,armed:false,lastFill:0,recoveredAt:0};
+      const track:Track=old??{level,mid,moves:[],high:amount,low:amount,fills:[],armed:false,lastFill:0,recoveredAt:0};
       track.level=level;
       if(!old)added.push(track);
       if(level.distance<=c.holdDistance){
         track.nearSince??=now;
         level.heldSec=Math.max(level.heldSec,(now-track.nearSince)/1000);
       }else track.nearSince=undefined;
-      if(amount>track.high&&!track.armed){track.high=amount;track.low=amount;track.traded=0;}
+      if(amount>track.high&&!track.armed){track.high=amount;track.low=amount;track.fills=[];}
       track.low=Math.min(track.low,amount);
       if(track.high-track.low>=track.high*c.refillPct/100)track.armed=true;
       if(track.armed&&amount>=track.low+(track.high-track.low)*.8){
         // Wait for the next trade batch before ruling out a refill.
         if(!track.recoveredAt)track.recoveredAt=now;
-        const traded=track.traded>=(track.high-track.low)*.5&&track.lastFill>=track.recoveredAt-5000;
+        const recoveredAt=track.recoveredAt;
+        const volume=track.fills.reduce((sum,f)=>f.at>=recoveredAt-5000&&f.at<=recoveredAt+2000?sum+f.amount:sum,0);
+        const traded=volume>=(track.high-track.low)*.5;
         if(traded||now-track.recoveredAt>2000){
           if(traded)level.refills++;
-          track.high=track.low=amount;track.traded=0;track.armed=false;track.recoveredAt=0;
+          track.high=track.low=amount;track.fills=[];track.armed=false;track.recoveredAt=0;
         }
       }else track.recoveredAt=0;
       tracks.set(price,track);
@@ -169,7 +200,6 @@ export class OrderBook{
         pulls.push({price,at:now,confirmedAt:now+2000});
         if(pulls.length>200)pulls.shift();
       }
-      this.lastMirror.delete(t.level.id);
       tracks.delete(price);
     }
     for(const t of added){
@@ -178,7 +208,8 @@ export class OrderBook{
         if(shift*drift<=0||!similar(Math.abs(shift),Math.abs(drift),c.moveTolerance)||
           !similar(t.level.amount,old.amount,c.sizeTolerance))continue;
         // Count relocations within a rolling window at placement, even before age confirmation.
-        t.moves=[...old.moves.filter(at=>now-at<=c.moveWindowSec*1000),now].slice(-20);
+        t.moves=[...old.moves.filter(m=>now-m.at<=c.moveWindowSec*1000),
+          {at:now,from:old.price,removedAt:old.at}].slice(-20);
         t.level.moves=t.moves.length;
         removed.splice(j,1);
         break;
@@ -186,23 +217,46 @@ export class OrderBook{
     }
   }
   ranked(now:number){
-    return rankBook(this.report(now),this.config,now,this.target.reach,this.lastMirror);
+    // The leading price may change while the rest of the zone survives.
+    const members=new Map<string,number[]>(),memory=new Map<string,number>();
+    const rows=this.report(now,members);
+    for(const [key,at] of this.lastMirror)if(now-at>=this.config.mirrorMemorySec*1000)this.lastMirror.delete(key);
+    for(const [id,keys] of members)for(const key of keys){
+      const at=this.lastMirror.get(key);
+      if(at!==undefined)memory.set(id,Math.max(memory.get(id)??at,at));
+    }
+    const result=rankBook(rows,this.config,now,this.target.reach,memory);
+    for(const [id,at] of memory)if(at===now){
+      for(const key of members.get(id)!)this.lastMirror.set(key,at);
+    }
+    return result;
   }
-  report(now:number){
+  report(now:number,members?:Map<string,number[]>){
     const result:DensityCandidate[]=[];
     for(const side of sides){
-      const confirmed=[...this.tracks[side].values()].map(t=>t.level)
+      const confirmed=[...this.tracks[side].values()].map(t=>{
+        // Keep the sequence through confirmation, then expire after one quiet window.
+        if(now-t.level.since>(this.config.ageSec+this.config.moveWindowSec)*1000)t.moves=[];
+        t.level.moves=t.moves.length;
+        return t.level;
+      })
         .filter(l=>now-l.since>=this.config.ageSec*1000).sort((a,b)=>a.distance-b.distance);
       let zone:DensityCandidate|undefined;
       for(const row of confirmed){
         if(zone&&Math.abs(row.price-zone.price)<=this.target.tick*(this.config.mergeTicks+.00001)){
+          members?.get(zone.id)!.push(priceKey(side,row.price));
+          const typical=zone.amount/zone.ratio+row.amount/row.ratio;
           zone.amount+=row.amount;zone.count++;
+          zone.ratio=zone.amount/typical;
+          zone.threshold+=row.threshold;
+          zone.heldSec=Math.min(zone.heldSec,row.heldSec);
           zone.since=Math.max(zone.since,row.since);
           zone.refills+=row.refills;
           zone.moves=Math.max(zone.moves,row.moves);
           zone.demoted||=row.demoted;
         }else{
           zone={...row};result.push(zone);
+          members?.set(zone.id,[priceKey(side,row.price)]);
         }
       }
     }

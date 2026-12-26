@@ -1,11 +1,11 @@
 import {parentPort,workerData} from 'node:worker_threads';
 import {setDefaultAutoSelectFamilyAttemptTimeout} from 'node:net';
 import WebSocket from 'ws';
-import {OrderBook,type Command,type Diff,type Report,type Target} from './book.ts';
+import {OrderBook,resetMirror,type Command,type Diff,type Report,type Target} from './book.ts';
 import type {DensityConfig,DepthHealth} from '../../../../../packages/contracts/src/density.ts';
 
 setDefaultAutoSelectFamilyAttemptTimeout(1000);
-type Entry={target:Target;book?:OrderBook;buffer:Diff[];token?:number;retry:number;last:number;lateSince?:number;received?:number};
+type Entry={memory:Map<number,number>;target:Target;book?:OrderBook;buffer:Diff[];token?:number;retry:number;last:number;lateSince?:number;received?:number};
 const health:DepthHealth={open:0,groups:0,reconnects:0,gaps:0,messages:0,bytes:0,threadCpuUs:0,booksWithRange:0};
 let config:DensityConfig,serial=0;
 const send=(event:Report)=>parentPort!.postMessage(event);
@@ -129,6 +129,9 @@ function report(){
 parentPort!.on('message',(cmd:Command)=>{
   const now=Date.now();
   if(cmd.kind==='targets'){
+    if(config&&resetMirror(config,cmd.config)){
+      for(const c of channels)for(const entry of c.entries.values())entry.memory.clear();
+    }
     config=cmd.config;
     const desired=new Set(cmd.targets.map(t=>t.symbol));
     for(const [symbol,channel] of owners)if(!desired.has(symbol)){
@@ -146,7 +149,7 @@ parentPort!.on('message',(cmd:Command)=>{
       if(e){e.target=target;e.book?.update(target,config,now);continue;}
       // Fill existing slots without moving surviving books during rotation.
       const channel=[...channels].reduce((a,b)=>a.entries.size<=b.entries.size?a:b);
-      channel.entries.set(target.symbol,{target,buffer:[],last:now,retry:0});
+      channel.entries.set(target.symbol,{target,memory:new Map(),buffer:[],last:now,retry:0});
       owners.set(target.symbol,channel);
     }
     for(const c of channels){c.sync();if(!c.entries.size)channels.delete(c);}
@@ -157,7 +160,7 @@ parentPort!.on('message',(cmd:Command)=>{
   e.token=undefined;
   if(!cmd.data){issue('Нет снимка '+cmd.symbol);reset(e,10000);return;}
   try{
-    const book=new OrderBook(cmd.data,e.target,config);
+    const book=new OrderBook(cmd.data,e.target,config,e.memory);
     for(const diff of e.buffer)book.push(diff,now);
     e.book=book;e.buffer=[];
   }catch{gap(e);}

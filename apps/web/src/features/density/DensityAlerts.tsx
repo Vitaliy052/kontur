@@ -30,7 +30,7 @@ function Toast({row}:{row:DensityLevel}){
 
 export function DensityNotifications(){
   const {signals,feed}=useDensities();
-  return signals?.ids.map(id=>{
+  return signals?.ids.slice(0,3).map(id=>{
     const row=feed?.levels.find(l=>l.id===id);
     return row?<Toast key={id} row={row}/>:null;
   });

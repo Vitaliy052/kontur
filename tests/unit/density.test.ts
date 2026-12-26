@@ -53,6 +53,43 @@ describe('Binance order book',()=>{
     order.update(target,{...cfg,mirrorTolerance:10},6000);
     expect(order.ranked(6000).levels).toHaveLength(1);
   });
+  test('remembers each member of a mirrored zone when its leading price disappears',()=>{
+    const order=book(),cfg={...c,ageSec:0,flowSec:0,mergeTicks:1,minScore:0,perCoin:0};
+    order.update(target,cfg,0);
+    order.push(diff(9,[['100','2000'],['99','2000']],[['101','3900']]),1000);
+    expect(order.ranked(1000).hidden.map(l=>l.reason)).toEqual(['mirror','mirror']);
+    order.push(diff(10,[['100','1']], [['101','1']]),2000);
+    expect(order.ranked(2000).hidden).toMatchObject([{price:99,reason:'mirrorMemory',memoryLeftSec:59}]);
+    expect(order.ranked(61000).levels).toMatchObject([{price:99}]);
+  });
+  test('memory survives snapshot recovery and expires from the last real match',()=>{
+    const memory=new Map<number,number>(),cfg={...c,ageSec:0,flowSec:0,minScore:0};
+    const side=(p:number,step:number):Diff['a']=>[0,1,2,3].map(i=>[String(p+i*step),i?'1':'2800']);
+    const snapshot={lastUpdateId:9,bids:side(100,-1),asks:side(101,1)};
+    const first=new OrderBook(snapshot,target,cfg,memory);
+    first.push(diff(9),1000);
+    expect(first.ranked(1000).hidden).toHaveLength(2);
+    const recovered=new OrderBook(snapshot,target,cfg,memory);
+    recovered.push(diff(9,[],[['101','1']]),5000);
+    expect(recovered.ranked(5000).hidden).toMatchObject([{price:100,reason:'mirrorMemory',memoryLeftSec:56}]);
+    expect(recovered.ranked(61000).levels).toHaveLength(1);
+  });
+  test('a late fill invalidates an already matched relocation',()=>{
+    const order=book();
+    order.push(diff(9),100);
+    order.push(diff(10,[['100','0'],['99','2800']],[['100','1']]),3000);
+    order.update({...target,flow:{...target.flow,fills:[[100,280000,true]]}},c,4100);
+    expect(order.report(4200)[0].moves).toBe(0);
+  });
+  test('a tiny new trade cannot revive old fills to confirm a refill',()=>{
+    const order=book();order.push(diff(9),0);
+    order.update({...target,flow:{...target.flow,fills:[[100,50000,true]]}},c,3000);
+    order.push(diff(10),3100);
+    order.push(diff(11,[['100','2000']]),70000);
+    order.update({...target,flow:{...target.flow,fills:[[100,1,true]]}},c,70100);
+    order.push(diff(12,[['100','2800']]),70200);
+    expect(order.report(70200)[0].refills).toBe(0);
+  });
   test('matches replacements moving with the spread before confirmation and expires old moves',()=>{
     for(const end of [5100,45000]){
       const order=book();
@@ -63,6 +100,7 @@ describe('Binance order book',()=>{
       expect(rows[0].moves).toBe(end===5100?2:1);
       const result=rankBook(rows,{...c,minScore:0},end+30000);
       expect(result.hidden.map(l=>l.reason)).toEqual(end===5100?['following']:[]);
+      expect(order.report(end+31001)[0].moves).toBe(0);
     }
   });
   test('does not count a new amount without a change of mid-price as following',()=>{
@@ -104,7 +142,7 @@ describe('Binance order book',()=>{
   test('merges adjacent confirmed prices without crossing sides',()=>{
     const order=book();order.update(target,{...c,mergeTicks:1},0);
     order.push(diff(9,[['99','1800']]),0);
-    expect(order.report(1100)).toMatchObject([{count:2,amount:458200,price:100}]);
+    expect(order.report(1100)).toMatchObject([{count:2,amount:458200,price:100,threshold:300000}]);
   });
   test('demotes repeated near-price disappearances after allowing delayed trades',()=>{
     const order=book();
@@ -143,11 +181,13 @@ describe('Binance order book',()=>{
       const raw=JSON.stringify({e:'aggTrade',s:'INITUSDT',p:'100',q:'1',a:t,T:t,m:false});
       tape.observe(binanceTrade(raw,t+100)!,false);
     }
-    expect(broadActivity(item,undefined,tape,70001,defaults)?.symbol).toBe('INITUSDT');
-    expect(broadActivity(item,undefined,tape,70001,{...defaults,scope:'strict'})).toBeUndefined();
-    expect(broadActivity(item,undefined,tape,70001,{...defaults,minuteTrades:7})).toBeUndefined();
-    expect(broadActivity(item,undefined,tape,70001,{...defaults,minuteTurnover:601})).toBeUndefined();
-    expect(broadActivity(item,undefined,tape,100001,defaults)).toBeUndefined();
+    const relaxed={...defaults,minuteTurnover:500,minuteTrades:5};
+    expect(broadActivity(item,undefined,tape,70001,defaults)).toBeUndefined();
+    expect(broadActivity(item,undefined,tape,70001,relaxed)?.symbol).toBe('INITUSDT');
+    expect(broadActivity(item,undefined,tape,70001,{...relaxed,scope:'strict'})).toBeUndefined();
+    expect(broadActivity(item,undefined,tape,70001,{...relaxed,minuteTrades:7})).toBeUndefined();
+    expect(broadActivity(item,undefined,tape,70001,{...relaxed,minuteTurnover:601})).toBeUndefined();
+    expect(broadActivity(item,undefined,tape,100001,relaxed)).toBeUndefined();
     const available=new Set(Array.from({length:220},(_,i)=>'COIN'+i+'USDT'));
     const all=[...available],settings={...defaults,pins:[all[219]]};
     const first=rotate(all,new Map(),available,0,settings);
@@ -175,7 +215,7 @@ describe('Binance order book',()=>{
       tape.observe(binanceTrade(raw,10100)!,true);
     }
     expect(tape.read(69000,5)).toEqual({bid:400,ask:300,trades:2});
-    expect(tape.take()).toEqual([[100,400,true],[100,300,false]]);
+    expect(tape.take()).toEqual([[100,400,true,10000],[100,300,false,10000]]);
     expect(tape.take()).toEqual([]);
   });
 });
