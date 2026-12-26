@@ -373,7 +373,10 @@ export class Engine {
     const bars=state.candles.chart(this.settings.value.chartDepth);
     const signal=await this.store.commit(candidate,bars,cooldown,state.rules.panels(bars[0]?.openAt??candidate.marketAt,candidate.marketAt+1),pump);
     if(signal) {
-      await this.publishCommitted();
+      // Commit already succeeded. Maintenance resumes publication at the last
+      // delivered sequence even if the feed read or broadcast failed.
+      try {await this.publishCommitted();}
+      catch(error){console.error('Повтор публикации сохранённых сигналов',error);}
       if(receivedMono!==undefined) this.metrics.signal(candidate.instrumentId.split(':')[0] as Exchange,
         candidate.receivedAt-candidate.marketAt,performance.now()-receivedMono);
     }
@@ -382,8 +385,8 @@ export class Engine {
   private async publishCommitted() {
     const events=await this.store.feed(this.published,1000);
     for(const event of events) {
-      this.published=event.seq;
       this.output.publishSignal(event);
+      this.published=event.seq;
     }
   }
   private async transition(input:MarketObservation,state:InstrumentState,rule:RuleId,evidence:Evidence|null|undefined) {

@@ -96,6 +96,25 @@ it('sends a durable event with stable id and exact level then restores the bindi
   const restarted=new TelegramService(pool,token,{fetch:api.request});await restarted.initialize();expect(restarted.destination()).toBe('42');
   expect((await service.status()).pending).toBe(0);
 });
+it.each(['sent','cleanup'])('does not send twice after a successful delivery and a failed %s write',async step=>{
+  const {service,api,advance}=await paired();
+  await pool.query(`CREATE SEQUENCE fault;
+    CREATE FUNCTION fail_once() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+     IF nextval('fault')=1 THEN RAISE EXCEPTION 'injected'; END IF;
+     RETURN NEW;
+    END $$;
+    CREATE TRIGGER fail_once BEFORE UPDATE OF ${step==='sent'?'telegram_status ON price_alert_events':'error ON telegram_integration'}
+      FOR EACH ROW EXECUTE FUNCTION fail_once()`);
+  try{
+    const id=await event();service.notifyDelivery();
+    await expect.poll(()=>api.sends.length).toBe(1);
+    await expect.poll(async()=> (await pool.query('SELECT is_called FROM fault')).rows[0].is_called).toBe(true);
+    advance(90000);service.notifyDelivery();
+    await expect.poll(async()=>(await delivery(id)).telegram_status).toBe('sent');
+    expect(api.sends).toHaveLength(1);
+    expect((await delivery(id)).telegram_attempts).toBe(1);
+  }finally{await pool.query('DROP FUNCTION fail_once() CASCADE; DROP SEQUENCE fault');}
+});
 it('honours Telegram retry_after without allowing long polling to block delivery',async()=>{
   const {service,api,advance}=await paired();api.reply({ok:false,error_code:429,parameters:{retry_after:30}});const id=await event();
   await expect.poll(async()=>(await delivery(id)).telegram_attempts).toBe(1);

@@ -40,14 +40,14 @@ for(const rule of rules) it(`golden replay: ${rule}, exact boundary, two speeds 
       expect(persisted).toEqual(signals);
       runs.push(signals.map(stable));
       expect(runs.at(-1)).toEqual(expected[rule]);
-      engine.clearOutput();
+      await engine.drainWrites();engine.clearOutput();
       const restarted=new Engine(store,saved!,{publishBar(){},publishStatus(){},publishSignal:s=>signals.push(s)});
       try {
         await restarted.recover();await replayTrace(restarted,path,Infinity);
         expect(await store.feed(0,100)).toEqual(persisted);
         expect(signals).toHaveLength(1);
-      } finally {restarted.clearOutput();}
-    } finally {engine.clearOutput();await pool.end();}
+      } finally {await restarted.drainWrites();restarted.clearOutput();}
+    } finally {await engine.drainWrites();engine.clearOutput();await pool.end();}
   }
   expect(runs[1]).toEqual(runs[0]);
   await writeFile(join(output,rule+'.json'),JSON.stringify({synthetic:true,schemas,runs},null,2)+'\n');
@@ -80,5 +80,5 @@ it('two profile oracle: one ordered market, independent thresholds/cooldowns and
     await mkdir(output,{recursive:true});
     await writeFile(join(output,'recipients.json'),JSON.stringify({oracle:recipients,actual,
       profiles:contexts.map(c=>({name:c.name,schema:c.schema,signals:c.signals.map(stable)}))},null,2)+'\n');
-  } finally {for(const c of contexts) {c.engine.clearOutput();await c.pool.end();}}
+  } finally {for(const c of contexts) {await c.engine.drainWrites();c.engine.clearOutput();await c.pool.end();}}
 },30000);

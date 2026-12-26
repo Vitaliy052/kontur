@@ -239,7 +239,12 @@ export function createApp(options:{origin:string;ownerHash:string;secureCookie:b
         peers.set(ws,peer);
         ws.on('error',()=>ws.terminate());
         ws.on('pong',()=>{peer.alive=true;});
-        ws.on('close',()=>{ clearTimeout(peer.timer); peers.delete(ws); });
+        const chartRetries=new Set<NodeJS.Timeout>();
+        function cancelChartRetries(){
+          for(const timer of chartRetries)clearTimeout(timer);
+          chartRetries.clear();
+        }
+        ws.on('close',()=>{cancelChartRetries();clearTimeout(peer.timer);peers.delete(ws);});
         ws.on('message',raw => {
           const now=Date.now();
           if(now-peer.rate.at>=1000) peer.rate={at:now,count:0};
@@ -273,10 +278,24 @@ export function createApp(options:{origin:string;ownerHash:string;secureCookie:b
             } else if (m.generation>peer.generation) {
               peer.generation=m.generation;
               peer.charts=new Set(m.ids);
-              await Promise.all(m.ids.map(async id => {
-                const chart=await options.data!.chart(id);
-                if (m.generation===peer.generation) send(ws,{type:'chart.snapshot',chart,generation:m.generation});
-              }));
+              cancelChartRetries();
+              const generation=m.generation;
+              const current=()=>ws.readyState===WebSocket.OPEN&&peer.generation===generation;
+              async function snapshot(id:string,wait=1000):Promise<void>{
+                try{
+                  const chart=await options.data!.chart(id);
+                  if(current())send(ws,{type:'chart.snapshot',chart,generation});
+                }catch(error){
+                  if(!current())return;
+                  if(wait===1000)app.log.warn({err:error,instrumentId:id},'Повтор загрузки графика');
+                  const retry=setTimeout(()=>{
+                    chartRetries.delete(retry);
+                    if(current())void snapshot(id,Math.min(30000,wait*2));
+                  },wait);
+                  chartRetries.add(retry);
+                }
+              }
+              for(const id of m.ids)void snapshot(id);
             }
           })().catch(()=>ws.close(1011,'Subscription unavailable'));
         });

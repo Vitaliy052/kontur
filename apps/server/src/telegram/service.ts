@@ -157,9 +157,25 @@ export class TelegramService {
       }
     }
   }
+  // A positive Bot API response ends the network attempt. Until the receipt
+  // is durable the sender retries only this write, never sendMessage.
+  private receipt?:{id:string;at:number};
+  private async confirmDelivery(){
+    const receipt=this.receipt;
+    if(!receipt)return;
+    await this.pool.query(`UPDATE price_alert_events SET telegram_status='sent',telegram_sent_at=$2,telegram_error=NULL
+      WHERE id=$1 AND telegram_status='pending'`,[receipt.id,receipt.at]);
+    this.receipt=undefined;
+    this.counts=undefined;
+    this.deliveryError=undefined;
+    // Housekeeping must never block the next delivery or change its status.
+    await this.pool.query('UPDATE telegram_integration SET error=NULL WHERE singleton=true')
+      .catch(()=>{this.deliveryError='Не удалось очистить предыдущую ошибку Telegram.';});
+  }
   private async sendNext(stop:AbortSignal) {
     return this.exclusive(async()=>{
       if(stop.aborted)return;
+      if(this.receipt){await this.confirmDelivery();return true;}
       await this.pool.query(`UPDATE price_alert_events SET telegram_status='skipped',telegram_error='Подключение Telegram изменено'
         WHERE telegram_status='pending' AND (telegram_chat_id IS NULL OR telegram_chat_id IS DISTINCT FROM $1 OR telegram_generation<>$2)`,[this.chat,this.generation]);
       if(!this.chat)return;
@@ -174,19 +190,19 @@ export class TelegramService {
         const [exchange,,symbol]=String(row.instrument_id).split(':');
         const text=`${symbol} · ${exchange}\nСигнальный уровень: ${row.level}\nЦена: ${row.price} ${row.direction==='up'?'↑':'↓'}\n${new Date(Number(row.market_at)).toISOString()}\nСобытие: ${row.id}`;
         await this.api('sendMessage',{chat_id:row.telegram_chat_id,text},stop);
-        await this.pool.query("UPDATE price_alert_events SET telegram_status='sent',telegram_sent_at=$2,telegram_error=NULL WHERE id=$1",[row.id,this.now()]);
-        this.deliveryError=undefined;
-        await this.pool.query('UPDATE telegram_integration SET error=NULL WHERE singleton=true');
       }catch(error){
         const failure=error instanceof BotError?error:new BotError(0);
         const permanent=[400,401,403,404].includes(failure.code)||row.telegram_attempts>=maxAttempts;
         const next=this.now()+Math.max(failure.retryAfter*1000,Math.min(300_000,1000*2**row.telegram_attempts));
-        await this.pool.query(`UPDATE price_alert_events SET telegram_status=$2,telegram_next_at=$3,telegram_error=$4 WHERE id=$1`,
+        await this.pool.query(`UPDATE price_alert_events SET telegram_status=$2,telegram_next_at=$3,telegram_error=$4 WHERE id=$1 AND telegram_status='pending'`,
           [row.id,permanent?'failed':'pending',next,failure.message]);
         this.deliveryError=failure.message;
         await this.pool.query('UPDATE telegram_integration SET error=$1 WHERE singleton=true',[failure.message]);
+        this.counts=undefined;
+        return true;
       }
-      this.counts=undefined;
+      this.receipt={id:row.id,at:this.now()};
+      await this.confirmDelivery();
       return true;
     });
   }

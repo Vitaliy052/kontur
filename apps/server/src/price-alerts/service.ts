@@ -111,33 +111,59 @@ export class PriceAlertService {
   const lower=(value:Decimal,inclusive:boolean)=>{let l=0,r=levels.length;while(l<r){const m=(l+r)>>>1;const cmp=new Decimal(levels[m].price).cmp(value);if(cmp<0||(!inclusive&&cmp===0))l=m+1;else r=m;}return l;};
   const from=up?lower(previous.price,false):lower(price,true);
   const to=up?lower(price,false):lower(previous.price,true);
-  for(const alert of levels.slice(from,to)){
-   if(fresh.has(alert.id))continue;
-   // Snapshot the binding before asynchronous work: a same-chat rebind is a
-   // different connection, even if the cached destination has already changed.
-   const binding=alert.telegram?this.telegramDestination():null;
-   const target=typeof binding==='object'&&binding!==null?{...binding}:binding;
-   const client=await this.pool.connect().catch(error=>{this.resetBaseline([trade.instrumentId]);throw error;});
-   let event:PriceAlertEvent|undefined;
-   try {await client.query('BEGIN');const now=Date.now();
-    const fired=await client.query<AlertRow>('UPDATE price_alerts SET enabled=false,version=version+1,triggered_at=$3 WHERE id=$1 AND version=$2 AND enabled RETURNING *',[alert.id,alert.version,now]);
-    if(fired.rowCount){
-     let destination=typeof target==='string'?target:null;
-     let generation=0;
-     if(target&&typeof target==='object'){
-      // Disconnect takes this row's exclusive lock before cancelling events.
-      // Holding SHARE through COMMIT orders event insertion and cancellation.
-      const current=await client.query('SELECT chat_id,generation FROM telegram_integration WHERE singleton=true FOR SHARE');
-      const row=current.rows[0];
-      if(row?.chat_id===target.chatId&&Number(row.generation)===target.generation){destination=target.chatId;generation=target.generation;}
+  const crossed=levels.slice(from,to).filter(a=>!fresh.has(a.id));
+  if(!crossed.length)return;
+  // Freeze both the destination and event IDs before the first database wait.
+  // An ambiguous COMMIT can then be reconciled without firing an alert twice.
+  const binding=crossed.some(a=>a.telegram)?this.telegramDestination():null;
+  const target=typeof binding==='object'&&binding!==null?{...binding}:binding;
+  const batch=crossed.map(alert=>({alert,eventId:randomUUID()}));
+  const now=Date.now();
+  const persist=async()=>{
+   const client=await this.pool.connect();
+   const updates=new Map<string,PriceAlert|undefined>();
+   const events:PriceAlertEvent[]=[];
+   try {
+    await client.query('BEGIN');
+    let destination=typeof target==='string'?target:null;
+    let generation=0;
+    if(target&&typeof target==='object'){
+     const current=await client.query('SELECT chat_id,generation FROM telegram_integration WHERE singleton=true FOR SHARE');
+     const row=current.rows[0];
+     if(row?.chat_id===target.chatId&&Number(row.generation)===target.generation){destination=target.chatId;generation=target.generation;}
+    }
+    for(const {alert,eventId} of batch){
+     const fired=await client.query<AlertRow>('UPDATE price_alerts SET enabled=false,version=version+1,triggered_at=$3 WHERE id=$1 AND version=$2 AND enabled RETURNING *',[alert.id,alert.version,now]);
+     if(!fired.rowCount){
+      const latest=await client.query<AlertRow>('SELECT * FROM price_alerts WHERE id=$1',[alert.id]);
+      updates.set(alert.id,latest.rowCount?alertFrom(latest.rows[0]):undefined);
+      const prior=await client.query<EventRow>('SELECT * FROM price_alert_events WHERE id=$1',[eventId]);
+      if(prior.rowCount)events.push(eventFrom(prior.rows[0]));
+      continue;
      }
-     const saved=await client.query<EventRow>('INSERT INTO price_alert_events(id,alert_id,instrument_id,level,price,direction,market_at,created_at,telegram_chat_id,telegram_status,telegram_generation) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *',[randomUUID(),alert.id,trade.instrumentId,alert.price,trade.price,up?'up':'down',trade.eventAt,now,destination,destination?'pending':'skipped',generation]);event=eventFrom(saved.rows[0]);
+     const chat=alert.telegram?destination:null;
+     const saved=await client.query<EventRow>(`INSERT INTO price_alert_events
+      (id,alert_id,instrument_id,level,price,direction,market_at,created_at,telegram_chat_id,telegram_status,telegram_generation)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+      [eventId,alert.id,trade.instrumentId,alert.price,trade.price,up?'up':'down',trade.eventAt,now,chat,chat?'pending':'skipped',chat?generation:0]);
+     updates.set(alert.id,alertFrom(fired.rows[0]));
+     events.push(eventFrom(saved.rows[0]));
     }
     await client.query('COMMIT');
-    if(fired.rowCount)this.alerts.set(alert.id,alertFrom(fired.rows[0]));
-    else {const latest=await client.query<AlertRow>('SELECT * FROM price_alerts WHERE id=$1',[alert.id]);if(latest.rowCount)this.alerts.set(alert.id,alertFrom(latest.rows[0]));else this.alerts.delete(alert.id);this.unprimed.add(alert.id);}
-   }catch(error){await client.query('ROLLBACK');this.resetBaseline([trade.instrumentId]);throw error;}finally{client.release();}
-   this.index();if(event){this.callbacks.event?.(event);this.callbacks.change?.(alert.id);}
+    return {updates,events};
+   }catch(error){await client.query('ROLLBACK').catch(()=>{});throw error;}
+   finally{client.release();}
+  };
+  // One bounded retry while subsequent observations are still queued.
+  const result=await persist().catch(persist).catch(error=>{this.resetBaseline([trade.instrumentId]);throw error;});
+  for(const [id,updated] of result.updates){
+   if(updated)this.alerts.set(id,updated);else this.alerts.delete(id);
+   if(updated?.enabled)this.unprimed.add(id);
+  }
+  this.index();
+  for(const event of result.events){
+   this.callbacks.event?.(event);
+   this.callbacks.change?.(event.alertId);
   }
  });}
 }

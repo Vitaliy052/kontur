@@ -86,6 +86,59 @@ it('rolls back both level and event when persistence fails, then rebaselines',as
  await service.observe(trade('99',4));expect((await service.snapshot()).events).toHaveLength(1);
  }finally{await pool.end();}
 },20000);
+it('retries all levels crossed by one trade without committing a partial batch',async()=>{
+ const {pool}=await testDatabase('price_batch');
+ const delivered:string[]=[];
+ const service=new PriceAlertService(pool,{event:e=>delivered.push(e.level)});
+ try {
+  for(const price of ['100','101','102'])await service.create({instrumentId,price});
+  await service.observe(trade('99',1));
+  await pool.query(`CREATE SEQUENCE attempts;
+   CREATE FUNCTION fail_once() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+    IF NEW.level='101' THEN
+     IF nextval('attempts')=1 THEN RAISE EXCEPTION 'transient failure'; END IF;
+     IF EXISTS(SELECT FROM price_alert_events WHERE level='100' AND xmin::text<>pg_current_xact_id()::text)
+       THEN RAISE EXCEPTION 'partial commit'; END IF;
+    END IF;
+    RETURN NEW;
+   END $$;
+   CREATE TRIGGER fail_once BEFORE INSERT ON price_alert_events FOR EACH ROW EXECUTE FUNCTION fail_once()`);
+  await service.observe(trade('103',2));
+  await service.observe(trade('104',3));
+  expect(delivered).toEqual(['100','101','102']);
+  const snapshot=await service.snapshot();
+  expect(snapshot.events.map(e=>e.level)).toEqual(delivered);
+  expect(snapshot.alerts.every(a=>!a.enabled&&a.version===2)).toBe(true);
+ }finally{await pool.end();}
+});
+it('reconciles an unknown commit outcome without sending or storing duplicate crossings',async()=>{
+ const {pool}=await testDatabase('price_uncertain');
+ const delivered:string[]=[];
+ let injected=false;
+ const service=new PriceAlertService({
+  connect:async()=>{
+   const client=await pool.connect();
+   return {release:()=>client.release(),query:async(sql:string,args?:unknown[])=>{
+    const result=await client.query(sql,args);
+    if(!injected&&sql==='COMMIT'){injected=true;throw Error('lost acknowledgement');}
+    return result;
+   }};
+  },
+  query:pool.query.bind(pool),
+ } as unknown as typeof pool,{event:e=>delivered.push(e.id)});
+ try{
+  const writer=new PriceAlertService(pool);
+  for(const price of ['100','101'])await writer.create({instrumentId,price});
+  await service.recover();
+  await service.observe(trade('99',1));
+  await service.observe(trade('102',2));
+  const snapshot=await service.snapshot();
+  expect(injected).toBe(true);
+  expect(delivered).toHaveLength(2);
+  expect(snapshot.events.map(e=>e.id)).toEqual(delivered);
+  expect(snapshot.alerts.every(a=>!a.enabled)).toBe(true);
+ }finally{await pool.end();}
+});
 it('bounds active and stored levels and enforces the active limit when rearming',async()=>{
  const {pool}=await testDatabase('price_limits');const service=new PriceAlertService(pool);
  try{
