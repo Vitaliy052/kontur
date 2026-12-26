@@ -1,4 +1,5 @@
 import {api} from '../../api.ts';
+import {withTimeout} from '../../request-signal.ts';
 import {useVisibleEffect} from '../../visible-effect.ts';
 import {useCallback,useEffect,useRef,useState,useId} from 'react';
 import type {ReactNode} from 'react';
@@ -94,7 +95,7 @@ export function Listings({revision}:{revision:number}) {
   const data=current?.data;
   const load=useCallback(async(signal:AbortSignal)=>{
     try {
-      const data=await api<ListingCalendar>('listings?'+query,{signal});
+      const data=await api<ListingCalendar>('listings?'+query,{signal:withTimeout(signal,12000)});
       if(!signal.aborted) setResult({query,data});
     } catch(e) {
       if(!signal.aborted) setResult(previous=>({query,data:previous?.query===query?previous.data:undefined,

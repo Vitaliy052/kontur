@@ -13,6 +13,7 @@
 !apps/web/index.html
 !apps/web/public/
 !apps/web/public/theme-init.js
+!apps/web/public/lightweight-charts-license.txt
 !apps/web/src/
 !apps/web/src/**
 !packages/

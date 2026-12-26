@@ -2,7 +2,7 @@ import {afterEach,expect,it,vi} from 'vitest';
 import {ChartNetwork} from '../../apps/server/src/exchanges/chart-network.ts';
 import {RestClient} from '../../apps/server/src/exchanges/rest.ts';
 import {sharedNativeRequests} from '../../apps/server/src/market/chart-history.ts';
-import {missingOiWindow} from '../../apps/web/src/features/chart/use-oi-archive.ts';
+import {missingOiWindow,oiPage} from '../../apps/web/src/features/chart/use-oi-archive.ts';
 import {earlierLayerRange} from '../../apps/web/src/features/chart/use-chart-layers.ts';
 import {frameBucket,frameMs} from '../../packages/contracts/src/time.ts';
 import type {Bar} from '../../packages/contracts/src/market.ts';
@@ -57,6 +57,14 @@ it('bounds a cold 9-card grid plus visible mini charts, including duplicate read
   expect(calls).toHaveLength(15);
   expect(network.stats()).toMatchObject({active:0,queued:0});
 });
+it('pages daily OI by the exchange sample limit without skipping a boundary',()=>{
+  const step=frameMs('4h'),end=1200*step;
+  const first=oiPage('1d',0,end);
+  const second=oiPage('1d',0,first);
+  expect([first,second,oiPage('1d',0,second)]).toEqual([700*step,200*step,0]);
+  expect(oiPage('1d',0,end,true)).toBe(end-200*frameMs('5m'));
+});
+
 
 it('skips covered OI and requests only the internal gap or a short tail',()=>{
   const step=frameMs('1h'),before=step*251;

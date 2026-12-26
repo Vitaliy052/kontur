@@ -45,6 +45,8 @@ export class Engine {
   private barOutput=new Map<string,{at:number;bar:Bar;timer:NodeJS.Timeout}>();
   private output:Output;
   private operations:Promise<unknown>=Promise.resolve();
+  private instruments=new Map<string,Promise<void>>();
+  private publication=Promise.resolve();
   private barWrites=new Set<Promise<void>>();
   private pendingAlerts=0;
   private pumps=new Map<string,PumpEpisode>();
@@ -130,7 +132,7 @@ export class Engine {
     return work;
   }
   async drainWrites() {
-    await this.operations;
+    await this.pendingOperations();
     await Promise.allSettled([...this.barWrites,this.priceAlerts?.drain()]);
   }
   restoreBars(id:string,bars:Bar[],observedAt=Date.now()) {
@@ -242,21 +244,33 @@ export class Engine {
     const merged=<T extends {time:number}>(a:T[],b:T[]=[])=>[...new Map([...a,...b].map(p=>[p.time,p])).values()].sort((a,b)=>a.time-b.time);
     return {instrumentId:id,signals,oi:panels.oi,liq:frame==='3m'?merged(panels.liq,livePanels?.liq):panels.liq,gaps};
   }
+  private pendingOperations(){
+    return this.instruments.size?Promise.all([this.operations,...this.instruments.values()]):this.operations;
+  }
   private serial<T>(action:()=>Promise<T>) {
-    const result=this.operations.then(action);
+    const result=this.pendingOperations().then(action);
+    this.instruments.clear();
     this.operations=result.catch(()=>{});
     return result;
   }
   trade(trade:Trade) {return this.observe(trade);}
   observe(input:MarketObservation,deadline?:number) {
-    return this.serial(()=>{
+    const run=()=>{
       if(deadline!==undefined && Date.now()>deadline) return Promise.resolve(false as const);
       if(this.trace) {
         const {receivedMono:_receivedMono,...event}=input;
         this.trace.write({kind:'input',at:Date.now(),event});
       }
       return this.process(input).then(()=>true);
-    });
+    };
+    // Keep BTC guard changes, replay recordings and settings ordered across instruments.
+    if(this.trace||(input.kind==='trade'&&input.instrumentId.endsWith(':BTCUSDT')))return this.serial(run);
+    const id=input.instrumentId;
+    const result=(this.instruments.get(id)??this.operations).then(run);
+    const release=()=>{if(this.instruments.get(id)===tail)this.instruments.delete(id);};
+    const tail=result.then(release,release);
+    this.instruments.set(id,tail);
+    return result;
   }
   async saveSettings(expectedVersion:number,value:Settings) {
     return this.serial(async ()=>{
@@ -382,7 +396,12 @@ export class Engine {
     }
     return signal;
   }
-  private async publishCommitted() {
+  private publishCommitted() {
+    const result=this.publication.then(()=>this.publishBatch());
+    this.publication=result.catch(()=>{});
+    return result;
+  }
+  private async publishBatch() {
     const events=await this.store.feed(this.published,1000);
     for(const event of events) {
       this.output.publishSignal(event);

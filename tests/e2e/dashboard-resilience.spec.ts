@@ -45,6 +45,25 @@ const hide=(page:Page,hidden:boolean)=>page.evaluate(value=>{
   document.dispatchEvent(new Event('visibilitychange'));
 },hidden);
 
+test('a workspace conflict loads the latest version before the next change',async({page})=>{
+  await setup(page);
+  const versions:number[]=[];
+  await page.route('**/api/workspace',route=>{
+    if(route.request().method()==='GET')return route.fulfill({json:{version:2,value:{pins:[],size:4,exchanges:['binance']}}});
+    const body=route.request().postDataJSON();
+    versions.push(body.expectedVersion);
+    if(body.expectedVersion===1)return route.fulfill({status:409,json:{error:'Раскладка изменена'}});
+    return route.fulfill({json:{version:3,value:body.value}});
+  });
+  await page.goto('/');
+  const button=(name:string)=>page.getByRole('button',{name,exact:true}).first();
+  await button('2×2').click();
+  await expect(button('2×2')).toHaveAttribute('aria-pressed','true');
+  await button('3×3').click();
+  await expect(button('3×3')).toHaveAttribute('aria-pressed','true');
+  expect(versions).toEqual([1,2]);
+});
+
 test('blocked storage, keyboard selection beyond row 60 and filtering without remounting charts',async({page})=>{
   const {subscriptions,errors}=await setup(page);
   await page.addInitScript(()=>Object.defineProperty(window,'localStorage',{get(){throw new DOMException('blocked','SecurityError');}}));

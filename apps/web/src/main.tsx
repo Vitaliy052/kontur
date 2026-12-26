@@ -128,7 +128,7 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
   useEffect(()=>clearRecentCharts,[]);
   const [connection,setConnection]=useState('Подключение');
   const [error,setError]=useState('');
-  const [grid,setGrid]=useState<4|9>(9);
+  const grid=data?.workspace.value.size??9;
   const [frame,setFrame]=useState<ChartFrame>(()=>{
     const saved=storage.getItem('kontur.chartFrame');
     return chartFrames.find(frame=>frame===saved)??'3m';
@@ -211,7 +211,7 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
         setError('');
         cursor.current=snapshot.cursor;
         setData(snapshot);
-        setGrid(snapshot.workspace.value.size);
+        setPumpRevisions({});
         setRecent(snapshot.signals);
         setScreenerSignals([...snapshot.signals,...snapshot.signalAlternatives??[]].sort((a,b)=>b.seq-a.seq));
         if(browserOnly){
@@ -275,7 +275,9 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
               const status=snapshot.sources[exchange];
               if(status&&status.at>(sources[exchange]?.at??-1)) sources[exchange]=status;
             }
-            return {...old,sources};
+            return {...old,sources,
+              workspace:snapshot.workspace.version>old.workspace.version?snapshot.workspace:old.workspace,
+              settings:snapshot.settings.version>old.settings.version?snapshot.settings:old.settings};
           });
         }).catch(()=>{});
       };
@@ -340,7 +342,14 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
             break;
           }
           case 'pump.updated':
-            setPumpRevisions(old=>({...old,[message.id]:(old[message.id]??0)+1}));
+            setPumpRevisions(old=>{
+              const next={...old};
+              delete next[message.id];
+              next[message.id]=(old[message.id]??0)+1;
+              const keys=Object.keys(next);
+              if(keys.length>1000)delete next[keys[0]];
+              return next;
+            });
             break;
           case 'resync.required':
             resync=true;
@@ -386,9 +395,15 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
       const workspace=await api<Bootstrap['workspace']>('workspace',mutation(csrf,'PUT',{
         expectedVersion:data.workspace.version,value:{...data.workspace.value,...update},
       }));
-      setData(prev=>prev&&({...prev,workspace}));
+      setData(prev=>prev&&workspace.version>prev.workspace.version?{...prev,workspace}:prev);
       return workspace;
-    }catch(e){setError((e as Error).message);}
+    }catch(e){
+      setError((e as Error).message);
+      if(e instanceof Error&&'status' in e&&e.status===409){
+        const latest=await api<Bootstrap['workspace']>('workspace',{signal:AbortSignal.timeout(8000)}).catch(()=>undefined);
+        if(latest)setData(prev=>prev&&latest.version>prev.workspace.version?{...prev,workspace:latest}:prev);
+      }
+    }
   }
   function pin(id:string) {
     void saveWorkspace({pins:pins.includes(id)?pins.filter(x=>x!==id):[...pins,id]});
@@ -483,7 +498,7 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
         </button>
         <div className="segment" role="group" aria-label="Сетка">
           {([4,9] as const).map(size=><button key={size} aria-pressed={grid===size}
-            onClick={()=>void saveWorkspace({size}).then(next=>{if(next)setGrid(size);})}>{size===4?'2×2':'3×3'}</button>)}</div>
+            onClick={()=>void saveWorkspace({size})}>{size===4?'2×2':'3×3'}</button>)}</div>
         </div>
       </div>}
       {error&&<p className="error" role="alert">{error}</p>}

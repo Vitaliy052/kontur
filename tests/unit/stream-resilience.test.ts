@@ -39,6 +39,27 @@ function fixture(){
   return {engine,adapter,stop,store,connections,items,mark};
 }
 
+it('allows independent instruments to progress while keeping order across maintenance',async()=>{
+  const {engine,items,store}=fixture();
+  const gate=Promise.withResolvers<void>(),other=Promise.withResolvers<void>();
+  const order:string[]=[];
+  const [a,b]=items.map(item=>item.id);
+  const process=vi.spyOn(engine as unknown as {process:(v:MarketObservation)=>Promise<void>},'process');
+  process.mockImplementation(async v=>{
+    order.push(String(v.eventAt));
+    if(v.eventAt===1)await gate.promise;
+    if(v.eventAt===3)other.resolve();
+  });
+  store.savePanels.mockImplementation(async()=>{order.push('save');});
+  const mark=(instrumentId:string,eventAt:number)=>engine.observe({kind:'mark',price:'1',instrumentId,eventAt,receivedAt:eventAt});
+  const done=Promise.all([mark(a,1),mark(a,2),mark(b,3),engine.maintenance(4,false),mark(b,5)]);
+  await other.promise;
+  expect(order).toEqual(['1','3']);
+  gate.resolve();
+  await done;
+  expect(order).toEqual(['1','3','2','save','5']);
+});
+
 it('spreads high turnover Binance contracts across bounded groups and keeps memberships on re-ranking',async()=>{
   vi.useFakeTimers();
   const {engine,adapter,stop,items}=fixture();

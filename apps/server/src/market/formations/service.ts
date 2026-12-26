@@ -1,5 +1,5 @@
 import type {Bar,Instrument,Trade,Exchange} from '../../../../../packages/contracts/src/market.ts';
-import {swing,trendDefaults,type Formation,type FormationList,type Trend,type TrendLeg} from '../../../../../packages/contracts/src/formations.ts';
+import {passesLineFilters,swing,trendDefaults,type LineFilters,type Formation,type FormationList,type Trend,type TrendLeg} from '../../../../../packages/contracts/src/formations.ts';
 import type {NativeChartSource} from '../chart-history.ts';
 import {advanceDetector,newDetector} from './detector.ts';
 import {Minutes} from './minutes.ts';
@@ -124,8 +124,10 @@ export class FormationService {
   // At most one background history read, independently of the number of open browsers.
   async tick(now:number){
     if(this.loading||this.local())return;
-    const s=[...this.streams.values()].find(x=>!x.loaded&&now>=x.retry&&
-      x.minutes.current?.openAt===Math.floor(now/minute)*minute&&x.minutes.current.openAt>=x.start&&now-x.minutes.current.openAt>=3000);
+    const streams=[...this.streams.values()];
+    const due=(x:Stream)=>!x.loaded&&now>=x.retry&&
+      x.minutes.current?.openAt===Math.floor(now/minute)*minute&&x.minutes.current.openAt>=x.start&&now-x.minutes.current.openAt>=3000;
+    const s=streams.find(x=>!x.retry&&due(x))??streams.find(due);
     if(!s)return;
     const before=s.minutes.current!.openAt;
     this.loading=true;
@@ -141,10 +143,15 @@ export class FormationService {
         tail.push(bar);
       }
       if(!tail.length)throw Error('Missing latest closed minute');
+      s.loaded=tail.length===depth;
+      s.retry=s.loaded?0:now+120000;
+      s.failed=false;
+      // Short histories may be listings or temporary gaps. Keep live sightings on retries.
+      if(s.restoredThrough&&tail.length<=s.history.length)return;
+      if(!s.restoredThrough)s.sightings=new TrendSightings();
       s.history=tail.reverse();
-      s.restoredThrough=before;s.dirty=true;s.failed=false;s.loaded=true;
+      s.restoredThrough=before;s.dirty=true;
       s.processedThrough=before-minute;
-      s.sightings=new TrendSightings();
       this.enqueue(s);
       await this.drain();
       if(this.streams.get(s.id)===s&&s.trend&&!this.local()){
@@ -163,7 +170,7 @@ export class FormationService {
     const s=this.streams.get(id);
     return s?.minutes.current?[...s.history,s.minutes.current]:undefined;
   }
-  list(now:number,filters=trendDefaults):FormationList{
+  list(now:number,filters=trendDefaults,lines?:LineFilters):FormationList{
     const counts=()=>({total:0,ready:0,stale:0,failed:0,illiquid:0});
     const coverage={binance:counts(),bybit:counts()};
     const items:Formation[]=[];
@@ -205,6 +212,7 @@ export class FormationService {
           distance,price,linePrice,waves:shape.waves,compression,version:profile.version,
           crossing:direction(line)*(price-linePrice)<0,restored:track.sent===stage&&track.stageAt!<=s.restoredThrough,
           turnover24h,turnover15:series.turnover15};
+        if(lines&&!passesLineFilters(item,lines))continue;
         const key=stage+line.side,prior=best.get(key);
         if(!prior||(item.score??0)>(prior.score??0)||item.score===prior.score&&distance<prior.distance)best.set(key,item);
       }

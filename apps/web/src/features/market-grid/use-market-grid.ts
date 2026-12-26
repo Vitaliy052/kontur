@@ -1,5 +1,6 @@
 import {exchanges,exchangeNames} from '../../../../../packages/contracts/src/exchanges.ts';
 import {useVisibleEffect} from '../../visible-effect.ts';
+import {withTimeout} from '../../request-signal.ts';
 import {storage} from '../../storage.ts';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import type {Exchange,WatchlistRow} from '../../../../../packages/contracts/src/market.ts';
@@ -75,7 +76,7 @@ export function useMarketGrid(active:boolean,venue:Venue,initialDepth:number,rai
           const shown=active&&(scope==='all'||exchange===scope);
           const priority=shown?visible.current.filter(id=>id.startsWith(exchange+':')).join(','):'';
           const params=new URLSearchParams({exchange,priority,natr:shown&&scan?'market':'visible'});
-          const rows=await api<WatchlistRow[]>('watchlist?'+params,{signal:controller.signal});
+          const rows=await api<WatchlistRow[]>('watchlist?'+params,{signal:withTimeout(controller.signal,12000)});
           if(!controller.signal.aborted) publish(exchange,rows);
         }catch{
           if(!controller.signal.aborted) setSnapshots(prev=>({...prev,[exchange]:{...prev[exchange],failed:true}}));

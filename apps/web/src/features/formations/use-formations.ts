@@ -1,11 +1,13 @@
 import {useEffect,useState} from 'react';
 import type {Bar} from '../../../../../packages/contracts/src/market.ts';
-import type {FormationList,TrendFilters} from '../../../../../packages/contracts/src/formations.ts';
+import type {FormationList,TrendFilters,LineFilters} from '../../../../../packages/contracts/src/formations.ts';
 import {useVisibleEffect} from '../../visible-effect.ts';
 import {api} from '../../api.ts';
+import {withTimeout} from '../../request-signal.ts';
 
-export function useFormations(active:boolean,{day,quarter,move,surge}:TrendFilters){
-  const query=new URLSearchParams({day:String(day),quarter:String(quarter),move:String(move),surge:surge?'1':'0'}).toString();
+export function useFormations(active:boolean,{day,quarter,move,surge,min,max,distance,contacts,score}:TrendFilters&LineFilters){
+  const query=new URLSearchParams({day:String(day),quarter:String(quarter),move:String(move),surge:surge?'1':'0',
+    min:String(min),max:String(max),distance:String(distance),contacts:String(contacts),score:String(score)}).toString();
   const [list,setList]=useState<FormationList&{query:string}>();
   const [error,setError]=useState(false);
   useVisibleEffect(()=>{
@@ -14,7 +16,7 @@ export function useFormations(active:boolean,{day,quarter,move,surge}:TrendFilte
     let timer:number;
     async function refresh(){
       try{
-        const data=await api<FormationList>('formations?'+query,{signal:AbortSignal.any([controller.signal,AbortSignal.timeout(8000)])});
+        const data=await api<FormationList>('formations?'+query,{signal:withTimeout(controller.signal,8000)});
         if(controller.signal.aborted)return;
         setList(old=>{
           const order=new Map(old?.items.map((item,i)=>[item.id,i]));
@@ -47,18 +49,20 @@ export function useFormationBars(active:boolean,ids:string){
         const params=new URLSearchParams({ids});
         if(tail)params.set('tail','1');
         const result=await api<{bars:Windows}>('formations/bars?'+params,
-          {signal:AbortSignal.any([controller.signal,AbortSignal.timeout(8000)])});
+          {signal:withTimeout(controller.signal,8000)});
         if(controller.signal.aborted)return;
         const next:Windows={};
         for(const id of ids.split(',')){
           const data=result.bars[id],old=cache?.[id];
-          if(!data?.length)throw Error('Missing candles');
-          if(tail&&old){
-            if(data[0].openAt>old.at(-1)!.openAt+60000)throw Error('Missing minute');
+          if(!data?.length)continue;
+          if(tail){
+            if(!old||data[0].openAt>old.at(-1)!.openAt+60000)continue;
             next[id]=old.filter(b=>b.openAt<data[0].openAt).concat(data).slice(-541);
           }else next[id]=data;
         }
-        cache=next;cycles++;setBars(next);setFailed(false);
+        const incomplete=Object.keys(next).length!==ids.split(',').length;
+        cache=incomplete?undefined:next;
+        cycles++;setBars(next);setFailed(incomplete);
       }catch{cache=undefined;if(!controller.signal.aborted)setFailed(true);}
       if(!controller.signal.aborted)timer=window.setTimeout(refresh,3000);
     }

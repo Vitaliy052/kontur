@@ -17,6 +17,11 @@ export type Formation=Snapshot&{linePrice:number;price:number;crossing:boolean;t
 export const minTrendMove=3;
 export const trendDefaults={move:minTrendMove,day:swing.minTurnoverDay,quarter:swing.minTurnover15,surge:true};
 export type TrendFilters=typeof trendDefaults;
+export type LineFilters={min:number;max:number;distance:number;score:number;contacts:number};
+export function passesLineFilters(item:Formation,f:LineFilters){
+  return item.age>=f.min&&item.age<=f.max&&item.distance<=f.distance&&
+    (item.stage==='approach'||item.contacts.length>=f.contacts&&(item.score??0)>=f.score);
+}
 export type TrendReading={move:number;turnover24h:number|null;turnover15:number};
 export function surgeMatch(item:TrendReading,f:TrendFilters){
   const day=item.turnover24h;

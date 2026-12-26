@@ -41,6 +41,22 @@ it('hydrates once, updates approach to confirmed, hides stale data and isolates 
   service.drop(id);
   expect(service.bars(id)).toBeUndefined();
 });
+it('retries an incomplete but contiguous tail without losing live candles',async()=>{
+  const load=vi.fn(async()=>history).mockResolvedValueOnce(history.slice(72,78));
+  const service=new FormationService(load);
+  service.start(id,78*minute);
+  service.observe(trade(78));
+  await service.tick(78*minute+4000);
+  expect(service.closedMinutes(id)).toHaveLength(6);
+  service.observe(trade(79));
+  await service.tick(79*minute+4000);
+  expect(load).toHaveBeenCalledTimes(1);
+  service.observe(trade(80));
+  await service.tick(80*minute+4000);
+  expect(load).toHaveBeenCalledTimes(2);
+  expect(service.closedMinutes(id)).toHaveLength(80);
+  expect(service.bars(id)?.at(-1)?.openAt).toBe(80*minute);
+});
 it('waits out a partial first minute, discards broken lines and retries a failed backfill',async()=>{
   const load=vi.fn(async()=>history.slice(0,78)).mockRejectedValueOnce(Error('timeout'));
   const service=new FormationService(load);

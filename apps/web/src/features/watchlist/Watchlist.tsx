@@ -143,7 +143,7 @@ export function Watchlist({selected,onSelect,charts,onOpen,initialDepth,feed}:{
         // viewport, then scan the exchange even if a visible symbol has no history.
         const scan=market&&hasRows&&(!missingVisible.current||visibleBatches>=3);
         const params=new URLSearchParams({exchange,priority:hasRows?priority.current.join(','):'',natr:scan?'market':'visible'});
-        const rows=await api<WatchlistRow[]>('watchlist?'+params,{signal:controller.signal});
+        const rows=await api<WatchlistRow[]>('watchlist?'+params,{signal:withTimeout(controller.signal,12000)});
         if(hasRows)visibleBatches++;
         if(!controller.signal.aborted) {publish(exchange,rows);setError('');}
       }catch(error){

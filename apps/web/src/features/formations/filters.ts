@@ -1,6 +1,6 @@
 import {useSyncExternalStore} from 'react';
 import {z} from 'zod';
-import {minTrendMove,passesTrendFilters,swing,trendDefaults,type Formation,type Trend} from '../../../../../packages/contracts/src/formations.ts';
+import {minTrendMove,passesLineFilters,passesTrendFilters,swing,trendDefaults,type Formation,type Trend} from '../../../../../packages/contracts/src/formations.ts';
 import {storage} from '../../storage.ts';
 
 const schema=z.object({
@@ -37,6 +37,5 @@ export function matchesTrend(item:Trend,f:Filters){
 }
 export function matches(item:Formation,f:Filters){
   return venueMatches(item,f)&&item.turnover15>=f.quarter&&(item.turnover24h??0)>=f.day&&(f.side==='all'||item.line.side===f.side)
-    &&item.age>=f.min&&item.age<=f.max&&item.distance<=f.distance
-    &&(item.stage==='approach'||item.contacts.length>=f.contacts&&(item.score??0)>=f.score);
+    &&passesLineFilters(item,f);
 }

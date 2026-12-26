@@ -63,6 +63,7 @@ export function createApp(options:{origin:string;ownerHash:string;secureCookie:b
     },
   });
   app.setErrorHandler<Error & {statusCode?:number;code?:string}>((error,request,reply)=>{
+    if(reply.raw.destroyed&&error.name==='AbortError')return;
     if(error.code==='FST_STATIC_FORBIDDEN_PATH') return reply.callNotFound();
     const status=error?.statusCode;
     if(status && Number.isInteger(status) && status>=400 && status<500) {
@@ -211,7 +212,10 @@ export function createApp(options:{origin:string;ownerHash:string;secureCookie:b
       if(mode&&(archive!=='1'||!data.chartArchive||mode==='mini'&&(frame!=='5m'||!limit||limit>68||before||at)))
         return reply.code(400).send({error:'Некорректный режим загрузки'});
       if(archive==='1'&&data.chartArchive) {
-        return whileConnected(reply,signal=>data.chartArchive!(instrumentId,before,limit,{frame,at,panels:panels==='1',...(mode?{mode}:{}),...(days===undefined?{}:{days}),signal}));
+        // Browsers can hold the second identical GET until the first is cancelled.
+        // Give that reader time to join the same historical exchange request.
+        return whileConnected(reply,signal=>data.chartArchive!(instrumentId,before,limit,{frame,at,panels:panels==='1',
+          ...(mode?{mode}:{}),...(days===undefined?{}:{days}),signal}),before===undefined?0:200);
       }
       if(frame!=='3m'||at!==undefined||days!==undefined||(limit??0)>500) return reply.code(400).send({error:'Выбери архивный режим для этого запроса'});
       return data.chart(instrumentId,before,limit);

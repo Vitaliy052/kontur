@@ -71,7 +71,11 @@ export function fetchRecentChart(id:string,frame:ChartFrame,at?:number,panels=tr
   const work=fetchChartArchive(id,undefined,controller.signal,frame,at,depth,panels,days).then(chart=>{
     controller.signal.throwIfAborted();
     if(chart.instrumentId&&chart.instrumentId!==id)throw Error('Получена история другого инструмента');
-    rememberChart(id,frame,at,panels,depth,days,chart,started);
+    // Slow requests can finish with a freshly generated snapshot. Only trust
+    // server timestamps inside this request's actual lifetime.
+    const asOf=chart.history?.asOf;
+    const loadedAt=asOf!==undefined&&asOf>=started&&asOf<=Date.now()?asOf:started;
+    rememberChart(id,frame,at,panels,depth,days,chart,loadedAt);
     return chart;
   }).finally(()=>{if(pending.get(key)?.controller===controller)pending.delete(key);});
   const entry={work,controller,readers:0};

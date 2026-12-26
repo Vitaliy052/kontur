@@ -4,6 +4,7 @@ import type {Chart,ChartMode,ChartOiPoint,LiqPoint,Signal} from '../../../../../
 import {frameBucket,frameMs} from '../../../../../packages/contracts/src/time.ts';
 import type {ChartFrame} from '../../../../../packages/contracts/src/time.ts';
 import {api} from '../../api.ts';
+import {withTimeout} from '../../request-signal.ts';
 import {preferChartBar} from '../../../../../packages/contracts/src/chart-bars.ts';
 
 export function chartArchiveDays(frame:ChartFrame,depth:number) {
@@ -17,8 +18,9 @@ export function fetchChartArchive(id:string,before?:number,signal?:AbortSignal,f
   if(at!==undefined) params.set('at',String(at));
   if(!panels) params.set('panels','0');
   if(days!==undefined) params.set('days',String(days));
-  return api<Chart>('chart?'+params,{signal}).then(chart=>{
-    signal?.throwIfAborted();
+  const deadline=signal?withTimeout(signal,30000):AbortSignal.timeout(30000);
+  return api<Chart>('chart?'+params,{signal:deadline}).then(chart=>{
+    deadline.throwIfAborted();
     if(chart.instrumentId!==id)throw Error('Получена история другого инструмента');
     return chart;
   });

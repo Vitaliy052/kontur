@@ -5,6 +5,24 @@ import {clearRecentCharts,fetchRecentChart,readRecentChart,recentChartDepth} fro
 
 vi.mock('../../apps/web/src/features/chart/chart-data.ts',()=>({fetchChartArchive:vi.fn()}));
 
+it('reuses a newly generated snapshot after a slow read within the same candle',async()=>{
+  const id='binance:usdt-perp:WAITUSDT';
+  vi.useFakeTimers();
+  try{
+    vi.setSystemTime(60000);
+    const gate=Promise.withResolvers<Chart>();
+    vi.mocked(fetchChartArchive).mockReturnValueOnce(gate.promise);
+    const pending=fetchRecentChart(id,'1m');
+    vi.setSystemTime(63000);
+    gate.resolve({instrumentId:id,bars:[{openAt:60000}],history:{asOf:62999}} as Chart);
+    const result=await pending;
+    expect(await fetchRecentChart(id,'1m')).toBe(result);
+    expect(fetchChartArchive).toHaveBeenCalledTimes(1);
+    vi.setSystemTime(65000);
+    expect(readRecentChart(id,'1m',undefined,true,2000)).toBeUndefined();
+  }finally{vi.useRealTimers();vi.mocked(fetchChartArchive).mockReset();}
+});
+
 it('reuses the requested depth on daily charts and never serves a narrow window as a wider one',async()=>{
   const id='bybit:usdt-perp:DAYUSDT';
   const chart={instrumentId:id,bars:[{openAt:0}],history:{nextBefore:null}} as Chart;

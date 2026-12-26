@@ -9,6 +9,7 @@ COPY packages/contracts/package.json packages/contracts/package.json
 FROM base AS build
 RUN pnpm install --frozen-lockfile
 COPY apps/web/ apps/web/
+COPY apps/server/src/ apps/server/src/
 COPY packages/ packages/
 COPY tsconfig.json ./
 RUN pnpm build
