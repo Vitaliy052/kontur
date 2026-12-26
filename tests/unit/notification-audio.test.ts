@@ -5,12 +5,14 @@ it('honours silence and scales amplitude independently of the selected tone',()=
   const ramp=vi.fn(),start=vi.fn();
   const node=()=>({connect:()=>({connect(){}}),disconnect(){}});
   const context={currentTime:0,destination:{},createOscillator:()=>({...node(),frequency:{value:0},start,stop(){}}),
-    createGain:()=>({...node(),gain:{setValueAtTime(){},exponentialRampToValueAtTime:ramp}})} as unknown as AudioContext;
-  expect(playTone(context,'bell',0)).toBe(0);
+    createGain:()=>({...node(),gain:{setValueAtTime(){},linearRampToValueAtTime:ramp}})} as unknown as AudioContext;
+  for(const volume of [0,-1,NaN,Infinity])expect(playTone(context,'bell',volume)).toBe(0);
   expect(start).not.toHaveBeenCalled();
-  expect(playTone(context,'bell',.25)).toBeGreaterThan(0);
-  expect(ramp.mock.calls.some(([amplitude])=>amplitude===.0375)).toBe(true);
-  ramp.mockClear();playTone(context,'deepBell',1);
-  expect(ramp.mock.calls.filter(([value])=>value>.0001).every(([value])=>value===.15)).toBe(true);
+  for(const volume of [.01,.25,.5,.75,1,1.5]){
+    ramp.mockClear();
+    expect(playTone(context,'double',volume)).toBeGreaterThan(0);
+    expect(Math.max(...ramp.mock.calls.map(([value])=>value))).toBeCloseTo(.96*Math.min(1,volume)**2.4,8);
+    expect(ramp.mock.calls.at(-1)?.[0]).toBe(0);
+  }
   expect(Object.keys(notificationSounds)).toEqual(expect.arrayContaining(['double','bell','single','rising','chimes','falling','glass','deepBell','wood','pulse']));
 });

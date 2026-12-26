@@ -13,24 +13,33 @@ export const notificationSounds={
 export type NotificationSound=keyof typeof notificationSounds;
 
 export function playTone(context:AudioContext,sound:NotificationSound,volume:number):number {
-  const amplitude=Number.isFinite(volume)?Math.max(0,Math.min(1,volume)):0;
-  if(!amplitude)return 0;
+  // Keep the bottom of the slider quiet, but allow almost full scale at 100%.
+  const peak=Number.isFinite(volume) ? .96*Math.max(0,Math.min(1,volume))**2.4 : 0;
+  if(!peak)return 0;
   const {wave,notes}=notificationSounds[sound];
   const base=context.currentTime+.01;
-  let durationMs=0;
-  for(const [frequency,offset,duration] of notes){
-    const start=base+offset,end=start+duration;
-    durationMs=Math.max(durationMs,(offset+duration)*1000+10);
+  const voices=notes.map(([frequency,start,duration])=>({
+    frequency,start,attack:start+.006,release:start+duration*.55,end:start+duration,
+  }));
+  // Interpolate between shared breakpoints so overlapping notes divide the
+  // available headroom and the last ringing note regains its full volume.
+  const times=[...new Set(voices.flatMap(v=>[v.start,v.attack,v.release,v.end]))].sort((a,b)=>a-b);
+  const mix=times.map(time=>{
+    const weights=voices.map(v=>Math.max(0,Math.min(1,
+      (time-v.start)/(v.attack-v.start),(v.end-time)/(v.end-v.release))));
+    const scale=peak/Math.max(1,weights.reduce((sum,w)=>sum+w,0));
+    return {time,levels:weights.map(w=>w*scale)};
+  });
+  for(const [index,{frequency,start,end}] of voices.entries()){
     const oscillator=context.createOscillator(),gain=context.createGain();
     oscillator.type=wave;oscillator.frequency.value=frequency;
-    gain.gain.setValueAtTime(.0001,start);
-    // At most three overlapping notes per tone: two alert groups stay below
-    // unity even at full volume, while being 2.5x louder than the old envelope.
-    gain.gain.exponentialRampToValueAtTime(Math.max(.0001,.15*amplitude),start+.012);
-    gain.gain.exponentialRampToValueAtTime(.0001,end);
+    gain.gain.setValueAtTime(0,base+start);
+    for(const {time,levels} of mix){
+      if(time>start&&time<=end)gain.gain.linearRampToValueAtTime(levels[index],base+time);
+    }
     oscillator.connect(gain).connect(context.destination);
     oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};
-    oscillator.start(start);oscillator.stop(end);
+    oscillator.start(base+start);oscillator.stop(base+end);
   }
-  return durationMs;
+  return times.at(-1)!*1000+10;
 }
