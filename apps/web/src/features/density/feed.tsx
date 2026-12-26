@@ -100,9 +100,9 @@ export function DensityProvider({config=densityDefaults,active,children,alerts}:
     }
     let lastGood:DensityFeed|undefined;
     let paused=false,receivedAt=0;
-    function unavailable(message:string){
-      failures++;
-      setSnapshot({error:message,lastGood:lastGood&&performance.now()-receivedAt<15000?lastGood:undefined});
+    function pauseSignals(message?:string,reconnecting?:DensityFeed){
+      failures=message?failures+1:0;
+      setSnapshot({error:message,feed:reconnecting,lastGood:lastGood&&performance.now()-receivedAt<15000?lastGood:undefined});
       setIds([]);
       for(const n of desktop.values())n.close();
       desktop.clear();
@@ -116,7 +116,13 @@ export function DensityProvider({config=densityDefaults,active,children,alerts}:
         const feed=await api<DensityFeed|null>('densities',{signal:withTimeout(controller.signal,4500)});
         if(controller.signal.aborted)return;
         if(!feed||!Array.isArray(feed.levels)){
-          unavailable('Сервер доступен, но модуль плотностей не вернул данные. Повторяю запрос…');
+          pauseSignals('Сервер доступен, но модуль плотностей не вернул данные. Повторяю запрос…');
+          return;
+        }
+        if(feed.state==='reconnecting'){
+          // The server can respond while the worker is rebuilding all books.
+          // Never promote the previous list to live levels or forget already seen alerts.
+          pauseSignals(undefined,{...feed,levels:[],hidden:[]});
           return;
         }
         failures=0;
@@ -128,7 +134,7 @@ export function DensityProvider({config=densityDefaults,active,children,alerts}:
       }catch(error){
         if(controller.signal.aborted)return;
         const status=error instanceof Error&&'status' in error?error.status:undefined;
-        unavailable(status?'Ошибка загрузки плотностей (HTTP '+status+'). Повторяю запрос…':
+        pauseSignals(status?'Ошибка загрузки плотностей (HTTP '+status+'). Повторяю запрос…':
           'Сервер Скринера не ответил. Восстанавливаю связь…');
       }finally{
         const delay=failures?Math.min(3000,500*2**Math.min(failures-1,3)):

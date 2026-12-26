@@ -1,9 +1,29 @@
-import {it,expect} from 'vitest';
+import {it,expect,vi} from 'vitest';
+import {binanceTrade} from '../../apps/server/src/exchanges/binance/normalize.ts';
 import {MarketMetrics} from '../../apps/server/src/ops/metrics.ts';
 import {DensityService} from '../../apps/server/src/market/density/service.ts';
 import {densityDefaults} from '../../packages/contracts/src/density.ts';
 import {profile} from '../../packages/contracts/src/profile.ts';
 import type {Instrument} from '../../packages/contracts/src/market.ts';
+
+it('fills free slots as soon as the next tapes mature, then respects the rotation period',()=>{
+  const service=new DensityService({rest:'http://localhost',url:'ws://localhost',native:async()=>[],minutes:()=>[]});
+  vi.spyOn(service as unknown as {launch():void},'launch').mockImplementation(()=>{});
+  const settings={...profile,density:{...densityDefaults,limit:2,minuteTrades:1,minuteTurnover:0,rotationSec:60}};
+  const symbols=['AAAUSDT','BBBUSDT','CCCUSDT'];
+  const now=100000;
+  const trade=(s:string,T:number)=>service.observe(binanceTrade(JSON.stringify({e:'aggTrade',s,p:'100',q:'100',a:T,T,m:false}),T)!);
+  service.catalogue(symbols.map(symbol=>({symbol,id:'binance:usdt-perp:'+symbol,turnover24h:'10000000'} as Instrument)),now);
+  try{
+    symbols.forEach((s,i)=>{trade(s,now-60000+i*9000);trade(s,now-2000);});
+    service.tick(settings,now);
+    expect(service.list(now).selected).toEqual(['AAAUSDT']);
+    service.tick(settings,now+10000);
+    expect(service.list(now+10000).selected).toEqual(['AAAUSDT','BBBUSDT']);
+    service.tick(settings,now+20000);
+    expect(service.list(now+20000).checked).toBe(2);
+  }finally{service.close();}
+});
 
 it('does not hide queued work when a different channel drains',()=>{
  const m=new MarketMetrics(), a={}, b={};

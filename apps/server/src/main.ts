@@ -17,6 +17,7 @@ import {registerOwnerRoutes} from './api/owner.ts';
 import {registerWatchlistRoutes} from './api/watchlist.ts';
 import {registerVataga} from './api/vataga.ts';
 import {DensityService} from './market/density/service.ts';
+import {startMarketSample} from './ops/market-sample.ts';
 import {FormationService} from './market/formations/service.ts';
 import {registerFormationRoutes} from './api/formations.ts';
 import {bybitAdapter,bybitTransport} from './exchanges/bybit/adapter.ts';
@@ -148,6 +149,9 @@ const webRoot=fileURLToPath(new URL('../../web/dist/',import.meta.url));
 await access(webRoot);
 await registerStatic(app,webRoot);
 await app.listen({host,port});
+if(local&&mode==='live'&&process.env.KONTUR_SAMPLE_MINUTES){
+  startMarketSample(engine,Number(process.env.KONTUR_SAMPLE_MINUTES),stop.signal);
+}
 app.log.warn({event:'started',mode,port},'Контур запущен');
 if(mode==='live') listings.start();
 const telegramWork=mode==='live'?telegram.start(stop.signal):Promise.resolve();

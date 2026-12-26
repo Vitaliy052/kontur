@@ -70,9 +70,12 @@ export function DensityBoard({charts,initialDepth,onSelect,onOpen,onSettings,onM
   return <section className="density" aria-label="Плотности Binance">
     <div className="density-tools obs-tools">
       <strong>Binance</strong>
-      <span role="status">{feed?'Стаканы '+feed.ready.length+' / '+feed.selected.length+' · Отбор '+feed.checked+' / '+feed.total:'—'}</span>
+      <span role="status" data-tooltip={feed?'Свежие стаканы из настроенного лимита · проверено '+feed.checked+' из '+feed.total+
+        ' · прошли отбор '+feed.ranked+(feed.health&&config.adaptiveDistance?' · с NATR '+feed.health.booksWithRange:''):undefined}>
+        {feed?'Стаканы '+feed.ready.length+' / '+config.limit+' · Выбрано '+feed.selected.length:'—'}
+      </span>
       {feed?.catalogueStale&&<span role="status">Каталог устарел · отбор приостановлен</span>}
-      {feed?.state==='partial'&&<span role="status">Частичный охват · в очереди {feed.pending??0}</span>}
+      {feed&&feed.selected.length>feed.ready.length&&<span role="status">Ожидают данных · {feed.selected.length-feed.ready.length}</span>}
       {feed?.health&&<span data-tooltip={'Переподключений · '+feed.health.reconnects+' · Восстановлений подписок · '+(feed.health.resubscriptions??0)+' · Разрывов последовательности · '+feed.health.gaps+
         (feed.health.lastIssue?' · Последнее событие · '+feed.health.lastIssue:'')}>Потоки {feed.health.open}/{feed.health.groups}</span>}
       {config.scope==='wide'&&feed&&<span data-tooltip="Строгий отбор проходит по обороту и NATR. Остальные места занимают активные по сделкам монеты.">In Play · {feed.priority??0}</span>}
@@ -104,7 +107,7 @@ export function DensityBoard({charts,initialDepth,onSelect,onOpen,onSettings,onM
               <b className="density-score" data-tooltip={breakdown(l)}>{l.score}</b>
             </button></div>)}
           {!rows.length&&<p className="density-empty">{empty}</p>}
-          {error&&lastGood&&lastGood.levels.length>0&&<section aria-label="Последние данные" className="density-empty">
+          {lastGood&&lastGood.levels.some(matches)&&<section aria-label="Последние данные" className="density-empty">
             <strong>Данные на {new Date(lastGood.asOf).toLocaleTimeString('ru-RU')} · сигналы приостановлены</strong>
             {lastGood.levels.filter(matches).map(l=><div key={l.id}>{symbol(l.instrument)} · {l.side==='bid'?'Покупка':'Продажа'} · {l.price} · {fmt(l.amount)}</div>)}
           </section>}

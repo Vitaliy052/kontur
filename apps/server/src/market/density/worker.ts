@@ -109,6 +109,7 @@ const channels=new Set<Channel>();
 const capacity=25;
 function report(){
   const asOf=Date.now(),ready:string[]=[],shallow:string[]=[],levels=[],hidden=[];
+  const withoutMaker:string[]|undefined=asOf<workerData.sampleUntil?[]:undefined;
   health.groups=channels.size;
   health.open=[...channels].filter(c=>c.ws?.readyState===WebSocket.OPEN).length;
   health.booksWithRange=0;
@@ -119,12 +120,12 @@ function report(){
     ready.push(symbol);
     if(e.target.reach?.natr5m!=null)health.booksWithRange++;
     if(e.book.shallow)shallow.push(symbol);
-    const ranked=e.book.ranked(asOf);
+    const ranked=e.book.ranked(asOf,withoutMaker);
     levels.push(...ranked.levels);hidden.push(...ranked.hidden);
   }
   const cpu=process.threadCpuUsage();
   health.threadCpuUs=cpu.user+cpu.system;
-  send({kind:'report',data:{asOf,ready,shallow,levels,hidden,health}});
+  send({kind:'report',data:{asOf,ready,shallow,levels,hidden,health,withoutMaker}});
 }
 parentPort!.on('message',(cmd:Command)=>{
   const now=Date.now();

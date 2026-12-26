@@ -37,6 +37,21 @@ describe('Binance order book',()=>{
     order.update(target,c,5200);
     expect(order.report(5200)[0].heldSec).toBe(0);
   });
+  test('compares the maker filter on identical data without changing live memory or the per-coin cap',()=>{
+    const order=book(),cfg={...c,ageSec:0,flowSec:0,minScore:0,perCoin:1};
+    order.update(target,cfg,1000);
+    order.push(diff(9),1000);
+    const control:string[]=[];
+    const ranked=order.ranked(1000,control);
+    expect(ranked.levels).toHaveLength(0);
+    expect(control).toEqual([ranked.hidden[0].id]);
+    order.push(diff(10,[],[['101','1']]),2000);
+    expect(order.ranked(2000).hidden).toMatchObject([{reason:'mirrorMemory',memoryLeftSec:59}]);
+    order.update(target,{...cfg,minScore:100},3000);
+    const strict:string[]=[];
+    order.ranked(3000,strict);
+    expect(strict).toEqual([]);
+  });
   test('retains the surviving side, but a replacement on the same price starts clean',()=>{
     const order=book(),cfg={...c,ageSec:0,flowSec:0,minScore:0,perCoin:0};
     order.update(target,cfg,1000);

@@ -20,7 +20,7 @@ test('Binance density board, settings, overlays and removed levels',async({page}
     count:1,refills:0,since:now-900000,distance:1.4,id:'sell'};
   let levels=[base,{...base,id:'buy',score:85,side:'bid',price:99.1,distance:.9,amount:215000,refills:2}];
   let far=[{...base,id:'sky',instrument:'binance:usdt-perp:SKYAIUSDT',price:102.3,distance:1.2,reach:{maxDistance:.25,rangePct:.2,natr5m:.3},reason:'distance'}];
-  let remembered=false,failure=0;
+  let remembered=false,failure=0,reconnecting=false;
   let settings={version:1,value:profile,effectiveAt:now};
   const workspace={version:1,value:{pins:[instrument],size:9,exchanges:['binance','bybit']}};
   await page.routeWebSocket('**/ws',socket=>socket.onMessage(raw=>{
@@ -42,7 +42,7 @@ test('Binance density board, settings, overlays and removed levels',async({page}
         low:(v-.3).toFixed(3),close:(v+Math.cos(i)*.15).toFixed(3),turnover:'12000',revision:0,quality:'complete',final:true};
     });
     const data:Record<string,unknown>={session:{csrf:'test'},settings,workspace,bootstrap:{settings,workspace,signals:[],sources:{},cursor:0},
-      densities:{state:'live',asOf:Date.now(),total:35,checked:34,ready:['INITUSDT'],selected:['INITUSDT'],levels,hidden:[{...base,id:'mirrored',price:102,reason:remembered?'mirrorMemory':'mirror',memoryLeftSec:42},...far],shallow:[],missingPins:[]},
+      densities:{state:reconnecting?'reconnecting':'live',asOf:Date.now(),total:35,checked:34,ranked:1,ready:reconnecting?[]:['INITUSDT'],selected:['INITUSDT'],levels,hidden:[{...base,id:'mirrored',price:102,reason:remembered?'mirrorMemory':'mirror',memoryLeftSec:42},...far],shallow:[],missingPins:[]},
       chart:{bars,instrumentId:url.searchParams.get('instrumentId')??instrument,signals:[],oi:[],liq:[],tickSize:'0.001',history:{nextBefore:null,asOf:now}}};
     return route.fulfill({json:data[url.pathname.slice(5)]??[]});
   });
@@ -53,10 +53,21 @@ test('Binance density board, settings, overlays and removed levels',async({page}
   await expect(badge).toHaveText('2');
   await expect(toast).toHaveCount(0);
   const board=page.locator('.density'),surface=board.locator('.chart-surface');
+  await expect(board).toContainText('Стаканы 1 / 150 · Выбрано 1');
   await expect(surface).toHaveAttribute('data-density-count','2');
   await expect(board.locator('.density-main footer')).toContainText('Покупка');
   await expect(board.locator('.density-score').first()).toHaveText('85');
   await board.getByText('Скрыто фильтрами · 2').click();
+  reconnecting=true;
+  await expect(board).toContainText('Синхронизирую стаканы Binance');
+  await expect(board).toContainText('Стаканы 0 / 150 · Выбрано 1');
+  await expect(board).toContainText('Ожидают данных · 1');
+  await expect(board.getByLabel('Последние данные')).toContainText('сигналы приостановлены');
+  await expect(badge).toHaveCount(0);
+  await expect(surface).not.toHaveAttribute('data-density-count','2');
+  reconnecting=false;
+  await expect(badge).toHaveText('2');
+  await expect(toast).toHaveCount(0);
   await expect(board.locator('.density-hidden')).toContainText('Зеркальная пара');
   remembered=true;
   await expect(board.locator('.density-hidden')).toContainText('Память ММ · 42 с');

@@ -59,8 +59,13 @@ export class DensityService{
     if(this.selected.delete(id.split(':')[2]))this.next=0;
   }
   private post(command:Command){this.worker?.postMessage(command);}
+  sampleUntil=0;
+  sampleControl(asOf:number){
+    if(this.incoming.asOf!==asOf)return;
+    return this.incoming.withoutMaker?.filter(id=>this.selected.has(id.split('/')[0].split(':')[2]));
+  }
   private launch(){
-    const worker=this.worker=new Worker(new URL('./worker.ts',import.meta.url),{workerData:{url:this.options.url},execArgv:[]});
+    const worker=this.worker=new Worker(new URL('./worker.ts',import.meta.url),{workerData:{url:this.options.url,sampleUntil:this.sampleUntil},execArgv:[]});
     worker.on('message',(event:Report)=>{
       if(worker!==this.worker)return;
       if(event.kind==='report')this.incoming=event.data;
@@ -126,10 +131,12 @@ export class DensityService{
   }
   private pick(now:number,c:DensityConfig){
     const ranked=[],extra=[],available=new Set<string>();
+    let warming=false;
     this.checked=0;
     for(const item of this.instruments.values()){
       const tape=this.tapes.get(item.id);
-      if(!tape||now-tape.last>30000||now-tape.start<60000)continue;
+      if(!tape||now-tape.last>30000)continue;
+      if(now-tape.start<60000){warming=true;continue;}
       available.add(item.symbol);
       const bars=this.options.minutes?.(item.id)??this.fallback.get(item.id);
       const latest=bars?.at(-1)?.openAt;
@@ -148,7 +155,10 @@ export class DensityService{
     this.ranked=ranked.length+extra.length;
     const order=[...ranked.sort((a,b)=>b.score-a.score),...extra.sort((a,b)=>b.score-a.score)];
     this.selected=rotate(order.map(i=>i.symbol),this.selected,available,now,c,c.scope==='wide'?this.priority:0);
-    this.next=now+(this.selected.size?c.rotationSec:Math.min(10,c.rotationSec))*1000;
+    // The first handful of instruments can mature seconds before the rest.
+    // Fill empty slots during warm-up without accelerating a full roster's rotation.
+    const fill=!this.selected.size||(warming&&this.selected.size<c.limit);
+    this.next=now+(fill?Math.min(10,c.rotationSec):c.rotationSec)*1000;
   }
   private volatility(id:string,now:number){
     const before=Math.floor(now/300000)*300000;

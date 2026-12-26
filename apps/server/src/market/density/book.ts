@@ -7,7 +7,7 @@ export type Snapshot={lastUpdateId:number;bids:Rows;asks:Rows};
 export type Diff={U:number;u:number;pu:number;b:Rows;a:Rows;s:string;E:number};
 export type Flow={bid:number;ask:number;fills:[number,number,boolean,number?][]};
 export type Target={symbol:string;tick:number;flow:Flow;reach?:DensityReach};
-export type BookReport={health?:DepthHealth;ready:string[];shallow:string[];levels:DensityLevel[];hidden:HiddenDensity[];asOf:number};
+export type BookReport={withoutMaker?:string[];health?:DepthHealth;ready:string[];shallow:string[];levels:DensityLevel[];hidden:HiddenDensity[];asOf:number};
 export type Command={kind:'targets';config:DensityConfig;targets:Target[]}|{kind:'snapshot';symbol:string;token:number;data?:Snapshot};
 export type Report={kind:'report';data:BookReport}|{kind:'read'|'cancel';symbol:string;token:number};
 type Side='bid'|'ask';
@@ -216,7 +216,7 @@ export class OrderBook{
       }
     }
   }
-  ranked(now:number){
+  ranked(now:number,withoutMaker?:string[]){
     // The leading price may change while the rest of the zone survives.
     const members=new Map<string,number[]>(),memory=new Map<string,number>();
     const rows=this.report(now,members);
@@ -226,6 +226,11 @@ export class OrderBook{
       if(at!==undefined)memory.set(id,Math.max(memory.get(id)??at,at));
     }
     const result=rankBook(rows,this.config,now,this.target.reach,memory);
+    if(withoutMaker&&rows.length){
+      // Use the very same candidates and per-coin cap, with independent pattern memory.
+      const control=rankBook(rows,{...this.config,makerFilter:false},now,this.target.reach);
+      for(const row of control.levels)withoutMaker.push(row.id);
+    }
     for(const [id,at] of memory)if(at===now){
       for(const key of members.get(id)!)this.lastMirror.set(key,at);
     }

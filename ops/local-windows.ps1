@@ -41,10 +41,23 @@ function Get-LocalApp {
     return $null
 }
 
-function Test-LocalHealth {
+function Get-LocalHealth {
     try {
-        return (Invoke-RestMethod -Uri ($origin + '/health') -TimeoutSec 2).status -eq 'ok'
-    } catch { return $false }
+        $result = Invoke-RestMethod -Uri ($origin + '/health') -TimeoutSec 2
+        if ($result.status -eq 'ok') { return 'ready' }
+    } catch {
+        # A reachable server returns 503 during exchange warm-up or a database interruption.
+        $response = $_.Exception.PSObject.Properties['Response']
+        if ($response -and $response.Value -and [int]$response.Value.StatusCode -eq 503) { return 'waiting' }
+    }
+    return 'unreachable'
+}
+
+function Write-LocalStatus([string]$Health) {
+    if ($Health -eq 'ready') { Write-Output "Контур запущен. $origin" }
+    elseif ($Health -eq 'waiting') { Write-Output "Сервер отвечает. База или рыночные данные пока недоступны. $origin" }
+    elseif (Get-LocalApp) { Write-Output 'Процесс работает, сервер пока не отвечает.' }
+    else { Write-Output 'Контур не запущен.' }
 }
 
 function Test-LocalDatabase {
@@ -59,7 +72,7 @@ function Test-LocalDatabase {
 Push-Location $root
 try {
     if ($Action -eq 'Status') {
-        Write-Output ("Контур: {0}" -f $(if (Test-LocalHealth) { $origin } else { 'не запущен' }))
+        Write-LocalStatus (Get-LocalHealth)
         return
     }
 
@@ -87,10 +100,11 @@ try {
 
     if (Get-LocalApp) {
         if ($Action -eq 'Migrate') { throw 'Перед миграцией останови локальный скринер.' }
-        if (Test-LocalHealth) { Write-Output "Контур уже работает. $origin"; return }
+        $health = Get-LocalHealth
+        if ($health -ne 'unreachable') { Write-LocalStatus $health; return }
         throw 'Процесс «Контур» запущен, но /health не отвечает. См. .pg/kontur-app.err.log.'
     }
-    if (Test-LocalHealth) { throw "Адрес $origin уже занят другим экземпляром." }
+    if ((Get-LocalHealth) -ne 'unreachable') { throw "Адрес $origin уже занят другим экземпляром." }
     if ($Action -eq 'Start' -and -not (Test-Path -LiteralPath 'apps/web/dist/index.html')) { throw 'Собери интерфейс командой pnpm build.' }
 
     if (-not (Test-Path -LiteralPath $envFile)) {
@@ -184,10 +198,12 @@ try {
     }
     $app = Start-Process @appStart
     @{id=$app.Id; started=$app.StartTime.ToUniversalTime().Ticks.ToString()} | ConvertTo-Json -Compress | Set-Content -LiteralPath $appMarker -Encoding utf8
-    for ($attempt = 0; $attempt -lt 25; $attempt++) {
+    $startupDeadline = [DateTime]::UtcNow.AddSeconds(60)
+    while ([DateTime]::UtcNow -lt $startupDeadline) {
         if ($app.HasExited) { throw 'Контур завершился при запуске. См. .pg/kontur-app.err.log.' }
-        if (Test-LocalHealth) {
-            Write-Output "Контур запущен. $origin"
+        $health = Get-LocalHealth
+        if ($health -ne 'unreachable') {
+            Write-LocalStatus $health
             return
         }
         Start-Sleep -Milliseconds 300
