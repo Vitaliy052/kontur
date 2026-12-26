@@ -35,16 +35,21 @@ export class MarketMetrics {
     d.processing[i]=processing;
     d.signals++;
   }
-  queue(exchange:Exchange,depth:number,age:number) {
-    const d=this.delays[exchange];
-    d.queue=depth;
-    d.age=Math.max(0,age);
-    d.peak=Math.max(depth,d.peak);
+  private queues={binance:new Map<object,{depth:number;since:number}>(),bybit:new Map<object,{depth:number;since:number}>()};
+  queue(exchange:Exchange,depth:number,age:number,group:object=this) {
+    const d=this.delays[exchange],groups=this.queues[exchange];
+    const previous=groups.get(group);
+    d.queue+=depth-(previous?.depth??0);
+    if(depth)groups.set(group,{depth,since:Date.now()-Math.max(0,age)});
+    else groups.delete(group);
+    d.peak=Math.max(d.queue,d.peak);
   }
   snapshot() {
     const exchange=(key:Exchange)=>{
       const d=this.delays[key];
       const loss=this.losses[key];
+      const now=Date.now();
+      d.age=Math.max(0,...Array.from(this.queues[key].values(),q=>now-q.since));
       return {signals:d.signals,exchangeToServerMs:summary(d.market),serverProcessingMs:summary(d.processing),
         badFrames:loss.badFrames,dedupOverflows:loss.dedupOverflows,droppedPanels:{...loss.droppedPanels},
         queue:{depth:d.queue,peak:d.peak,ageMs:d.age,dropped:loss.dropped}};

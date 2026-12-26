@@ -13,7 +13,12 @@ import {settingsSchema,workspaceSchema} from '../../../../packages/contracts/src
 const expectedVersion=z.number().int().positive();
 const idParam=z.object({id:z.uuid()});
 export function registerOwnerRoutes(app:FastifyInstance,store:Store,engine:Engine,instrumentMetrics?:(id:string,signal:AbortSignal)=>Promise<InstrumentMetrics>) {
-  app.get('/api/ops',async()=>({sources:engine.sources,settingsVersion:engine.settings.version,...engine.metrics.snapshot()}));
+  app.get('/api/ops',async()=>{
+    const feed=engine.density?.list(Date.now());
+    const density=feed&&{state:feed.state,asOf:feed.asOf,selected:feed.selected.length,ready:feed.ready.length,
+      pending:feed.pending,catalogueStale:feed.catalogueStale,health:feed.health};
+    return {sources:engine.sources,settingsVersion:engine.settings.version,density,...engine.metrics.snapshot()};
+  });
   app.get('/api/settings',async()=>engine.settings);
   app.put('/api/settings',async (request,reply)=>{
     const body=z.object({expectedVersion,value:settingsSchema}).safeParse(request.body);

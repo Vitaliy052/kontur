@@ -245,7 +245,7 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
       pumping=(async ()=>{
         while(queue.length&&!signal.aborted) {
           const now=Date.now();
-          engine.metrics.queue(exchange,buffered+queue.length,now-queue[0].receivedAt);
+          engine.metrics.queue(exchange,buffered+queue.length,now-queue[0].receivedAt,group);
           let stale=0;
           while(stale<queue.length && now-queue[stale].receivedAt>maxLag) discard(queue[stale++]);
           if(stale) queue.splice(0,stale);
@@ -270,7 +270,7 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
           }
         }
         if(lost.size) await recordLoss();
-        engine.metrics.queue(exchange,buffered+queue.length,0);
+        engine.metrics.queue(exchange,buffered+queue.length,0,group);
       })().catch(error=>{failure=String(error);controller.abort();}).finally(()=>{
         pumping=undefined;
         if(queue.length) schedule();
@@ -477,6 +477,7 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
         update('recovering',failure);
       }
       await pumping;
+      engine.metrics.queue(exchange,0,0,group);
       await Promise.allSettled([polling,warmingOi,repair,warmRetry,replacement]);
       const at=Date.now();
       if(stream) {

@@ -69,3 +69,51 @@ test('a disconnect invalidates only its own books and preserves confirmed levels
     server.close();
   }
 },12000);
+
+test('recovers one delayed symbol while neighbouring updates remain fresh',async()=>{
+  const server=new WebSocketServer({host:'127.0.0.1',port:0});
+  await once(server,'listening');
+  const address=server.address();
+  if(!address||typeof address==='string')throw Error('Missing local address');
+  const counts=new Map<string,number>(),timers:NodeJS.Timeout[]=[];
+  server.on('connection',ws=>{
+    const active=new Set<string>();
+    const seq=new Map<string,number>();
+    ws.on('message',raw=>{
+      const {method,params}=JSON.parse(raw.toString());
+      for(const param of params){
+        const s=param.split('@')[0].toUpperCase();
+        if(method==='UNSUBSCRIBE'){active.delete(s);continue;}
+        active.add(s);counts.set(s,(counts.get(s)??0)+1);seq.set(s,0);
+      }
+    });
+    timers.push(setInterval(()=>{
+      for(const s of active){
+        if(ws.readyState!==ws.OPEN)continue;
+        const u=(seq.get(s)??0)+1;seq.set(s,u);
+        const delayed=s==='AAAUSDT'&&counts.get(s)===1;
+        ws.send(JSON.stringify({data:{s,E:Date.now()-(delayed?6500:0),U:u,u,pu:u-1,b:[],a:[]}}));
+      }
+    },150));
+  });
+  const targets=['AAAUSDT','BBBUSDT'].map(symbol=>({symbol,tick:1,flow:{bid:0,ask:0,fills:[]}}));
+  const rows=(ask:boolean)=>Array.from({length:11},(_,i):[string,string]=>[String(ask?101+i:100-i),'1']);
+  const worker=new Worker(new URL('../../apps/server/src/market/density/worker.ts',import.meta.url),
+    {workerData:{url:'ws://127.0.0.1:'+address.port},execArgv:[]});
+  try{
+    await new Promise<void>((resolve,reject)=>{
+      worker.on('error',reject);
+      worker.on('message',(event:Report)=>{
+        if(event.kind==='read')worker.postMessage({...event,kind:'snapshot',data:{lastUpdateId:1,bids:rows(false),asks:rows(true)}});
+        if(event.kind==='report'&&event.data.ready.length===2)resolve();
+      });
+      worker.postMessage({kind:'targets',targets,config:densityDefaults});
+    });
+    expect(counts.get('AAAUSDT')).toBe(2);expect(counts.get('BBBUSDT')).toBe(1);
+  }finally{
+    await worker.terminate();
+    timers.forEach(clearInterval);
+    for(const ws of server.clients)ws.terminate();
+    server.close();
+  }
+},16000);

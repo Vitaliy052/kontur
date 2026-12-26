@@ -244,6 +244,8 @@ test('socket reconnect delay grows across short connections, even when session c
   await page.waitForTimeout(150);
   await page.clock.fastForward(1500);
   await expect.poll(()=>sockets.length).toBe(2);
+  await expect(page.getByText('Синхронизация',{exact:true})).toBeVisible();
+  await sockets[1].send(JSON.stringify({type:'feed.ready',cursor:0}));
   await expect(page.getByText('В эфире')).toBeVisible();
   await sockets[1].close();
   await expect(page.getByText('Связь прервана')).toBeVisible();

@@ -31,6 +31,7 @@ test('only interrupted instruments use REST candles until a newer WebSocket trad
     socket=ws;
     ws.onMessage(raw=>{
       const message=JSON.parse(String(raw));
+      if(message.type==='feed.subscribe')ws.send(JSON.stringify({type:'feed.ready',cursor:0}));
       if(message.type!=='chart.subscribe') return;
       generation=message.generation;
       for(const id of message.ids) ws.send(JSON.stringify({type:'chart.snapshot',generation,

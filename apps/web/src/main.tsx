@@ -263,7 +263,7 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
       ws.onopen=()=>{
         if(stopped||socket.current!==ws)return;
         stopRecovery=whileVisible(recoverPrices);
-        setConnection('В эфире');
+        setConnection('Синхронизация');
         setOnline(x=>x+1);
         ws.send(JSON.stringify({type:'feed.subscribe',afterSeq:cursor.current}));
         if(refreshSources) void api<Bootstrap>('bootstrap',{signal:AbortSignal.timeout(5000)}).then(snapshot=>{
@@ -298,6 +298,7 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
             else priceChanged=true;
             break;
           case 'feed.ready':
+            setConnection('В эфире');
             readyAt??=Date.now();
             feedReady=true;
             break;

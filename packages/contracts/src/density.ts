@@ -67,11 +67,11 @@ export type HiddenDensity=Pick<DensityLevel,'id'|'instrument'|'price'|'side'|'am
   memoryLeftSec?:number;
   reason:'mirror'|'mirrorMemory'|'ladder'|'following'|'score'|'limit'|'distance';
 };
-export type DepthHealth={open:number;groups:number;reconnects:number;gaps:number;lastIssue?:string;lastIssueAt?:number;
+export type DepthHealth={resubscriptions?:number;open:number;groups:number;reconnects:number;gaps:number;lastIssue?:string;lastIssueAt?:number;
   threadCpuUs:number;bytes:number;messages:number;booksWithRange:number};
 export type DensityFeed={
   health?:DepthHealth;
-  asOf:number;state:'off'|'local'|'warming'|'live'|'reconnecting'|'empty';
+  asOf:number;catalogueStale?:boolean;pending?:number;state:'off'|'local'|'warming'|'live'|'partial'|'reconnecting'|'empty';
   total:number;checked:number;ranked:number;priority:number;selected:string[];ready:string[];shallow:string[];
   missingPins:string[];levels:DensityLevel[];hidden:HiddenDensity[];
 };

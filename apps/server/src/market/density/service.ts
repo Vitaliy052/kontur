@@ -25,7 +25,8 @@ export class DensityService{
   private abort=new AbortController();
   private incoming=empty();
   private pending=new Map<string,number>();
-  private reading=false;
+  private reading=new Map<string,AbortController>();
+  private historyRetry=new Map<string,number>();
   private next=0;
   private retry=0;
   private ranked=0;
@@ -54,7 +55,7 @@ export class DensityService{
     tape.observe(t,this.selected.has(symbol));
   }
   reset(id:string){
-    this.tapes.delete(id);this.fallback.delete(id);
+    this.tapes.delete(id);this.fallback.delete(id);this.historyRetry.delete(id);
     if(this.selected.delete(id.split(':')[2]))this.next=0;
   }
   private post(command:Command){this.worker?.postMessage(command);}
@@ -63,8 +64,11 @@ export class DensityService{
     worker.on('message',(event:Report)=>{
       if(worker!==this.worker)return;
       if(event.kind==='report')this.incoming=event.data;
-      else if(event.kind==='read')this.pending.set(event.symbol,event.token);
-      else if(this.pending.get(event.symbol)===event.token)this.pending.delete(event.symbol);
+      else if(event.kind==='read'){
+        this.pending.set(event.symbol,event.token);
+        this.snapshot();
+      }else if(this.pending.get(event.symbol)===event.token)this.pending.delete(event.symbol);
+      else this.reading.get(event.symbol+'/'+event.token)?.abort();
     });
     worker.on('error',error=>console.error('Поток стаканов Binance',error.message));
     worker.on('exit',()=>{
@@ -75,39 +79,50 @@ export class DensityService{
   close(){
     const w=this.worker;this.worker=undefined;
     this.abort.abort();this.abort=new AbortController();
-    this.pending.clear();this.incoming=empty();this.selected.clear();this.next=0;
+    this.reading.clear();this.pending.clear();this.incoming=empty();this.selected.clear();this.next=0;
     if(w)void w.terminate();
   }
-  private async snapshot(){
-    if(this.reading)return;
-    const first=this.pending.entries().next().value;
-    if(!first)return;
-    const [symbol,token]=first;
-    this.pending.delete(symbol);
-    if(!this.selected.has(symbol))return;
-    this.reading=true;
-    const signal=this.abort.signal;
+  private snapshot(){
+    // RestClient still paces outbound requests against the shared host budget.
+    while(this.reading.size<3&&this.pending.size){
+      const [symbol,token]=this.pending.entries().next().value!;
+      this.pending.delete(symbol);
+      if(this.selected.has(symbol))void this.readSnapshot(symbol,token);
+    }
+  }
+  private async readSnapshot(symbol:string,token:number){
+    const key=symbol+'/'+token;
+    const controller=new AbortController();
+    this.reading.set(key,controller);
+    const signal=AbortSignal.any([this.abort.signal,controller.signal]);
     try{
       const depth=this.config.depth;
       const data=await this.rest.get<Snapshot>('/fapi/v1/depth?symbol='+encodeURIComponent(symbol)+'&limit='+depth,
         depth===100?5:depth===500?10:20,AbortSignal.any([signal,AbortSignal.timeout(24000)]),{background:true});
       if(!signal.aborted)this.post({kind:'snapshot',symbol,token,data});
     }catch{if(!signal.aborted)this.post({kind:'snapshot',symbol,token});}
-    finally{this.reading=false;if(!signal.aborted)void this.snapshot();}
+    finally{
+      if(this.reading.get(key)===controller){
+        this.reading.delete(key);
+        this.snapshot();
+      }
+    }
   }
   // With formations disabled, use the same shared history cache and the same background budget.
   private backfill(now:number){
     if(this.loading||this.options.minutes)return;
     const before=Math.floor(now/60000)*60000;
-    const item=[...this.instruments.values()].filter(i=>Number(i.turnover24h)>=this.config.day&&
+    const item=[...this.instruments.values()].filter(i=>now>=(this.historyRetry.get(i.id)??0)&&Number(i.turnover24h)>=this.config.day&&
       (this.fallback.get(i.id)?.at(-1)?.openAt??0)<before-60000)
       .sort((a,b)=>(this.fallback.get(a.id)?.at(-1)?.openAt??0)-(this.fallback.get(b.id)?.at(-1)?.openAt??0))[0];
     if(!item)return;
     this.loading=true;
     const signal=this.abort.signal;
-    void this.options.native(item.id,before,485,'1m',signal,{background:true}).then(bars=>{
-      if(!signal.aborted)this.fallback.set(item.id,bars);
-    }).catch(()=>{}).finally(()=>{this.loading=false;});
+    void this.options.native(item.id,before,485,'1m',AbortSignal.any([signal,AbortSignal.timeout(20000)]),{background:true}).then(bars=>{
+      if(signal.aborted)return;
+      if(!bars.length||bars.at(-1)!.openAt<before-60000)throw Error('Missing latest minute');
+      this.fallback.set(item.id,bars);this.historyRetry.delete(item.id);
+    }).catch(()=>{if(!signal.aborted)this.historyRetry.set(item.id,now+60000);}).finally(()=>{this.loading=false;});
   }
   private pick(now:number,c:DensityConfig){
     const ranked=[],extra=[],available=new Set<string>();
@@ -154,18 +169,19 @@ export class DensityService{
       }
       this.config=c;
     }
-    if(!settings.exchanges.includes('binance')||!c.enabled||this.options.network?.signal.aborted||now-this.catalogAt>900000){
+    if(!settings.exchanges.includes('binance')||!c.enabled||this.options.network?.signal.aborted||!this.catalogAt){
       this.state=!c.enabled||!settings.exchanges.includes('binance')?'off':this.options.network?.signal.aborted?'local':'warming';
       if(this.worker||this.loading)this.close();
       this.tapes.clear();this.checked=0;this.ranked=0;this.priority=0;
       return;
     }
     this.backfill(now);
-    if(now>=this.next)this.pick(now,c);
+    // Freeze selection during catalogue outages while existing streams remain fresh.
+    if(now>=this.next&&now-this.catalogAt<=900000)this.pick(now,c);
     const targets:Target[]=[];
     for(const symbol of this.selected.keys()){
       const i=this.instruments.get(symbol),tape=i&&this.tapes.get(i.id);
-      if(!i||!tape||now-tape.last>30000){this.selected.delete(symbol);continue;}
+      if(!i||!tape||now-tape.last>30000){this.selected.delete(symbol);this.next=Math.min(this.next,now+1000);continue;}
       const {bid,ask}=tape.read(now,c.flowMinutes);
       const reach=c.adaptiveDistance?distanceLimit(c,this.volatility(i.id,now),tape.rangePct(now,c.rangeMinutes)):undefined;
       targets.push({symbol,reach,tick:Number(i.tickSize),flow:{bid,ask,fills:tape.take()}});
@@ -180,8 +196,11 @@ export class DensityService{
   list(now:number):DensityFeed{
     const live=now-this.incoming.asOf<4000?this.incoming:empty();
     const ready=live.ready.filter(s=>this.selected.has(s));
-    const state=this.state==='live'&&!ready.length?'reconnecting':this.state;
-    return {state,health:live.health,asOf:now,ready,total:this.instruments.size,checked:this.checked,ranked:this.ranked,priority:this.priority,
+    const catalogueStale=!!this.catalogAt&&now-this.catalogAt>900000;
+    const state=this.state==='live'?(!ready.length?'reconnecting':ready.length<this.selected.size||catalogueStale?'partial':'live'):
+      catalogueStale&&this.state==='empty'?'warming':this.state;
+    const pending=this.pending.size+this.reading.size;
+    return {state,health:live.health,asOf:live.asOf||now,catalogueStale,pending,ready,total:this.instruments.size,checked:this.checked,ranked:this.ranked,priority:this.priority,
       selected:[...this.selected.keys()],shallow:live.shallow.filter(s=>this.selected.has(s)),
       missingPins:this.config.pins.filter(s=>!this.instruments.has(s)),
       hidden:live.hidden.filter(l=>this.selected.has(l.instrument.split(':')[2])),

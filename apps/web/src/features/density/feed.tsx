@@ -5,7 +5,7 @@ import {playTone} from '../../notification-audio.ts';
 import {withTimeout} from '../../request-signal.ts';
 
 type Alerts={open:(row:DensityLevel)=>void;sound:()=>boolean;desktop:boolean};
-type View={config:DensityConfig;feed?:DensityFeed;error?:string;signals?:Pick<Alerts,'open'>&{ids:string[];dismiss:(id:string)=>void}};
+type View={config:DensityConfig;feed?:DensityFeed;lastGood?:DensityFeed;error?:string;signals?:Pick<Alerts,'open'>&{ids:string[];dismiss:(id:string)=>void}};
 function desktopAlert(row:DensityLevel,open:Alerts['open']){
   try{
     if(!document.hidden||typeof Notification==='undefined'||Notification.permission!=='granted')return;
@@ -98,14 +98,20 @@ export function DensityProvider({config=densityDefaults,active,children,alerts}:
       }
       initial=false;
     }
+    let lastGood:DensityFeed|undefined;
+    let paused=false,receivedAt=0;
     function unavailable(message:string){
       failures++;
-      setSnapshot({error:message});
+      setSnapshot({error:message,lastGood:lastGood&&performance.now()-receivedAt<15000?lastGood:undefined});
       setIds([]);
       for(const n of desktop.values())n.close();
       desktop.clear();
     }
     async function read(){
+      if(document.hidden&&(!lastGood||(!config.sound&&!(config.arrival&&(config.arrivalSound||handlers.current.desktop))))){
+        paused=true;
+        return;
+      }
       try{
         const feed=await api<DensityFeed|null>('densities',{signal:withTimeout(controller.signal,4500)});
         if(controller.signal.aborted)return;
@@ -114,6 +120,8 @@ export function DensityProvider({config=densityDefaults,active,children,alerts}:
           return;
         }
         failures=0;
+        lastGood=feed;
+        receivedAt=performance.now();
         setSnapshot({feed});
         // Notification failures must not clear a healthy book feed.
         try{notify(feed);}catch(error){console.warn('Ошибка оповещения о плотности',error);}
@@ -128,8 +136,12 @@ export function DensityProvider({config=densityDefaults,active,children,alerts}:
         if(!controller.signal.aborted)timer=setTimeout(read,delay);
       }
     }
+    function resume(){
+      if(paused&&!document.hidden){paused=false;void read();}
+    }
+    document.addEventListener('visibilitychange',resume);
     void read();
-    return ()=>{controller.abort();clearTimeout(timer);for(const n of desktop.values())n.close();};
+    return ()=>{document.removeEventListener('visibilitychange',resume);controller.abort();clearTimeout(timer);for(const n of desktop.values())n.close();};
   },[active,config]);
   return <Context.Provider value={{...snapshot,config,signals:{ids,dismiss,open:alerts.open}}}>{children}</Context.Provider>;
 }

@@ -67,6 +67,7 @@ test('Binance density board, settings, overlays and removed levels',async({page}
   failure=1;
   await expect(board).toContainText('Сервер Скринера не ответил');
   await expect(badge).toHaveCount(0);
+  await expect(board.getByLabel("Последние данные")).toContainText("сигналы приостановлены");
   await expect(surface).not.toHaveAttribute('data-density-count','2');
   failure=503;
   await expect(board).toContainText('HTTP 503');

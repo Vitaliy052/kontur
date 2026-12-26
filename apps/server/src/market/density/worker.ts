@@ -5,7 +5,7 @@ import {OrderBook,type Command,type Diff,type Report,type Target} from './book.t
 import type {DensityConfig,DepthHealth} from '../../../../../packages/contracts/src/density.ts';
 
 setDefaultAutoSelectFamilyAttemptTimeout(1000);
-type Entry={target:Target;book?:OrderBook;buffer:Diff[];token?:number;retry:number;last:number};
+type Entry={target:Target;book?:OrderBook;buffer:Diff[];token?:number;retry:number;last:number;lateSince?:number;received?:number};
 const health:DepthHealth={open:0,groups:0,reconnects:0,gaps:0,messages:0,bytes:0,threadCpuUs:0,booksWithRange:0};
 let config:DensityConfig,serial=0;
 const send=(event:Report)=>parentPort!.postMessage(event);
@@ -14,7 +14,7 @@ function issue(reason:string){
 }
 function reset(e:Entry,wait=0){
   if(e.token)send({kind:'cancel',symbol:e.target.symbol,token:e.token});
-  e.book=undefined;e.token=undefined;e.buffer=[];e.retry=Date.now()+wait;
+  e.book=undefined;e.token=undefined;e.buffer=[];e.retry=Date.now()+wait;e.lateSince=undefined;e.received=undefined;
 }
 function request(e:Entry){
   if(e.book||e.token||!e.buffer.length||Date.now()<e.retry)return;
@@ -32,10 +32,9 @@ class Channel{
   ws?:WebSocket;
   reconnect=0;
   delay=1000;
-  lateSince=0;
   close(reason?:string){
     const socket=this.ws;
-    this.ws=undefined;this.lateSince=0;socket?.terminate();
+    this.ws=undefined;socket?.terminate();
     this.subscribed.clear();
     for(const entry of this.entries.values())reset(entry);
     if(reason){
@@ -60,15 +59,12 @@ class Channel{
         const d:Diff=message.data;
         if(!d)return;
         const entry=this.entries.get(d.s);
-        if(!entry)return;
+        if(!entry||!this.subscribed.has(d.s))return;
         const now=Date.now();
         if(!Number.isFinite(d.E)||d.E>now+5000){gap(entry);return;}
-        // Never present a delayed frame as current. Let short bursts drain in
-        // sequence, reconnect just this channel if it cannot catch up.
-        if(now-d.E>5000){
-          this.lateSince||=now;
-          if(now-this.lateSince>3000){this.close('Задержка стаканов более 5 с');return;}
-        }else this.lateSince=0;
+        entry.received=now;
+        if(now-d.E>5000)entry.lateSince??=now;
+        else entry.lateSince=undefined;
         this.delay=1000;entry.last=Math.min(now,d.E);
         if(!entry.book){
           entry.buffer.push(d);
@@ -85,7 +81,18 @@ class Channel{
     const now=Date.now();
     if(!this.ws){if(now>=this.reconnect)this.connect();return;}
     if(this.ws.readyState!==WebSocket.OPEN)return;
+    if(this.subscribed.size&&[...this.subscribed].every(s=>{
+      const e=this.entries.get(s);
+      return e&&now-(e.received??e.last)>30000;
+    })){this.close('Нет обновлений 30 с');return;}
     const remove=[...this.subscribed].filter(s=>!this.entries.has(s));
+    for(const [s,e] of this.entries){
+      if(!this.subscribed.has(s))continue;
+      if(now-(e.received??e.last)<=30000&&(!e.lateSince||now-e.lateSince<=3000))continue;
+      issue((e.lateSince?'Задержка стакана ':'Нет обновлений 30 с · ')+s);
+      health.resubscriptions=(health.resubscriptions??0)+1;
+      reset(e);remove.push(s);
+    }
     // Stage subscriptions while the shared REST budget serves snapshot requests.
     const pending=[...this.entries].filter(([s,e])=>this.subscribed.has(s)&&!e.book&&now-e.last<12000).length;
     const add=[...this.entries.keys()].filter(s=>!this.subscribed.has(s)).slice(0,Math.max(0,3-pending));
@@ -94,9 +101,6 @@ class Channel{
     }
     for(const s of remove)this.subscribed.delete(s);
     for(const s of add){this.subscribed.add(s);this.entries.get(s)!.last=now;}
-    if(this.subscribed.size&&[...this.subscribed].every(s=>now-this.entries.get(s)!.last>30000)){
-      this.close('Нет обновлений 30 с');
-    }
   }
 }
 
