@@ -114,6 +114,38 @@ test('a workspace conflict loads the latest version before the next change',asyn
   expect(versions).toEqual([1,2]);
 });
 
+test('rapid unpin and resize preserve both edits and update the second tab',async({page})=>{
+  const second=await page.context().newPage();
+  const gate=Promise.withResolvers<void>();
+  const writes:{expectedVersion:number;value:{size:number;pins:string[]}}[]=[];
+  let latest={version:1,value:{pins:[instrumentId],size:9,exchanges:['binance']}};
+  for(const tab of [second,page]){
+    await setup(tab);
+    await tab.route('**/api/workspace',async route=>{
+      if(route.request().method()==='GET')return route.fulfill({json:latest});
+      const body=route.request().postDataJSON();
+      writes.push(body);
+      if(writes.length===1)await gate.promise;
+      latest={version:body.expectedVersion+1,value:body.value};
+      await route.fulfill({json:latest});
+    });
+    await tab.goto('/');
+    await expect(tab.getByTestId('signal-card')).toBeVisible();
+  }
+  await page.getByRole('button',{name:'Открепить SOLUSDT',exact:true}).click();
+  await expect.poll(()=>writes.length).toBe(1);
+  const small=(tab:Page)=>tab.getByRole('button',{name:'2×2',exact:true}).first();
+  await small(page).click();
+  gate.resolve();
+  await expect.poll(()=>writes.length).toBe(2);
+  expect(writes[1]).toMatchObject({expectedVersion:2,value:{pins:[],size:4}});
+  for(const tab of [page,second]){
+    await expect(small(tab)).toHaveAttribute('aria-pressed','true');
+    await expect(tab.getByTestId('signal-card')).toHaveCount(0);
+  }
+  await second.close();
+});
+
 test('blocked storage, keyboard selection beyond row 60 and filtering without remounting charts',async({page})=>{
   const {subscriptions,errors}=await setup(page);
   await page.addInitScript(()=>Object.defineProperty(window,'localStorage',{get(){throw new DOMException('blocked','SecurityError');}}));

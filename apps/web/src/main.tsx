@@ -15,7 +15,8 @@ import type {Bootstrap,Signal} from '../../../packages/contracts/src/wire.ts';
 import type {Instrument} from '../../../packages/contracts/src/market.ts';
 import {normalizeSymbolQuery} from '../../../packages/contracts/src/symbols.ts';
 import {visibleChartDepth} from '../../../packages/contracts/src/profile.ts';
-import type {RuleId,Workspace} from '../../../packages/contracts/src/settings.ts';
+import type {RuleId} from '../../../packages/contracts/src/settings.ts';
+import {useWorkspace} from './features/screener/use-workspace.ts';
 import {ScreenerChart} from './features/chart/ScreenerChart.tsx';
 import {Watchlist} from './features/watchlist/Watchlist.tsx';
 import {Timeframes} from './features/chart/Timeframes.tsx';
@@ -146,7 +147,7 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
   const [ticker,setTicker]=useState('');
   const [showPins,setShowPins]=useState(false);
   const [matches,setMatches]=useState<{value:Instrument;status:string}[]>([]);
-  const pins=data?.workspace.value.pins??[];
+  const {pins,pin,movePin,saveWorkspace,settingsSaved,workspaceError}=useWorkspace(csrf,data,setData);
   const selectedExchanges=data?.workspace.value.exchanges;
   const filter=selectedExchanges?.length===1?selectedExchanges[0]:'all';
   const signalsByInstrument=useMemo(()=>visibleSignals(screenerSignals,hiddenRules),[screenerSignals,hiddenRules]);
@@ -168,32 +169,6 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
     detail?[detail.id,...visiblePage.filter(id=>id!==detail.id)].slice(0,9):visiblePage;
   const {connection,pumpRevisions}=useDashboardStream({charts,subscribed,setData,setError,receiveAlert,updateSignals});
 
-  async function saveWorkspace(update:Partial<Workspace>) {
-    if(!data) return;
-    try{
-      const workspace=await api<Bootstrap['workspace']>('workspace',mutation(csrf,'PUT',{
-        expectedVersion:data.workspace.version,value:{...data.workspace.value,...update},
-      }));
-      setData(prev=>prev&&workspace.version>prev.workspace.version?{...prev,workspace}:prev);
-      return workspace;
-    }catch(e){
-      setError((e as Error).message);
-      if(e instanceof Error&&'status' in e&&e.status===409){
-        const latest=await api<Bootstrap['workspace']>('workspace',{signal:AbortSignal.timeout(8000)}).catch(()=>undefined);
-        if(latest)setData(prev=>prev&&latest.version>prev.workspace.version?{...prev,workspace:latest}:prev);
-      }
-    }
-  }
-  function pin(id:string) {
-    void saveWorkspace({pins:pins.includes(id)?pins.filter(x=>x!==id):[...pins,id]});
-  }
-  function movePin(id:string) {
-    const i=pins.indexOf(id);
-    if(i<1) return;
-    const next=[...pins];
-    [next[i-1],next[i]]=[next[i],next[i-1]];
-    void saveWorkspace({pins:next});
-  }
   useEffect(()=>{
     if(!settingsOpen||!showPins) return;
     let stopped=false;
@@ -280,7 +255,7 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
             onClick={()=>void saveWorkspace({size})}>{size===4?'2×2':'3×3'}</button>)}</div>
         </div>
       </div>}
-      {error&&<p className="error" role="alert">{error}</p>}
+      {(error||workspaceError)&&<p className="error" role="alert">{error||workspaceError}</p>}
       {tab==='playbook'&&<Suspense fallback={<p>Загружаю плэйбук…</p>}><Playbook active={screenActive} venue={marketVenue==='all'?'binance':marketVenue}/></Suspense>}
       {tab==='watchlist'&&<Watchlist feed={market.watchFeed} selected={watchId} onSelect={setWatchId} charts={charts} initialDepth={initialDepth}
         onOpen={(id,frame,ids)=>setDetail({id,frame,ids})}/>}
@@ -334,7 +309,7 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
       revision={detail.signal?pumpRevisions[detail.signal.id]??0:0} onClose={()=>setDetail(undefined)}/>}</LiveChart></FormationContext.Provider>}
     {settingsOpen&&<Settings startDensity={densitySettings} startFormations={formationSettings} onListingsChanged={()=>setListingRevision(n=>n+1)} initial={data?.settings} csrf={csrf} signalAlerts={signalAlerts}
       onClose={closeSettings} onLogout={logout}
-        onSaved={settings=>setData(prev=>prev&&settings.version>prev.settings.version?{...prev,settings}:prev)} hiddenRules={hiddenRules} onToggleRule={toggleRule}
+        onSaved={settingsSaved} hiddenRules={hiddenRules} onToggleRule={toggleRule}
         exchangeSelection={<div className="settings-exchanges">
           <VenueSelector label="Биржи скринера" value={filter}
             onChange={id=>void saveWorkspace({exchanges:id==='all'?[...exchanges]:[id]})}/>
