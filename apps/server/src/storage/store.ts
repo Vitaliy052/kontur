@@ -132,9 +132,9 @@ export class Store {
       }
       const duplicate=await client.query('SELECT 1 FROM signals WHERE instrument_id=$1 AND rule_id=$2 AND episode_key=$3',[c.instrumentId,c.ruleId,c.episodeKey]);
       if(duplicate.rowCount) return null;
-      const {rows:[counter]}=await client.query('UPDATE feed_counter SET seq=seq+1 RETURNING seq');
       const {rows:[count]}=await client.query('SELECT count(*) FROM signals WHERE instrument_id=$1 AND rule_id=$2 AND market_at BETWEEN $3 AND $4',
         [c.instrumentId,c.ruleId,c.marketAt-86400000,c.marketAt]);
+      const {rows:[counter]}=await client.query('UPDATE feed_counter SET seq=seq+1 RETURNING seq');
       const signal:Signal={...c,id:randomUUID(),seq:Number(counter.seq),createdAt:Date.now(),previousAt,count24h:Number(count.count)+1};
       await client.query('INSERT INTO signals(id,seq,instrument_id,rule_id,episode_key,market_at,settings_version,value,context,panel_context) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
         [signal.id,signal.seq,c.instrumentId,c.ruleId,c.episodeKey,c.marketAt,c.settingsVersion,signal,JSON.stringify(ctx),panels]);

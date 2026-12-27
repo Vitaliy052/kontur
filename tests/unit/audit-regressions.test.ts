@@ -6,6 +6,58 @@ import {profile} from '../../packages/contracts/src/profile.ts';
 import {scenario,history,only,trade,epoch,instrument} from '../../tools/replay/scaling-fixtures.ts';
 import type {Candidate,Signal} from '../../packages/contracts/src/wire.ts';
 
+function liveFeed(seq:number,read:(after:number,rows:Signal[])=>Promise<Signal[]>) {
+  const s=scenario('volume'),published:number[]=[],rows:Signal[]=[];
+  const store={saveBars:async()=>{},savePanels:async()=>{},setActive:async()=>{},
+    commit:async(c:Candidate)=>{
+      for(let i=1;i<=seq;i++)rows.push({...c,id:String(i),seq:i,createdAt:epoch,previousAt:null,count24h:i});
+      return rows.at(-1);
+    },feed:(after:number)=>read(after,rows),
+  } as unknown as Store;
+  const engine=new Engine(store,{version:1,effectiveAt:epoch,value:s.value},
+    {publishBar(){},publishSignal(signal){published.push(signal.seq);},publishStatus(){}});
+  engine.seed(instrument,history(),epoch);
+  const run=async()=>{for(const input of s.events)await engine.observe({...input,receivedMono:performance.now()});};
+  return {engine,published,run};
+}
+
+it('delivers a live commit while a stale feed read is blocked and ignores its duplicate',async()=>{
+  const gate=Promise.withResolvers<void>();
+  let reads=0;
+  const {engine,published,run}=liveFeed(1,async(after,rows)=>{
+    reads++;
+    await gate.promise;
+    return rows.filter(s=>s.seq>after);
+  });
+  const pending=engine.maintenance(epoch,true);
+  try {
+    await new Promise(resolve=>setImmediate(resolve));
+    expect(reads).toBe(1);
+    await run();
+    expect(published).toEqual([1]);
+    gate.resolve();
+    await pending;
+    expect(published).toEqual([1]);
+    expect(reads).toBe(1);
+  }finally{gate.resolve();await pending;engine.clearOutput();}
+});
+
+it('catches up in order when the second commit returns first',async()=>{
+  const gate=Promise.withResolvers<void>();
+  const {engine,published,run}=liveFeed(2,async(after,rows)=>{
+    await gate.promise;
+    return rows.filter(s=>s.seq>after);
+  });
+  try {
+    await run();
+    expect(published).toEqual([]);
+    gate.resolve();
+    await engine.drainWrites();
+    await engine.maintenance(epoch+5000,true);
+    expect(published).toEqual([1,2]);
+  }finally{gate.resolve();engine.clearOutput();}
+});
+
 it('keeps tracking a committed pump across a transient publication failure',async()=>{
   const s=scenario('pump');
   let saved:Signal|undefined,fail=true,commits=0;

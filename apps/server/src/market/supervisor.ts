@@ -13,6 +13,26 @@ const maxLag=20_000;
 const concurrency=8;
 const restRetryMs=15_000;
 
+// Capacity is shared with warmup and the current batch. The caller frees one
+// slot on overflow. A ring avoids copying the backlog on each eviction.
+class LiveQueue {
+  private rows:(MarketObservation|undefined)[]=[];
+  private head=0;
+  length=0;
+  get first(){return this.rows[this.head];}
+  push(event:MarketObservation){
+    this.rows[(this.head+this.length)%limit]=event;
+    this.length++;
+  }
+  shift(){
+    const event=this.rows[this.head]!;
+    this.rows[this.head]=undefined;
+    this.length--;
+    this.head=this.length?(this.head+1)%limit:0;
+    return event;
+  }
+}
+
 async function distribute<T>(items:T[],fn:(item:T)=>Promise<void>,workersLimit=concurrency) {
   let index=0;
   const workers=await Promise.allSettled(Array.from({length:Math.min(items.length,workersLimit)},async ()=>{
@@ -216,7 +236,7 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
     let replacement:Promise<void>|undefined;
     let failure:string|undefined;
     let streamEnd:string|undefined;
-    const queue:MarketObservation[]=[];
+    const queue=new LiveQueue();
     const warmed=group.warmed;
     let selectedMap=new Map(group.desired);
     const loading=new Map<string,MarketObservation[]>();
@@ -226,7 +246,7 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
     let paused=false,bufferedSince=Infinity,batchSince=Infinity,inFlight=0;
     function measure(){
       const depth=buffered+queue.length+inFlight;
-      const oldest=Math.min(bufferedSince,batchSince,queue[0]?.receivedAt??Infinity);
+      const oldest=Math.min(bufferedSince,batchSince,queue.first?.receivedAt??Infinity);
       engine.metrics.queue(exchange,depth,depth?Date.now()-oldest:0,group);
       // Only a drainable live queue may pause a socket. Waiting for REST
       // history must never prevent subscription acknowledgements.
@@ -241,18 +261,35 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
     let lastTrade=0;
     const lost=new Map<string,number>();
     function discard(event:MarketObservation) {
-      if(!lost.has(event.instrumentId)) lost.set(event.instrumentId,event.eventAt);
+      lost.set(event.instrumentId,Math.min(lost.get(event.instrumentId)??Infinity,event.eventAt));
       engine.metrics.drop(exchange,1);
     }
-    async function recordLoss() {
+    // Reset detectors immediately. A slow diagnostic INSERT must not age out
+    // the remaining queue. Coalesce pending losses into one group interval.
+    const pendingGaps=new Set<string>();
+    let gapStart=Infinity,gapEnd=0,gapWrite:Promise<void>|undefined;
+    async function flushGaps(){
+      while(pendingGaps.size){
+        const ids=[...pendingGaps],from=gapStart,to=gapEnd;
+        pendingGaps.clear();
+        gapStart=Infinity;
+        try {await engine.store.groupGap(exchange,from,to,'Перегрузка очереди рынка',ids);}
+        catch(err){log?.warn({exchange,err},'Сбой записи пропусков при перегрузке');}
+      }
+      gapWrite=undefined;
+    }
+    function recordLoss() {
       const ids=[...lost.keys()].filter(id=>group.desired.has(id));
-      const from=Math.min(...lost.values());
-      lost.clear();
-      if(!ids.length) return;
       const at=Date.now();
+      for(const id of ids){
+        gapStart=Math.min(gapStart,lost.get(id)!,at);
+        pendingGaps.add(id);
+      }
+      lost.clear();
+      if(!ids.length)return;
+      gapEnd=at;
       engine.reset(exchange,at,ids);
-      try {await engine.store.groupGap(exchange,Math.min(from,at),at,'Перегрузка очереди рынка',ids);}
-      catch(err){log?.warn({exchange,err},'Сбой записи пропусков при перегрузке');}
+      gapWrite??=Promise.resolve().then(flushGaps);
     }
 
     function schedule() {
@@ -263,20 +300,22 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
       pumping=(async ()=>{
         while(queue.length&&!signal.aborted) {
           const now=Date.now();
-          let stale=0;
-          while(stale<queue.length && now-queue[stale].receivedAt>maxLag) discard(queue[stale++]);
-          if(stale) queue.splice(0,stale);
-          if(lost.size) await recordLoss();
-          const batch=queue.splice(0,256);
+          while(queue.first && now-queue.first.receivedAt>maxLag) discard(queue.shift());
+          if(lost.size) recordLoss();
+          const batch:MarketObservation[]=[];
+          while(queue.length&&batch.length<256)batch.push(queue.shift());
           batchSince=batch[0]?.receivedAt??Infinity;
           inFlight=batch.length;
           measure();
           batch.sort((a,b)=>a.eventAt-b.eventAt);
-          for(const event of batch) {
+          for(let index=0;index<batch.length;index++) {
+            const event=batch[index];
+            inFlight=batch.length-index;
+            batchSince=event.receivedAt;
             if(signal.aborted) break;
             if(!group.desired.has(event.instrumentId)) continue;
             const deadline=event.receivedAt+maxLag;
-            if(lost.size && Date.now()<=deadline) await recordLoss();
+            if(lost.size && Date.now()<=deadline) recordLoss();
             if(signal.aborted) break;
             if(Date.now()>deadline || await engine.observe(event,deadline)===false) {
               discard(event);
@@ -291,7 +330,7 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
           inFlight=0;batchSince=Infinity;
           measure();
         }
-        if(lost.size) await recordLoss();
+        if(lost.size) recordLoss();
         measure();
       })().catch(error=>{failure=String(error);controller.abort();}).finally(()=>{
         pumping=undefined;
@@ -307,7 +346,7 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
       }
       if(buffered+queue.length+inFlight>=limit) {
         if(queue.length) {
-          for(const old of queue.splice(0,Math.ceil(limit/10))) discard(old);
+          discard(queue.shift());
         } else {
           const pending=loading.values().next().value!;
           const old=pending.shift()!;
@@ -513,6 +552,7 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
         update('recovering',failure);
       }
       await pumping;
+      await gapWrite;
       engine.metrics.queue(exchange,0,0,group);
       await Promise.allSettled([polling,warmingOi,repair,warmRetry,replacement]);
       const at=Date.now();

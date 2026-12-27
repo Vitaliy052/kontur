@@ -339,8 +339,32 @@ it('bounds a single overflowing group without another REST warmup',async()=>{
     await vi.advanceTimersByTimeAsync(2000);
     expect(connections).toHaveLength(2);
     expect(store.saveBars).toHaveBeenCalledTimes(2);
-    expect(engine.metrics.snapshot().binance.queue.peak).toBeLessThanOrEqual(30_000);
+    expect(engine.metrics.snapshot().binance.queue).toMatchObject({peak:30_000,dropped:1,depth:0});
+    expect(store.groupGap).toHaveBeenCalledTimes(1);
   }finally{stop.abort();await task;engine.clearOutput();}
+},15000);
+
+it('drains a wrapped queue in order while the overload report is blocked for 21 seconds',async()=>{
+  vi.useFakeTimers();
+  const {engine,adapter,stop,connections,items,store}=fixture();
+  const gate=Promise.withResolvers<void>();
+  store.groupGap.mockReturnValueOnce(gate.promise);
+  const seen:number[]=[];
+  vi.spyOn(engine,'observe').mockImplementation(async event=>{
+    if(event.kind==='mark')seen.push(Number(event.price));
+    return true;
+  });
+  const task=supervise(adapter,engine,stop.signal);
+  try{
+    await vi.advanceTimersByTimeAsync(0);
+    for(let i=0;i<30_003;i++)connections[0].send({kind:'mark',instrumentId:items[0].id,
+      eventAt:Date.now(),receivedAt:Date.now(),price:String(i)});
+    await vi.advanceTimersByTimeAsync(21_000);
+    expect(seen).toHaveLength(30_000);
+    expect(seen.every((price,i)=>price===i+3)).toBe(true);
+    expect(store.groupGap).toHaveBeenCalledTimes(1);
+    expect(engine.metrics.snapshot().binance.queue).toMatchObject({dropped:3,depth:0});
+  }finally{gate.resolve();stop.abort();await task;engine.clearOutput();}
 },15000);
 
 it('keeps processing new OI after 20000 distinct pending samples',async()=>{

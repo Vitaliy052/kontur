@@ -47,6 +47,7 @@ export class Engine {
   private operations:Promise<unknown>=Promise.resolve();
   private instruments=new Map<string,Promise<void>>();
   private publication=Promise.resolve();
+  private catchingUp?:Promise<void>;
   private settingsWrites=Promise.resolve();
   private barWrites=new Set<Promise<void>>();
   private pendingAlerts=0;
@@ -136,7 +137,7 @@ export class Engine {
   async drainWrites() {
     await this.settingsWrites;
     await this.pendingOperations();
-    await Promise.allSettled([...this.barWrites,this.priceAlerts?.drain().catch(error=>{
+    await Promise.allSettled([this.publication,...this.barWrites,this.priceAlerts?.drain().catch(error=>{
       console.error('Не удалось завершить запись ценовых пересечений',error);
     })]);
   }
@@ -424,9 +425,19 @@ export class Engine {
     const bars=state.candles.chart(this.settings.value.chartDepth);
     const signal=await this.store.commit(candidate,bars,cooldown,state.rules.panels(bars[0]?.openAt??candidate.marketAt,candidate.marketAt+1),pump);
     if(signal) {
-      // Commit already succeeded. Maintenance resumes publication at the last
-      // delivered sequence even if the feed read or broadcast failed.
-      try {await this.publishCommitted();}
+      // The store returns the committed payload. In live mode a contiguous
+      // event can be sent immediately, even while maintenance reads an older page.
+      try {
+        if(receivedMono===undefined||this.trace)await this.publishCommitted();
+        else if(signal.seq===this.published+1)this.deliver(signal);
+        else if(signal.seq>this.published&&!this.catchingUp){
+          // Concurrent commits can return in reverse order. Schedule one ordered
+          // read, leaving market processing free while the database catches up.
+          this.catchingUp=this.publishCommitted()
+            .catch(error=>console.error('Повтор публикации сохранённых сигналов',error))
+            .finally(()=>{this.catchingUp=undefined;});
+        }
+      }
       catch(error){console.error('Повтор публикации сохранённых сигналов',error);}
       if(receivedMono!==undefined) this.metrics.signal(candidate.instrumentId.split(':')[0] as Exchange,
         candidate.receivedAt-candidate.marketAt,performance.now()-receivedMono);
@@ -440,10 +451,12 @@ export class Engine {
   }
   private async publishBatch() {
     const events=await this.store.feed(this.published,1000);
-    for(const event of events) {
-      this.output.publishSignal(event);
-      this.published=event.seq;
-    }
+    for(const event of events)this.deliver(event);
+  }
+  private deliver(event:Signal) {
+    if(event.seq<=this.published)return;
+    this.output.publishSignal(event);
+    this.published=event.seq;
   }
   private async transition(input:MarketObservation,state:InstrumentState,rule:RuleId,evidence:Evidence|null|undefined) {
     if(evidence===undefined) return;
