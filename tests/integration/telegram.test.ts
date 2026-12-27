@@ -116,6 +116,27 @@ it.each(['sent','cleanup'])('does not send twice after a successful delivery and
     expect((await delivery(id)).telegram_attempts).toBe(1);
   }finally{await pool.query('DROP FUNCTION fail_once() CASCADE; DROP SEQUENCE fault');}
 });
+it('records a positive reply before the first database confirmation, then removes the receipt',async()=>{
+  const recovery=new AlertRecovery('output/receipt-'+randomUUID());
+  const {service,api}=await paired(recovery);
+  const original=recovery.save.bind(recovery);
+  const gate=Promise.withResolvers<void>();
+  vi.spyOn(recovery,'save').mockImplementation(async(key,value)=>{
+    const stored=await original(key,value);
+    await gate.promise;
+    return stored;
+  });
+  const id=await event();
+  try{
+    service.notifyDelivery();
+    await expect.poll(()=>recovery.pending()).toMatchObject([{id}]);
+    expect(api.sends).toHaveLength(1);
+    expect((await delivery(id)).telegram_status).toBe('pending');
+  }finally{gate.resolve();}
+  await expect.poll(async()=>(await delivery(id)).telegram_status).toBe('sent');
+  await expect.poll(()=>recovery.pending()).toEqual([]);
+  expect(api.sends).toHaveLength(1);
+});
 it('restores a confirmed receipt across a process restart after a PostgreSQL failure',async()=>{
   const recovery=new AlertRecovery('output/receipt-'+randomUUID());
   const {service,api}=await paired(recovery);

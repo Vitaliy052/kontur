@@ -239,16 +239,20 @@ export class PriceAlertService {
    }
   };
   const retry=async()=>{if(this.retries.has(retry))await finish(await persist());};
+  // Journal a crossing once, before waiting for a connection or a row lock.
+  // A stale journal is reconciled by alert version and the same event IDs.
+  const journal=async()=>{
+   if(!this.recovery||savedKey)return;
+   const key=batch[0].eventId;
+   const {instrumentId,price,eventAt}=trade;
+   const stored=await this.recovery.save(key,{trade:{instrumentId,price,eventAt},up,now,
+     generation:target&&typeof target==='object'?target.generation:null,
+     levels:batch.map(({alert,eventId})=>({id:alert.id,version:alert.version,eventId}))});
+   if(stored)savedKey=key;
+  };
+  await journal();
   const result=await persist().catch(async()=>{
-   // No extra disk I/O on the normal path. Never copy a chat ID or bot token.
-   if(this.recovery&&!savedKey){
-    const key=batch[0].eventId;
-    const {instrumentId,price,eventAt}=trade;
-    const stored=await this.recovery.save(key,{trade:{instrumentId,price,eventAt},up,now,
-      generation:target&&typeof target==='object'?target.generation:null,
-      levels:batch.map(({alert,eventId})=>({id:alert.id,version:alert.version,eventId}))});
-    if(stored)savedKey=key;
-   }
+   await journal();
    return persist();
   }).catch(error=>{
    for(const {alert} of batch)this.reserved.add(alert.id);

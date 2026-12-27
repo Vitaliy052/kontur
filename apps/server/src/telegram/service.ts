@@ -169,16 +169,18 @@ export class TelegramService {
   }
   // A positive Bot API response ends the network attempt. Until the receipt
   // is durable the sender retries only this write, never sendMessage.
-  private receipts:{id:string;at:number;saved?:boolean}[]=[];
+  private receipts:{id:string;at:number;saved?:boolean;legacy?:boolean}[]=[];
   private async confirmDelivery(){
     const receipt=this.receipts[0];
     if(!receipt)return;
+    // A confirmed network send must survive a restart during a blocked UPDATE.
+    if(this.recovery&&!receipt.saved)receipt.saved=await this.recovery.save(receipt.id,{id:receipt.id,at:receipt.at});
     await this.pool.query(`UPDATE price_alert_events SET telegram_status='sent',telegram_sent_at=$2,telegram_error=NULL
       WHERE id=$1 AND telegram_status='pending'`,[receipt.id,receipt.at]).catch(async error=>{
         if(this.recovery&&!receipt.saved)receipt.saved=await this.recovery.save(receipt.id,{id:receipt.id,at:receipt.at});
         throw error;
       });
-    if(receipt.saved)await this.recovery?.remove(receipt.id);
+    if(receipt.saved)await this.recovery?.remove(receipt.id,!receipt.legacy);
     this.receipts.shift();
     this.counts=undefined;
     this.deliveryError=undefined;

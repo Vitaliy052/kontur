@@ -1,4 +1,5 @@
 import {expect,it} from 'vitest';
+import {writeFile} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
 import {AlertRecovery} from '../../apps/server/src/price-alerts/recovery.ts';
 import {PriceAlertService} from '../../apps/server/src/price-alerts/service.ts';
@@ -95,6 +96,37 @@ it('retains the original crossing across repeated write failures and recovery wi
  expect((await service.snapshot()).events).toMatchObject([{price:'101',direction:'up',marketAt:2}]);
  }finally{await pool.end();}
 },20000);
+it('journals only actual crossings before a blocked UPDATE and never erases a simultaneous receipt',async()=>{
+ const {pool}=await testDatabase('price_journal');
+ const root='output/journal-'+randomUUID(),recovery=new AlertRecovery(root);
+ const service=new PriceAlertService(pool,{},()=>null,recovery);
+ const lock=await pool.connect();
+ let work:Promise<void>|undefined;
+ try{
+  const alert=await service.create({instrumentId,price:'100'});
+  await service.observe(trade('99',1));
+  expect(await recovery.pending()).toEqual([]);
+  await lock.query('BEGIN');
+  await lock.query('SELECT id FROM price_alerts WHERE id=$1 FOR UPDATE',[alert.id]);
+  work=service.observe(trade('101',2));
+  await expect.poll(()=>recovery.pending()).toMatchObject([{trade:{price:'101',eventAt:2}}]);
+  const [record]=await recovery.pending();
+  if(!('levels' in record))throw Error('Missing crossing');
+  const id=record.levels[0].eventId;
+  expect((await lock.query('SELECT count(*)::int AS n FROM price_alert_events')).rows[0].n).toBe(0);
+  await recovery.save(id,{id,at:3});
+  expect(await recovery.pending()).toHaveLength(2);
+  await lock.query('COMMIT');
+  await work;
+  expect(await recovery.pending()).toEqual([{id,at:3}]);
+  await recovery.remove(id,true);
+  expect((await service.snapshot()).events).toMatchObject([{id,price:'101'}]);
+  await writeFile(root+'/'+id+'.json',JSON.stringify({id,at:4}));
+  expect(await recovery.pending()).toEqual([{id,at:4,legacy:true}]);
+  await recovery.remove(id);
+ }finally{await lock.query('ROLLBACK');lock.release();await work;await pool.end();}
+});
+
 it('recovers failed crossings after restart without leaking a chat or reviving an old binding',async()=>{
  const {pool}=await testDatabase('price_restart');
  const recovery=new AlertRecovery('output/recovery-'+randomUUID());

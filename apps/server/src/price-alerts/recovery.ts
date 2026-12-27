@@ -24,25 +24,31 @@ export function localRecovery(connection:string){
 export class AlertRecovery{
   private directory:string;
   constructor(directory:string){this.directory=directory;}
+  // A receipt can arrive before cleanup of its crossing has finished.
+  private path(key:string,confirmation:boolean){
+    return join(this.directory,(confirmation?'receipt-':'')+id.parse(key)+'.json');
+  }
   async save(key:string,value:Crossing|z.infer<typeof receipt>){
     try{
-      const path=join(this.directory,id.parse(key)+'.json');
+      const path=this.path(key,!('levels' in value));
       await mkdir(this.directory,{recursive:true,mode:0o700});
       const tmp=path+'.'+randomUUID()+'.tmp';
-      await writeFile(tmp,JSON.stringify(value),{flag:'wx',flush:true,mode:0o600});
-      await rename(tmp,path);
+      try{
+        await writeFile(tmp,JSON.stringify(value),{flag:'wx',flush:true,mode:0o600});
+        await rename(tmp,path);
+      }catch(error){await unlink(tmp).catch(()=>{});throw error;}
       return true;
     }catch(error){
       console.error('Не удалось записать резервную копию события',error);
       return false;
     }
   }
-  async remove(key:string){
-    try{await unlink(join(this.directory,id.parse(key)+'.json'));}
+  async remove(key:string,confirmation=false){
+    try{await unlink(this.path(key,confirmation));}
     catch(error){if((error as NodeJS.ErrnoException).code!=='ENOENT')console.error('Не удалось убрать обработанное событие',error);}
   }
   async pending(){
-    const records:(Crossing|z.infer<typeof receipt>)[]=[];
+    const records:(Crossing|(z.infer<typeof receipt>&{legacy?:boolean}))[]=[];
     const files=await readdir(this.directory).catch(error=>{
       if(error.code==='ENOENT')return [];
       throw error;
@@ -53,7 +59,11 @@ export class AlertRecovery{
         const data=JSON.parse(await readFile(join(this.directory,file),'utf8'));
         const value=z.union([crossing,receipt]).parse(data);
         const key='levels' in value?value.levels[0].eventId:value.id;
-        if(file!==key+'.json')throw Error('Несовпадение номера события');
+        if(!('levels' in value)&&file===key+'.json'){
+          records.push({...value,legacy:true});
+          continue;
+        }
+        if(join(this.directory,file)!==this.path(key,!('levels' in value)))throw Error('Несовпадение номера события');
         records.push(value);
       }catch{
         console.error('Не удалось прочитать резервное событие',file);
