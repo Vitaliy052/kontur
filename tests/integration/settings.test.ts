@@ -3,6 +3,8 @@ import {Engine} from '../../apps/server/src/market/engine.ts';
 import {Store} from '../../apps/server/src/storage/store.ts';
 import {epoch,history,trade} from '../../tools/replay/scaling-fixtures.ts';
 import {Pool} from 'pg';
+import Fastify from 'fastify';
+import {testDatabase} from '../../tools/replay/test-database.ts';
 import {migrate} from '../../apps/server/src/storage/migrate.ts';
 import {registerOwnerRoutes} from '../../apps/server/src/api/owner.ts';
 import {eligible} from '../../apps/server/src/market/universe.ts';
@@ -45,6 +47,68 @@ it('returns 409 for a competing versioned save and keeps existing work',async()=
     expect(eligible({...sol,id:'bybit:usdt-perp:SOLUSDT',exchange:'bybit'},persisted)).toBe(true);
   } finally{await app.close();}
 });
+
+it('keeps processing both venues during a blocked settings insert and allows a safe retry',async()=>{
+  const {pool}=await testDatabase('settings_lock');
+  const store=new Store(pool),version=await store.currentSettings();
+  const engine=new Engine(store,version,{publishBar(){},publishSignal(){},publishStatus(){}});
+  const app=Fastify();
+  registerOwnerRoutes(app,store,engine);
+  const lock=await pool.connect();
+  const save=()=>app.inject({method:'PUT',url:'/api/settings',payload:{expectedVersion:version.version,
+    value:{...version.value,screenerChartDepth:275}}}).then(response=>response);
+  try{
+    await lock.query('BEGIN');
+    await lock.query('LOCK TABLE settings_versions IN SHARE MODE');
+    const pending=save();
+    const waiting=()=>lock.query(`SELECT 1 FROM pg_locks WHERE relation='settings_versions'::regclass
+      AND mode='RowExclusiveLock' AND NOT granted`);
+    await vi.waitFor(async()=>expect((await waiting()).rowCount).toBe(1),{timeout:3000});
+    await Promise.all(['binance','bybit'].map(exchange=>{
+      const instrumentId=exchange+':usdt-perp:WAITUSDT';
+      engine.seed(instrumentId,history(),epoch);
+      return engine.observe({...trade(100,'100'),instrumentId});
+    }));
+    expect(engine.lastStreamAt).toEqual({binance:epoch+100,bybit:epoch+100});
+    expect((await waiting()).rowCount).toBe(1);
+    const response=await pending;
+    expect(response.statusCode).toBe(503);
+    expect(response.json().error).toContain('Настройки не изменены');
+    expect(engine.settings).toEqual(version);
+    expect(await store.currentSettings()).toEqual(version);
+    await lock.query('ROLLBACK');
+    expect((await save()).statusCode).toBe(200);
+    expect(engine.settings.version).toBe(version.version+1);
+    expect((await store.currentSettings()).value.screenerChartDepth).toBe(275);
+  }finally{
+    lock.release(true);
+    await engine.drainWrites();
+    engine.clearOutput();
+    await app.close();
+    await pool.end();
+  }
+},10000);
+
+it('rolls back the new version if a detector baseline is locked during the switch',async()=>{
+  const {pool}=await testDatabase('baseline_lock');
+  const store=new Store(pool),version=await store.currentSettings();
+  const lock=await pool.connect();
+  const id='binance:usdt-perp:WAITUSDT';
+  try {
+    await lock.query('BEGIN');
+    await lock.query("INSERT INTO detector_state(instrument_id,rule_id,active) VALUES($1,'price_fast',false)",[id]);
+    const save=()=>store.updateSettings(version.version,version.value,epoch,[{id,rule:'price_fast',active:true}]);
+    await expect(save()).rejects.toMatchObject({code:'55P03'});
+    expect(await store.currentSettings()).toEqual(version);
+    await lock.query('ROLLBACK');
+    expect((await save())?.version).toBe(version.version+1);
+    const {rows}=await store.pool.query('SELECT active FROM detector_state WHERE instrument_id=$1',[id]);
+    expect(rows).toEqual([{active:true}]);
+  }finally{
+    lock.release(true);
+    await pool.end();
+  }
+},10000);
 
 it('processes both venues on the previous profile while another transaction holds the settings lock',async()=>{
   const store=new Store(pool),version=await store.currentSettings();

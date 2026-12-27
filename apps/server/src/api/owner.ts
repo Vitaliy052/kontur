@@ -24,7 +24,14 @@ export function registerOwnerRoutes(app:FastifyInstance,store:Store,engine:Engin
   app.put('/api/settings',async (request,reply)=>{
     const body=z.object({expectedVersion,value:settingsSchema}).safeParse(request.body);
     if(!body.success) return reply.code(400).send({error:'Проверь поля настроек',issues:body.error.issues});
-    const result=await engine.saveSettings(body.data.expectedVersion,body.data.value);
+    let result;
+    try {
+      result=await engine.saveSettings(body.data.expectedVersion,body.data.value);
+    } catch(error) {
+      if((error as {code?:string})?.code==='55P03')
+        return reply.code(503).send({error:'База занята. Настройки не изменены. Повторите сохранение.'});
+      throw error;
+    }
     if(!result) return reply.code(409).send({error:'Настройки изменены в другой вкладке',latest:await store.currentSettings()});
     return result;
   });

@@ -93,8 +93,13 @@ export class Store {
     try {
       await client.query('BEGIN');
       await client.query('SELECT pg_advisory_xact_lock(38482057)');
+      // Bound lock waits for this change only, including detector row updates.
+      await client.query("SET LOCAL lock_timeout = '1s'");
       const {rows:[row]}=await client.query('SELECT version FROM settings_versions ORDER BY version DESC LIMIT 1');
       if(row.version!==expected)return null;
+      // Wait for conflicting table maintenance before taking the engine barrier.
+      // ROW EXCLUSIVE remains compatible with ordinary reads and writes.
+      await client.query('LOCK TABLE settings_versions IN ROW EXCLUSIVE MODE');
       const version=expected+1;
       return await apply(async(effectiveAt,baselines)=>{
         await client.query('INSERT INTO settings_versions(version,effective_at,value) VALUES($1,$2,$3)',[version,effectiveAt,value]);
