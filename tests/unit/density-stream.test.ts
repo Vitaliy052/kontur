@@ -25,7 +25,7 @@ test('a disconnect invalidates only its own books and preserves confirmed levels
   const targets=Array.from({length:26},(_,i)=>({symbol:'T'+i+'USDT',tick:1,flow:{bid:0,ask:0,fills:[]},
     reach:{rangePct:1,natr5m:1,maxDistance:i===2?.1:1}}));
   const worker=new Worker(new URL('../../apps/server/src/market/density/worker.ts',import.meta.url),
-    {workerData:{url:'ws://127.0.0.1:'+address.port},execArgv:[]});
+    {workerData:{url:'ws://127.0.0.1:'+address.port,sampleUntil:Date.now()+15000},execArgv:[]});
   try{
     await new Promise<void>((resolve,reject)=>{
       let kept:string|undefined,delayed=false;
@@ -41,6 +41,7 @@ test('a disconnect invalidates only its own books and preserves confirmed levels
             expect(r.health?.open).toBe(2);
             expect(r.hidden).toContainEqual(expect.objectContaining({instrument:'binance:usdt-perp:T2USDT',reason:'distance'}));
             kept=r.levels.find(l=>l.instrument.endsWith(':T1USDT'))!.id;
+            expect(r.observations).toContainEqual(expect.objectContaining({id:kept,near:expect.any(Number)}));
             // A delayed but contiguous diff must not make an old level look fresh.
             stream.get('T0USDT')!.send(JSON.stringify({data:{
               s:'T0USDT',E:Date.now()-6200,U:2,u:2,pu:1,b:[],a:[],
@@ -61,7 +62,7 @@ test('a disconnect invalidates only its own books and preserves confirmed levels
           }
         }catch(e){reject(e);}
       }
-      worker.postMessage({kind:'targets',targets,config:{...densityDefaults,ageSec:0,minScore:0}});
+      worker.postMessage({kind:'targets',targets,config:{...densityDefaults,ageSec:0,minScore:0,approach:.6}});
     });
   }finally{
     await worker.terminate();
@@ -105,7 +106,10 @@ test('recovers one delayed symbol while neighbouring updates remain fresh',async
       worker.on('error',reject);
       worker.on('message',(event:Report)=>{
         if(event.kind==='read')worker.postMessage({...event,kind:'snapshot',data:{lastUpdateId:1,bids:rows(false),asks:rows(true)}});
-        if(event.kind==='report'&&event.data.ready.length===2)resolve();
+        if(event.kind==='report'&&event.data.ready.length===2){
+          if(event.data.observations!==undefined)reject(Error('Unexpected observations outside sampling'));
+          else resolve();
+        }
       });
       worker.postMessage({kind:'targets',targets,config:densityDefaults});
     });

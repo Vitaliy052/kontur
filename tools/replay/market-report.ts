@@ -3,13 +3,15 @@ import {createInterface} from 'node:readline';
 import type {SourceState} from '../../packages/contracts/src/market.ts';
 import type {DensityFeed,DensityConfig} from '../../packages/contracts/src/density.ts';
 import type {MarketMetrics} from '../../apps/server/src/ops/metrics.ts';
+import type {Observation} from '../../apps/server/src/market/density/observations.ts';
+import {densityOutcomes} from './density-outcomes.ts';
 
 export type Sample={
   start:number;end:number;now:number;cores:number;cpu:NodeJS.CpuUsage;heap:number;
   version:number;config?:DensityConfig;metrics:ReturnType<MarketMetrics['snapshot']>;
   transport?:{paired?:Record<string,number>;traffic?:{active:number;frameBytes:number;perSecond:number}};
   sources:Partial<Record<'binance'|'bybit',Pick<SourceState,'state'|'selected'|'ready'|'active'>&{unavailable:number}>>;
-  feed?:DensityFeed;withoutMaker?:string[];
+  feed?:DensityFeed;withoutMaker?:string[];observations?:Observation[];
 };
 type Point={
   time:number;sec:number;state?:DensityFeed['state'];ready:number;selected:number;checked:number;
@@ -28,6 +30,7 @@ function stats(values:number[]){
     median:pct(.5),p95:pct(.95),max:pct(1)};
 }
 export function marketAnalysis(){
+  const outcomes=densityOutcomes();
   const prices=new Map<string,Set<string>>(),episodes=new Map<string,Set<string>>();
   const examples=new Map<string,{time:number;instrument:string;side:string;price:number;amount:number;distance:number;score:number;maxDistance?:number;reason:string}>();
   const allReady=new Set<string>(),allSelected=new Set<string>();
@@ -46,6 +49,7 @@ export function marketAnalysis(){
     if('finished' in r){finish=r.finished;skipped=r.skipped;return;}
     first??=r;
     if(r.start!==first.start||previous&&r.now<previous.now)throw Error('Use one chronological sample file');
+    outcomes.add(r);
     if(r.config)settings.push({version:r.version,config:r.config});
     const p=previous,d=r.feed,h=d?.health,b=r.sources.binance,y=r.sources.bybit;
     const cpu=p&&r.now>p.now?(r.cpu.user+r.cpu.system-p.cpu.user-p.cpu.system)/(r.now-p.now)/10/r.cores:undefined;
@@ -101,7 +105,9 @@ export function marketAnalysis(){
         processCpu:rows===timeline&&last.now>first!.now?round((last.cpu.user+last.cpu.system-first!.cpu.user-first!.cpu.system)/(last.now-first!.now)/10/last.cores):undefined,
         workerCpu:a.workerCpu!==undefined&&z.workerCpu!==undefined&&z.time>a.time?round((z.workerCpu-a.workerCpu)/(z.time-a.time)/10/last.cores):undefined};
     };
+    const {summary,details}=outcomes.result();
     return {start,until:last.now,finish,skipped,plannedEnd:last.end,cores:last.cores,settings,comparisons,diffs,
+      outcomes:summary,episodes:details,
       unique:Object.fromEntries([...prices].map(([key,v])=>[key,{prices:v.size,episodes:episodes.get(key)!.size}])),
       selectedUnique:allSelected.size,readyUnique:allReady.size,firstBothSec:firstBoth?round((firstBoth-start)/1000):null,
       firstBook:timeline.find(t=>t.ready)?.sec,firstFull:full?.sec,issues:[...issues],
@@ -122,7 +128,7 @@ if(import.meta.main){
   const data=report.result();
   if(process.argv.includes('--full'))console.log(JSON.stringify(data));
   else{
-    const {timeline,examples,settings,...summary}=data;
+    const {timeline,examples,settings,episodes,...summary}=data;
     console.log(JSON.stringify(summary,null,2));
   }
 }

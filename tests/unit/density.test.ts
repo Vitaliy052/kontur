@@ -5,6 +5,7 @@ import {distanceLimit,rankBook} from '../../apps/server/src/market/density/ranki
 import type {Instrument} from '../../packages/contracts/src/market.ts';
 import {broadActivity,rotate,Tape} from '../../apps/server/src/market/density/selection.ts';
 import {DensityService} from '../../apps/server/src/market/density/service.ts';
+import type {Observation} from '../../apps/server/src/market/density/observations.ts';
 import {binanceTrade} from '../../apps/server/src/exchanges/binance/normalize.ts';
 const c={...defaults,neighbors:3,distance:10,ageSec:1,pullPct:2,refillPct:25,mergeTicks:0};
 const target:Target={symbol:'INITUSDT',tick:1,flow:{bid:60000,ask:900000,fills:[]}};
@@ -14,6 +15,25 @@ function book(){
 }
 const diff=(u:number,b:Diff['b']=[],a:Diff['a']=[]):Diff=>({u,pu:u-1,U:u,s:'INITUSDT',E:0,b,a});
 describe('Binance order book',()=>{
+  test('sample records zero size and a delayed trade on the correct side using exchange time',()=>{
+    const order=book(),cfg={...c,ageSec:0,flowSec:0,approach:.6};
+    order.update(target,cfg,2800);
+    order.push({...diff(9),E:1000},2800);
+    const read=(now:number)=>{
+      const evidence:Observation[]=[];
+      order.ranked(now,[],evidence);
+      return evidence;
+    };
+    const [bid,ask]=read(2800);
+    expect(bid).toMatchObject({near:1000,id:expect.stringContaining('/bid/')});
+    order.push({...diff(10,[['100','0']],[['101','1']]),E:1500},3300);
+    expect(read(3800)).toEqual([expect.objectContaining({zero:1500}),expect.objectContaining({zero:undefined})]);
+    order.update({...target,flow:{...target.flow,fills:[[100,100,false,1300],[100,100,true,990],[100,100,true,1600]]}},cfg,3900);
+    expect(read(4000)[0].touch).toBeUndefined();
+    order.update({...target,flow:{...target.flow,fills:[[100,100,true,1475]]}},cfg,4100);
+    expect(read(4800)).toEqual([{...bid,zero:1500,touch:1475},ask]);
+    expect(read(7000)).toEqual([]);
+  });
   test('enforces the 150k minimum before merging and upgrades saved settings',()=>{
     for(const mode of ['auto','fixed'] as const){
       const legacy={...c,mode,floor:20000,fixed:100000};

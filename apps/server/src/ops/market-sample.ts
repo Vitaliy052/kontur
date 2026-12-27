@@ -28,7 +28,8 @@ export function startMarketSample(engine:Engine,minutes:number,stop:AbortSignal,
       version=settings.version;
       const data={start,now,end,version,config,sources,transport:transport?.(),cores:availableParallelism(),cpu:process.cpuUsage(),
         heap:process.memoryUsage().heapUsed,metrics:engine.metrics.snapshot(),feed,
-        withoutMaker:feed&&engine.density?.sampleControl(feed.asOf)};
+        withoutMaker:feed&&engine.density?.sampleControl(feed.asOf),
+        observations:feed&&engine.density?.sampleObservations(feed.asOf)};
       out.write(JSON.stringify(data)+'\n');
     }
     if(now>=end)finish();

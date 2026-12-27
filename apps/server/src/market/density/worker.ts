@@ -3,6 +3,7 @@ import {setDefaultAutoSelectFamilyAttemptTimeout} from 'node:net';
 import WebSocket from 'ws';
 import {OrderBook,resetMirror,type Command,type Diff,type Report,type Target} from './book.ts';
 import type {DensityConfig,DepthHealth} from '../../../../../packages/contracts/src/density.ts';
+import type {Observation} from './observations.ts';
 
 setDefaultAutoSelectFamilyAttemptTimeout(1000);
 type Entry={memory:Map<number,number>;target:Target;book?:OrderBook;buffer:Diff[];token?:number;retry:number;last:number;lateSince?:number;received?:number};
@@ -110,6 +111,7 @@ const capacity=25;
 function report(){
   const asOf=Date.now(),ready:string[]=[],shallow:string[]=[],levels=[],hidden=[];
   const withoutMaker:string[]|undefined=asOf<workerData.sampleUntil?[]:undefined;
+  const observations:Observation[]|undefined=withoutMaker?[]:undefined;
   health.groups=channels.size;
   health.open=[...channels].filter(c=>c.ws?.readyState===WebSocket.OPEN).length;
   health.booksWithRange=0;
@@ -120,12 +122,12 @@ function report(){
     ready.push(symbol);
     if(e.target.reach?.natr5m!=null)health.booksWithRange++;
     if(e.book.shallow)shallow.push(symbol);
-    const ranked=e.book.ranked(asOf,withoutMaker);
+    const ranked=e.book.ranked(asOf,withoutMaker,observations);
     levels.push(...ranked.levels);hidden.push(...ranked.hidden);
   }
   const cpu=process.threadCpuUsage();
   health.threadCpuUs=cpu.user+cpu.system;
-  send({kind:'report',data:{asOf,ready,shallow,levels,hidden,health,withoutMaker}});
+  send({kind:'report',data:{asOf,ready,shallow,levels,hidden,health,withoutMaker,observations}});
 }
 parentPort!.on('message',(cmd:Command)=>{
   const now=Date.now();

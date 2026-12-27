@@ -45,6 +45,20 @@ it('restores a single socket, ignores the old one and retains exact trade IDs pe
   expect(vi.getTimerCount()).toBe(0);
 });
 
+it('accounts for local clock lead in the effective five-second cutoff on both lanes',async()=>{
+  const {sockets,pair,trade,deliver,stats,controller}=fixture();
+  await pair.ready;
+  const clockLead=1800;
+  const delayed=(id:string,transit:number)=>({...trade(id),eventAt:Date.now()-clockLead-transit});
+  sockets[0].send(delayed('1',3200));
+  sockets[1].send(delayed('2',3201));
+  expect(stats.late).toBe(1);
+  expect(deliver).toHaveBeenCalledTimes(1);
+  sockets[0].send(delayed('2',3100));
+  expect(deliver).toHaveBeenCalledTimes(2);
+  controller.abort();
+});
+
 it('does not mask loss with an unconfirmed spare that only receives quotes',async()=>{
   const {sockets,pair,trade}=fixture();
   await pair.ready;

@@ -64,6 +64,10 @@ export class DensityService{
   }
   private post(command:Command){this.worker?.postMessage(command);}
   sampleUntil=0;
+  sampleObservations(asOf:number){
+    if(this.incoming.asOf!==asOf)return;
+    return this.incoming.observations?.filter(row=>this.selected.has(row.id.split('/')[0].split(':')[2]));
+  }
   sampleControl(asOf:number){
     if(this.incoming.asOf!==asOf)return;
     return this.incoming.withoutMaker?.filter(id=>this.selected.has(id.split('/')[0].split(':')[2]));

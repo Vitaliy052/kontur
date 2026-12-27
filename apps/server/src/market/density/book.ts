@@ -1,4 +1,5 @@
 import {rankBook,similar} from './ranking.ts';
+import {BookObservations,type Observation} from './observations.ts';
 import {densityMinimum} from '../../../../../packages/contracts/src/density.ts';
 import type {DensityCandidate,DensityConfig,DensityLevel,DensityReach,DepthHealth,HiddenDensity} from '../../../../../packages/contracts/src/density.ts';
 
@@ -7,7 +8,7 @@ export type Snapshot={lastUpdateId:number;bids:Rows;asks:Rows};
 export type Diff={U:number;u:number;pu:number;b:Rows;a:Rows;s:string;E:number};
 export type Flow={bid:number;ask:number;fills:[number,number,boolean,number?][]};
 export type Target={symbol:string;tick:number;flow:Flow;reach?:DensityReach;paused?:boolean};
-export type BookReport={withoutMaker?:string[];health?:DepthHealth;ready:string[];shallow:string[];levels:DensityLevel[];hidden:HiddenDensity[];asOf:number};
+export type BookReport={observations?:Observation[];withoutMaker?:string[];health?:DepthHealth;ready:string[];shallow:string[];levels:DensityLevel[];hidden:HiddenDensity[];asOf:number};
 export type Command={kind:'targets';config:DensityConfig;targets:Target[]}|{kind:'snapshot';symbol:string;token:number;data?:Snapshot};
 export type Report={kind:'report';data:BookReport}|{kind:'read'|'cancel';symbol:string;token:number};
 type Side='bid'|'ask';
@@ -44,6 +45,8 @@ function apply(book:Map<number,number>,rows:Rows){
 // Only trust the contiguous range covered by the original snapshot. Binance
 // sends absolute sizes, including updates beyond that range.
 export class OrderBook{
+  private observations?:BookObservations;
+  private depthAt=0;
   private seq=0;
   private maps={bid:new Map<number,number>(),ask:new Map<number,number>()};
   private end={bid:0,ask:0};
@@ -83,6 +86,8 @@ export class OrderBook{
       }
     }
     this.target=target;this.config=config;
+    if(target.paused)this.observations=undefined;
+    this.observations?.trades(target.flow.fills);
     for(const [p,amount,buyerMaker,at=now] of target.flow.fills){
       const side=buyerMaker?'bid':'ask';
       const t=this.tracks[side].get(p);
@@ -123,6 +128,9 @@ export class OrderBook{
     this.synced=true;
     this.shallow=false;
     const mid=(bid[0]+ask[0])/2;
+    // Compare executions with exchange timestamps, independent of the PC clock.
+    this.depthAt=d.E;
+    this.observations?.depth(d.E,mid,this.config.approach,this.maps);
     this.scan('bid',bid,mid,now);
     this.scan('ask',ask,mid,now);
   }
@@ -216,10 +224,14 @@ export class OrderBook{
       }
     }
   }
-  ranked(now:number,withoutMaker?:string[]){
+  ranked(now:number,withoutMaker?:string[],observations?:Observation[]){
     // The leading price may change while the rest of the zone survives.
     const members=new Map<string,number[]>(),memory=new Map<string,number>();
     const rows=this.report(now,members);
+    if(observations){
+      this.observations??=new BookObservations();
+      this.observations.record(now,this.depthAt,rows,this.config.approach,observations);
+    }else this.observations=undefined;
     for(const [key,at] of this.lastMirror)if(now-at>=this.config.mirrorMemorySec*1000)this.lastMirror.delete(key);
     for(const [id,keys] of members)for(const key of keys){
       const at=this.lastMirror.get(key);
