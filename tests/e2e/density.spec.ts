@@ -3,6 +3,37 @@ import {profile} from '../../packages/contracts/src/profile.ts';
 import {settingsSchema} from '../../packages/contracts/src/settings.ts';
 import {frameBucket,frameMs,type ChartFrame} from '../../packages/contracts/src/time.ts';
 
+test('background density bursts drain in order and skip vanished levels',async({page})=>{
+  await page.addInitScript(()=>{
+    localStorage.setItem('kontur.signalAlerts',JSON.stringify({desktop:true,muted:true}));
+    const tags:string[]=[];
+    Reflect.set(window,'tags',tags);
+    Reflect.set(window,'Notification',class{
+      static permission='granted';
+      constructor(_title:string,options:{tag:string}){tags.push(options.tag);}
+      close(){}
+    });
+  });
+  const workspace={version:1,value:{pins:[],size:9,exchanges:['binance']}};
+  const settings={version:1,value:profile,effectiveAt:0};
+  let ids:number[]=[1];
+  await page.routeWebSocket('**/ws',()=>{});
+  await page.route('**/api/**',route=>{
+    const levels=ids.map(id=>({id:String(id),price:id,side:'ask',score:id,amount:200000,instrument:'binance:usdt-perp:INITUSDT'}));
+    const data:Record<string,unknown>={session:{csrf:'test'},bootstrap:{workspace,settings,sources:{},signals:[],cursor:0},
+      densities:{state:'live',levels,hidden:[],asOf:Date.now()}};
+    return route.fulfill({json:data[new URL(route.request().url()).pathname.slice(5)]??[]});
+  });
+  await page.goto('/');
+  await expect(page.locator('.density-count')).toHaveText('1');
+  await page.evaluate(()=>Object.defineProperty(document,'hidden',{value:true,configurable:true}));
+  const tags=()=>page.evaluate(()=>Reflect.get(window,'tags'));
+  ids=[1,2,3,4,5,6,7,8];
+  await expect.poll(tags).toEqual(['density-8','density-7','density-6']);
+  ids=[1,2,4,5,6,7,8,9];
+  await expect.poll(tags).toEqual(['density-8','density-7','density-6','density-5','density-4','density-2','density-9']);
+});
+
 test('Binance density board, settings, overlays and removed levels',async({page})=>{
   test.setTimeout(60000);
   await page.addInitScript(()=>{

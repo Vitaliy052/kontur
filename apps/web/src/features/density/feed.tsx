@@ -53,6 +53,7 @@ export function DensityProvider({config=densityDefaults,active,children,alerts}:
     const last=new Map<string,number>();
     const seen=new Set<string>(),announced=new Map<string,number>();
     const desktop=new Map<string,Notification>();
+    let waiting:string[]=[];
     let timer:ReturnType<typeof setTimeout>,initial=true,playingUntil=0,failures=0;
     function notify(feed:DensityFeed){
       const now=Date.now();
@@ -72,10 +73,15 @@ export function DensityProvider({config=densityDefaults,active,children,alerts}:
         }).sort((a,b)=>b.score-a.score);
         setIds(list=>[...list.filter(id=>current.has(id)),...fresh.map(l=>l.id)]);
         if(fresh.length&&config.arrivalSound&&now>=playingUntil&&handlers.current.sound())playingUntil=now+1000;
-        if(handlers.current.desktop)for(const row of fresh.slice(0,3)){
-          const n=desktopAlert(row,r=>handlers.current.open(r));
-          if(n)desktop.set(row.id,n);
-        }
+        if(handlers.current.desktop&&document.hidden){
+          const live=new Map(feed.levels.map(row=>[row.id,row]));
+          waiting=waiting.filter(id=>live.has(id));
+          waiting.push(...fresh.map(row=>row.id));
+          for(const id of waiting.splice(0,3)){
+            const n=desktopAlert(live.get(id)!,r=>handlers.current.open(r));
+            if(n)desktop.set(id,n);
+          }
+        }else waiting=[];
       }
       if(config.sound){
         const present=new Set<string>();
@@ -143,6 +149,7 @@ export function DensityProvider({config=densityDefaults,active,children,alerts}:
       }
     }
     function resume(){
+      if(!document.hidden)waiting=[];
       if(paused&&!document.hidden){paused=false;void read();}
     }
     document.addEventListener('visibilitychange',resume);
