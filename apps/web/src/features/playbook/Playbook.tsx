@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {exchangeName,type Exchange} from '../../../../../packages/contracts/src/exchanges.ts';
-import {isSeconds,secondFrames,type PlaybookFrame} from '../../../../../packages/contracts/src/playbook.ts';
+import {isSeconds,recentBinance,secondFrames,type PlaybookFrame} from '../../../../../packages/contracts/src/playbook.ts';
 import {useArchive} from './archive.ts';
 import {usePracticeDrawings} from './practice.ts';
 import {chartPriceFormat} from '../chart/chart-data.ts';
@@ -14,7 +14,8 @@ import './playbook.css';
 const frames=[...(import.meta.env.MODE==='browser'?[]:secondFrames),'1m','3m','5m','15m','1h'] as const;
 const frameLabel=(frame:PlaybookFrame)=>isSeconds(frame)?frame.slice(0,-1)+'с':frameLabels[frame];
 function makeQuery(id:string,frame:PlaybookFrame,at?:number){
-  return {id,frame,range:windowFor(frame,at)};
+  const now=Date.now();
+  return {id,frame,range:windowFor(frame,at,now,recentBinance(id,at??now,now))};
 }
 
 export default function Playbook({venue,active}:{venue:Exchange;active:boolean}){
@@ -31,7 +32,8 @@ export default function Playbook({venue,active}:{venue:Exchange;active:boolean})
   const cursor=useRef(position);
   const index=Math.floor(position);
   const at=range.start+index*range.step;
-  const {ready,barAt,floor,latest,buffered,exhausted,error,loading,retry,sample,tickSize,unpublished}=useArchive(query,view,position,playing?speed:0);
+  const {ready,barAt,floor,latest,buffered,exhausted,error,loading,retry,sample,tickSize,unpublished,
+    aggregated,short}=useArchive(query,view,position,playing?speed:0);
   useEffect(()=>{
     if(!ready||!exhausted)return;
     if(cursor.current<floor){
@@ -53,7 +55,9 @@ export default function Playbook({venue,active}:{venue:Exchange;active:boolean})
     setQuery(next);
     cursor.current=next.range.position;
     setPosition(cursor.current);
-    setView(initialView(cursor.current));
+    const span=next.range.pageSize<480?clamp(next.range.pageSize*2,24,120):120;
+    setView(span===120&&next.range.pageSize===480?initialView(cursor.current):
+      {from:cursor.current-Math.round(span*.64),span});
   }
   useEffect(()=>{
     if(!active)pause();
@@ -131,7 +135,11 @@ export default function Playbook({venue,active}:{venue:Exchange;active:boolean})
     <div className="pb-stage">
       <div className="pb-info">
         <strong>{symbol}</strong><span>{exchangeName(id)} · {frameLabel(frame)}</span>
-        {second&&<span className="pb-source" title="По времени сделок биржи. Секунды без сделок остаются пустыми.">Архив сделок</span>}
+        {second&&ready&&<span className="pb-source" title={aggregated?
+          'Binance объединяет сделки одной стороны по одной цене за 100 мс. Свечи построены по меткам времени биржи.':
+          'По времени сделок биржи. Секунды без сделок остаются пустыми.'}>
+          {aggregated?'Сгруппированные сделки Binance':'Архив сделок'}
+        </span>}
         {ready&&<div className={'pb-prices '+(!last?'':+last.close>=+last.open?'rise':'fall')}>
           {(['open','high','low','close'] as const).map((field,i)=><span key={field}>
             <small>{['Откр','Макс','Мин','Закр'][i]}</small> {last?format(+last[field]):'—'}
@@ -147,12 +155,14 @@ export default function Playbook({venue,active}:{venue:Exchange;active:boolean})
         </div>}
       </DrawingWorkspace>:
         <div className="pb-empty" role="status">
+          {second&&!unpublished&&!error&&<span className="pb-download" aria-hidden="true"/>}
+          {second&&<strong>{symbol} · {dateLabel.format(at).replace(' г.','')} · {clock.format(at)} МСК</strong>}
           {unpublished?'Биржа публикует сделки после завершения суток по UTC.':error||
-            (second?'Загружаю сделки за день и собираю свечи…':'Загружаю свечи…')}
+            (short?'Загружаю сделки Binance за 4 минуты…':second?'Загружаю сделки за день и собираю свечи…':'Загружаю свечи…')}
+          {error&&<button onClick={retry}>Повторить</button>}
           {second&&(unpublished||error)&&<button onClick={()=>load(id,frame,at-86400000)}>
             Открыть {dateLabel.format(at-86400000).replace(' г.','')} в {clock.format(at)}
           </button>}
-          {error&&<button onClick={retry}>Повторить</button>}
         </div>}
     </div>
     <div className="pb-bottom">

@@ -16,15 +16,18 @@ async function seconds(id:string,frame:SecondFrame,end:number,length:number,sign
 type Block=(Bar|undefined)[];
 type Archive={
   query:Query;blocks:Map<number,Block>;oldest:number;exhausted:boolean;
-  sample?:Bar;tickSize?:string;errors?:Map<number,string>;
+  sample?:Bar;tickSize?:string;errors?:Map<number,string>;aggregated?:boolean;
 };
 
 // Negative indices keep the original time origin stable as older pages arrive.
-export const blockAt=(i:number)=>Math.floor(i/batch)*batch;
+export const blockAt=(i:number,size=batch)=>Math.floor(i/size)*size;
 export function useArchive(query:Query,view:View,position:number,speed=0){
   const [stored,setStored]=useState<Archive>();
   const data=stored?.query===query?stored:undefined;
   const {id,frame,range}=query;
+  const batch=range.pageSize;
+  const block=(i:number)=>blockAt(i,batch);
+  const short=batch<480;
   const [,refresh]=useState(0);
   const second=isSeconds(frame);
   const unpublished=second&&range.end>utcDay(Date.now());
@@ -37,14 +40,15 @@ export function useArchive(query:Query,view:View,position:number,speed=0){
   const oldest=data?.oldest??count;
   const ready=!!data?.blocks.size;
   const floor=data?.exhausted?oldest:oldest-batch;
-  const visibleStart=blockAt(Math.floor(view.from));
+  const visibleStart=block(Math.floor(view.from));
   // At high speed request at least three seconds ahead, even at maximum zoom.
   const padding=Math.max(Math.ceil(speed*3),Math.min(96,Math.ceil(view.span*.4)));
-  const visibleEnd=blockAt(Math.min(latest-1,Math.floor(view.from+view.span)+padding));
-  const cursorBlock=blockAt(Math.floor(position)-1);
+  const visibleEnd=block(Math.min(latest-1,short?Math.floor(position)-1:Math.floor(view.from+view.span)+padding));
+  const cursorBlock=block(Math.floor(position)-1);
   const needed=new Set<number>([cursorBlock]);
+  if(short&&speed&&cursorBlock+batch<latest)needed.add(cursorBlock+batch);
   for(let i=visibleStart;i<=visibleEnd;i+=batch)needed.add(i);
-  if(view.from-oldest<Math.min(96,view.span*.3))needed.add(oldest-batch);
+  if(view.from-oldest<(short?0:Math.min(96,view.span*.3)))needed.add(oldest-batch);
   const blockLength=(i:number)=>Math.min(batch,latest-i);
   const offsets=ready?[...needed]:[count-batch];
   const failed=offsets.find(i=>data?.errors?.has(i));
@@ -79,7 +83,8 @@ export function useArchive(query:Query,view:View,position:number,speed=0){
           if(blocks.size<=16)break;
           if(!needed.has(offset)&&offset!==request)blocks.delete(offset);
         }
-        return {query,blocks,errors:current?.errors,oldest:Math.min(oldest,request),sample:current?.sample??sample,
+        return {query,blocks,errors:current?.errors,aggregated:chart.aggregated||current?.aggregated,
+          oldest:Math.min(oldest,request),sample:current?.sample??sample,
           tickSize:chart.tickSize??current?.tickSize,exhausted:!!current?.exhausted||end<=batch*range.step};
       });
     }).catch(error=>{
@@ -98,13 +103,13 @@ export function useArchive(query:Query,view:View,position:number,speed=0){
     return ()=>controller.abort();
   },[query,request,length]);
   const barAt=(i:number)=>{
-    const start=blockAt(i);
+    const start=block(i);
     return data?.blocks.get(start)?.[i-start];
   };
   const retry=()=>setStored(prev=>prev&&({...prev,errors:undefined}));
-  const playBlock=blockAt(Math.floor(position));
+  const playBlock=block(Math.floor(position));
   let buffered=playBlock+(data?.blocks.get(playBlock)?.length??0);
   if(buffered===playBlock+batch)buffered+=data?.blocks.get(buffered)?.length??0;
   return {ready,floor,oldest,latest,buffered,barAt,loading:request!==undefined,retry,error,unpublished,
-    exhausted:data?.exhausted,sample:data?.sample,tickSize:data?.tickSize};
+    aggregated:data?.aggregated,short,exhausted:data?.exhausted,sample:data?.sample,tickSize:data?.tickSize};
 }

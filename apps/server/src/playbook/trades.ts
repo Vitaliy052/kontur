@@ -68,20 +68,20 @@ async function* member(source:AsyncIterable<Uint8Array>,exchange:Exchange,check:
   if(exchange==='binance'&&remaining!==0)throw Error('Incomplete ZIP');
 }
 
-export async function decodeDay(source:AsyncIterable<Uint8Array>,exchange:Exchange,symbol:string,start:number){
+export async function decodeDay(source:AsyncIterable<Uint8Array>,exchange:Exchange,symbol:string,start:number,aggregated=false){
   const day=emptyDay(),check:{size?:number;crc?:number}={};
   let size=0,crc=0,rest='',rows=0,last=-1;
   const decoder=new TextDecoder();
   const binance=exchange==='binance';
   function parse(row:string){
     if(!row||row==='\r')return;
-    if(!rows&&row.startsWith(binance?'id,price,qty,':'timestamp,symbol,side,'))return;
-    const cols=row.split(',',binance?5:10);
+    if(!rows&&row.startsWith(aggregated?'agg_trade_id,price,':binance?'id,price,qty,':'timestamp,symbol,side,'))return;
+    const cols=row.split(',',aggregated?6:binance?5:10);
     if(!binance&&cols[1]!==symbol)throw Error('Unexpected symbol');
-    const time=binance?Number(cols[4]):Number(cols[0])*1000;
+    const time=binance?Number(cols[aggregated?5:4]):Number(cols[0])*1000;
     const second=Math.floor((time-start)/1000);
     if(second<last)throw Error('Unordered trade archive');
-    const price=Number(cols[binance?1:4]),quote=Number(cols[binance?3:9]);
+    const price=Number(cols[binance?1:4]),quote=aggregated?price*Number(cols[2]):Number(cols[binance?3:9]);
     addTrade(day,second,price,quote);
     rows++;last=second;
   }

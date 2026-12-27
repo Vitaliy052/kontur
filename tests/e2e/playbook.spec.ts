@@ -4,6 +4,8 @@ import {profile} from '../../packages/contracts/src/profile.ts';
 import {frameMs,type ChartFrame} from '../../packages/contracts/src/time.ts';
 
 test('playbook loads archived candles, measures with the middle button and plays through archive pages at 50×',async({page})=>{
+  // A real minute boundary during reload shifts every saved drawing one bar left.
+  await page.clock.setFixedTime(new Date('2026-03-12T12:00:30Z'));
   const errors:string[]=[];
   page.on('pageerror',e=>errors.push(e.message));
   const workspace={version:1,value:{pins:[],size:9,exchanges:['binance','bybit']}};

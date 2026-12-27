@@ -2,7 +2,9 @@ import {Worker} from 'node:worker_threads';
 import type {Exchange} from '../../../../packages/contracts/src/market.ts';
 import {SharedRead} from '../market/shared-read.ts';
 
-type Source=(exchange:Exchange,symbol:string,start:number,signal:AbortSignal)=>Promise<Float64Array>;
+type Day=Float64Array&{aggregated?:boolean};
+type Source=(exchange:Exchange,symbol:string,start:number,signal:AbortSignal)=>Promise<Day>;
+export class ArchiveDenied extends Error{}
 export class ArchiveMissing extends Error{}
 export class NetworkDisabled extends Error{}
 export const fetchDay:Source=(exchange,symbol,start,signal)=>new Promise((resolve,reject)=>{
@@ -10,9 +12,9 @@ export const fetchDay:Source=(exchange,symbol,start,signal)=>new Promise((resolv
   const worker=new Worker(new URL('./worker.ts',import.meta.url),{workerData:{exchange,symbol,start},execArgv:[]});
   const stop=()=>{void worker.terminate();reject(signal.reason);};
   signal.addEventListener('abort',stop,{once:true});
-  worker.once('message',({day,status,reason})=>{
-    if(day instanceof Float64Array)resolve(day);
-    else reject(status===404||status===403?new ArchiveMissing():Error(reason??'Archive HTTP '+status));
+  worker.once('message',({day,status,reason,aggregated})=>{
+    if(day instanceof Float64Array)resolve(Object.assign(day,{aggregated}));
+    else reject(status===404?new ArchiveMissing():status===403?new ArchiveDenied():Error(reason??'Archive HTTP '+status));
     void worker.terminate();
   });
   worker.once('error',reject);
@@ -26,8 +28,8 @@ export const fetchDay:Source=(exchange,symbol,start,signal)=>new Promise((resolv
 // playbook is idle. Bound the total retained data to three instrument-days.
 export class TradeArchive{
   private readonly source:Source;
-  private cache=new Map<string,Float64Array>();
-  private reading=new Map<string,SharedRead<Float64Array>>();
+  private cache=new Map<string,Day>();
+  private reading=new Map<string,SharedRead<Day>>();
   private queue=Promise.resolve();
   constructor(source:Source=fetchDay){this.source=source;}
   async read(id:string,start:number,signal:AbortSignal,network?:AbortSignal){
@@ -43,7 +45,7 @@ export class TradeArchive{
     if(!pending||pending.cancelled){
       if(this.reading.size>=4)throw Error('Archive queue full');
       const [exchange,,symbol]=id.split(':');
-      const job:SharedRead<Float64Array>=new SharedRead(stop=>{
+      const job:SharedRead<Day>=new SharedRead(stop=>{
         const load=this.queue.then(async()=>{
           const active=AbortSignal.any([stop,AbortSignal.timeout(125000),...(network?[network]:[])]);
           active.throwIfAborted();

@@ -8,4 +8,7 @@ export type PlaybookFrame=SecondFrame|ChartFrame;
 export const isSeconds=(frame:PlaybookFrame):frame is SecondFrame=>frame.endsWith('s');
 export const playbookStep=(frame:PlaybookFrame)=>isSeconds(frame)?Number.parseInt(frame)*1000:frameMs(frame);
 export const utcDay=(ms:number)=>Math.floor(ms/86400000)*86400000;
-export type SecondPage={instrumentId:string;bars:Bar[];tickSize?:string};
+export const recentWindow=240_000;
+export const recentBinance=(id:string,from:number,now=Date.now())=>
+  id.startsWith('binance:')&&from>=now-48*3600_000+60_000;
+export type SecondPage={instrumentId:string;bars:Bar[];tickSize?:string;aggregated?:boolean};

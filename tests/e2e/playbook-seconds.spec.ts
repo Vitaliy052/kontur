@@ -78,9 +78,11 @@ test('avoids unavailable current day downloads and retries a failed historical d
     const url=new URL(route.request().url()),q=url.searchParams;
     if(url.pathname==='/api/playbook/seconds'){
       requests++;
+      const step=playbookStep(q.get('frame') as PlaybookFrame);
+      expect(Number(q.get('limit'))*step).toBe(240000);
       expect(Number(q.get('before'))).toBeLessThanOrEqual(Date.UTC(2026,2,12));
       if(requests===1)return route.fulfill({status:503,json:{error:'Архив не загрузился.'}});
-      return route.fulfill({json:{instrumentId:q.get('instrumentId'),bars:[],tickSize:'0.01'}});
+      return route.fulfill({json:{instrumentId:q.get('instrumentId'),bars:[],tickSize:'0.01',aggregated:true}});
     }
     const data:Record<string,unknown>={session:{csrf:'test'},workspace,
       bootstrap:{cursor:0,settings:{version:1,effectiveAt:Date.now(),value:profile},workspace,sources:{},signals:[]},
@@ -96,5 +98,10 @@ test('avoids unavailable current day downloads and retries a failed historical d
   await expect(page.getByText(/Архив не загрузился/)).toBeVisible();
   await page.getByRole('button',{name:'Повторить',exact:true}).click();
   await expect(page.getByText('Нет сделок в интервале')).toBeVisible();
-  expect(requests).toBeGreaterThanOrEqual(2);
+  await expect(page.getByText('Сгруппированные сделки Binance')).toBeVisible();
+  for(const frame of secondFrames.slice(1)){
+    await page.getByRole('button',{name:frame.replace('s','с'),exact:true}).click();
+    await expect(page.getByRole('slider',{name:'Линия воспроизведения'})).toHaveAttribute('aria-valuetext','14:17:00');
+  }
+  expect(requests).toBeGreaterThanOrEqual(6);
 });

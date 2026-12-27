@@ -4,6 +4,8 @@ import {crc32,deflateRawSync,gzipSync} from 'node:zlib';
 import {Readable} from 'node:stream';
 import {registerPlaybook} from '../../apps/server/src/api/playbook.ts';
 import {download} from '../../apps/server/src/playbook/download.ts';
+import {collectRecent,RecentBinance} from '../../apps/server/src/playbook/recent.ts';
+import {RestClient} from '../../apps/server/src/exchanges/rest.ts';
 import {TradeArchive} from '../../apps/server/src/playbook/archive.ts';
 import {addTrade,candles,decodeDay,emptyDay} from '../../apps/server/src/playbook/trades.ts';
 import {secondFrames,playbookStep,utcDay} from '../../packages/contracts/src/playbook.ts';
@@ -55,6 +57,45 @@ it('decodes both trade formats across chunk boundaries, keeping true OHLC and em
   packed[14]^=1;
   await expect(decodeDay(Readable.from([packed]),'binance',symbol,start)).rejects.toThrow();
   await expect(decodeDay(Readable.from([gzipSync(gz).subarray(0,-5)]),'bybit',symbol,start)).rejects.toThrow();
+});
+
+it('also decodes Binance aggregate day archives with quantity and trade time in different columns',async()=>{
+  const header='agg_trade_id,price,quantity,first_trade_id,last_trade_id,transact_time,is_buyer_maker';
+  const csv=[header,'11,90.01,2,12,16,'+start+',true','12,91,3,17,17,'+(start+999)+',false'].join('\n');
+  const data=await decodeDay(Readable.from([zip(csv)]),'binance',symbol,start,true);
+  expect(candles(data,start,start,start+1000,1000)).toMatchObject([{open:'90.01',close:'91',turnover:'453.02'}]);
+});
+
+it('paginates by inclusive ID through tied timestamps and rejects missing trades',async()=>{
+  const page=Array.from({length:1000},(_,i)=>({a:i+100,T:start+999,p:'10',q:'1'}));
+  const read=vi.fn().mockResolvedValueOnce(page).mockResolvedValueOnce([
+    {a:1100,T:start+999,p:'11',q:'2'},{a:1101,T:start+1000,p:'1000',q:'2'}]);
+  const signal=new AbortController().signal;
+  const result=await collectRecent(symbol,start,start+1000,signal,read);
+  expect(candles(result,start,start,start+1000,1000)).toMatchObject([{close:'11',turnover:'10022'}]);
+  expect(Object.fromEntries(read.mock.calls[1][0])).toEqual({fromId:'1100',limit:'1000',symbol});
+  read.mockResolvedValueOnce(page).mockResolvedValueOnce([{a:1101,T:start+1000,p:'11',q:'2'}]);
+  await expect(collectRecent(symbol,start,start+1000,signal,read)).rejects.toThrow('Discontinuous');
+});
+
+it('replays a recent Binance day across all frames from one four-minute API window without a daily ZIP',async()=>{
+  const app=Fastify(),client=new RestClient('https://example.test',400);
+  const from=utcDay(Date.now())-8*3600_000;
+  const get=vi.spyOn(client,'get').mockResolvedValue([{a:1,T:from,p:'101',q:'0.3'}]);
+  const archive=new TradeArchive(vi.fn(async()=>{throw Error('Missing daily file');}));
+  registerPlaybook(app,{chartInstrument:async()=>({tickSize:'0.1',status:'trading',turnover24h:null,priceChange24h:null})},
+    new AbortController().signal,undefined,archive,new RecentBinance(client));
+  try{
+    for(const frame of secondFrames){
+      const range=windowFor(frame,from+60000,Date.now(),true);
+      expect(range.end).toBe(from+240000);
+      const response=await app.inject({url:'/api/playbook/seconds',query:{instrumentId:id,frame,
+        before:String(range.end),limit:String(range.pageSize)}});
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({aggregated:true,bars:[{openAt:from,turnover:'30.3'}]});
+    }
+    expect(get).toHaveBeenCalledOnce();
+  }finally{await app.close();}
 });
 
 it('bounds all five pages to UTC days without changing regular charts or revealing a future close',()=>{
