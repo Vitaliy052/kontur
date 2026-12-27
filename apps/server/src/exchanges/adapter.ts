@@ -6,7 +6,7 @@ export type MarketObservation = (Trade |
   {kind:'oi';instrumentId:string;eventAt:number;receivedAt:number;point:OiPoint} |
   {kind:'liquidation';instrumentId:string;eventAt:number;receivedAt:number;point:LiqPoint;priceBasis?:'execution'|'bankruptcy';referencePrice?:string;qtyBase?:string} |
   {kind:'mark';instrumentId:string;eventAt:number;receivedAt:number;price:string}) & {receivedMono?:number};
-export type Stream = {ready:Promise<void>; done:Promise<string>; close():void};
+export type Stream = {ready:Promise<void>; done:Promise<string>; close():void; setPaused?(paused:boolean):void};
 export type OiPeriod='5m'|'15m'|'1h'|'4h';
 export interface Adapter {
   readonly exchange:Exchange;

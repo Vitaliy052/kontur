@@ -21,16 +21,17 @@ afterEach(()=>{vi.useRealTimers();vi.restoreAllMocks();});
 function fixture(){
   const items:Instrument[]=['SOL','OP'].map(base=>({exchange:'binance',symbol:base+'USDT',base,
     id:'binance:usdt-perp:'+base+'USDT',tickSize:'0.01',qtyStep:'1',price:'1',turnover24h:'9000000',updatedAt:Date.now()}));
-  const connections:{send:(event:MarketObservation)=>void;close:ReturnType<typeof vi.fn<()=>void>>}[]=[];
+  const connections:{send:(event:MarketObservation)=>void;close:ReturnType<typeof vi.fn<()=>void>>;setPaused:ReturnType<typeof vi.fn>}[]=[];
   const adapter:Adapter={exchange:'binance',grouping:{size:1,rotationMs:Infinity},loadUniverse:async()=>items,
     loadFunding:async()=>new Map(),loadHistory:async()=>[],subscribe(_symbols,send){
       const ended=Promise.withResolvers<string>();
       const close=vi.fn(()=>ended.resolve('closed'));
-      connections.push({send,close});
-      return {ready:Promise.resolve(),done:ended.promise,close};
+      const setPaused=vi.fn();
+      connections.push({send,close,setPaused});
+      return {ready:Promise.resolve(),done:ended.promise,close,setPaused};
     }};
   const store={workspace:async()=>({value:{pins:[]}}),saveInstruments:vi.fn(),saveBars:vi.fn(),groupGap:vi.fn(),
-    activeRules:async()=>[],loadPanels:async()=>({oi:[],liq:[]}),savePanels:vi.fn(),feed:async()=>[]};
+    activeRules:async()=>[],loadPanels:async()=>({oi:[],liq:[]}),gap:vi.fn(),savePanels:vi.fn(),feed:async()=>[]};
   const engine=new Engine(store as unknown as Store,{version:1,effectiveAt:0,value:structuredClone(profile)},
     {publishBar(){},publishSignal(){},publishStatus(){}});
   const stop=new AbortController();
@@ -209,7 +210,80 @@ it('backs off after repeated post-warmup failures until a full stable minute',as
   }finally{stop.abort();await task;engine.clearOutput();}
 });
 
-it('keeps both sockets after a blocked panel write and records lost coverage',async()=>{
+it('orders BTC changes on their own venue without blocking the other venue',async()=>{
+  const {engine,items}=fixture();
+  const gate=Promise.withResolvers<void>(),other=Promise.withResolvers<void>();
+  const order:number[]=[];
+  vi.spyOn(engine as unknown as {process:(v:MarketObservation)=>Promise<void>},'process').mockImplementation(async v=>{
+    order.push(v.eventAt);
+    if(v.eventAt===1)await gate.promise;
+    if(v.eventAt===4)other.resolve();
+  });
+  const trade=(instrumentId:string,eventAt:number)=>engine.observe({kind:'trade',instrumentId,eventAt,receivedAt:eventAt,
+    price:'1',qtyBase:'1',quoteTurnover:'1',source:'aggTrade',quality:'complete',tradeId:String(eventAt)});
+  const done=Promise.all([trade(items[0].id,1),trade('binance:usdt-perp:BTCUSDT',2),
+    trade(items[1].id,3),trade('bybit:usdt-perp:BTCUSDT',4)]);
+  await other.promise;
+  expect(order).toEqual([1,4]);
+  gate.resolve();
+  await done;
+  expect(order).toEqual([1,4,2,3]);
+});
+
+it('preserves same-minute liquidation updates during a live snapshot',async()=>{
+  const {engine,items,store}=fixture(),instrumentId=items[0].id;
+  engine.seed(instrumentId,[],0);
+  engine.setScanning(instrumentId,false);
+  const gate=Promise.withResolvers<void>();
+  const send=(time:number)=>engine.observe({kind:'liquidation',instrumentId,eventAt:time,receivedAt:time,
+    point:{time,long:'1',short:'0'}});
+  await send(60001);
+  store.savePanels.mockReturnValueOnce(gate.promise);
+  const first=engine.maintenance(60001,true);
+  await send(60002);
+  gate.resolve();
+  await first;
+  await engine.maintenance(60003,true);
+  expect(store.savePanels.mock.calls.map(([,liq])=>liq.get(instrumentId+'|60000').long)).toEqual(['1','2']);
+});
+
+it('retries one broken history without restarting the healthy subscription',async()=>{
+  vi.useFakeTimers();
+  const {engine,adapter,stop,store,connections,items}=fixture();
+  adapter.grouping!.size=2;
+  let fail=true;
+  adapter.loadHistory=async symbol=>{
+    if(symbol===items[0].symbol&&fail){fail=false;throw Error('invalid history');}
+    return [];
+  };
+  const task=supervise(adapter,engine,stop.signal);
+  try{
+    await vi.advanceTimersByTimeAsync(1);
+    expect(store.saveBars).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(17000);
+    expect(store.saveBars).toHaveBeenCalledTimes(2);
+    expect(connections).toHaveLength(1);
+    expect(connections[0].close).not.toHaveBeenCalled();
+  }finally{stop.abort();await task;engine.clearOutput();}
+});
+
+it('pauses and resumes just the congested socket before reaching capacity',async()=>{
+  vi.useFakeTimers();
+  const {engine,adapter,stop,connections,mark}=fixture();
+  const task=supervise(adapter,engine,stop.signal);
+  try{
+    await vi.advanceTimersByTimeAsync(0);
+    for(let i=0;i<22500;i++)mark(0);
+    expect(connections[0].setPaused).toHaveBeenCalledWith(true);
+    expect(engine.metrics.snapshot().binance.queue.depth).toBe(22500);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(connections[0].setPaused).toHaveBeenLastCalledWith(false);
+    expect(connections[1].setPaused).not.toHaveBeenCalledWith(true);
+    expect(engine.metrics.snapshot().binance.queue).toMatchObject({dropped:0,depth:0});
+  }finally{stop.abort();await task;engine.clearOutput();}
+},15000);
+
+it('keeps both sockets processing without loss during a blocked live panel write',async()=>{
   vi.useFakeTimers();
   const {engine,adapter,stop,store,connections,mark}=fixture();
   const task=supervise(adapter,engine,stop.signal);
@@ -217,15 +291,15 @@ it('keeps both sockets after a blocked panel write and records lost coverage',as
   try {
     await vi.advanceTimersByTimeAsync(0);
     store.savePanels.mockReturnValueOnce(gate.promise);
-    const write=engine.maintenance(Date.now(),false);
+    const write=engine.maintenance(Date.now(),true);
     for(let i=0;i<2;i++){mark(i);mark(i);}
     await vi.advanceTimersByTimeAsync(21_000);
     gate.resolve();
     await write;
     await vi.advanceTimersByTimeAsync(2000);
     expect(connections).toHaveLength(2);
-    expect(store.groupGap).toHaveBeenCalled();
-    expect(engine.metrics.snapshot().binance.queue).toMatchObject({dropped:4});
+    expect(store.groupGap).not.toHaveBeenCalled();
+    expect(engine.metrics.snapshot().binance.queue).toMatchObject({dropped:0,depth:0});
     mark(0);mark(1);
     await vi.advanceTimersByTimeAsync(100);
     expect(connections.every(c=>!c.close.mock.calls.length)).toBe(true);

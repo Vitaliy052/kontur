@@ -3,7 +3,6 @@ import {bucket} from '../../../../packages/contracts/src/market.ts';
 import type {Instrument,SourceState} from '../../../../packages/contracts/src/market.ts';
 import type {Adapter,MarketObservation} from '../exchanges/adapter.ts';
 import {manageStream} from '../exchanges/handover.ts';
-import {TemporaryRestError} from '../exchanges/rest.ts';
 import {checkCatalogue,eligible} from './universe.ts';
 import type {Engine} from './engine.ts';
 import {defaultBtcGuard} from '../../../../packages/contracts/src/btc-guard.ts';
@@ -223,8 +222,22 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
     const loading=new Map<string,MarketObservation[]>();
     const skipped=new Map<string,number>();
     const deferred=new Map<string,number>();
-    const temporaryRest=(error:unknown)=>!signal.aborted&&error instanceof TemporaryRestError;
     let buffered=0;
+    let paused=false,bufferedSince=Infinity,batchSince=Infinity,inFlight=0;
+    function measure(){
+      const depth=buffered+queue.length+inFlight;
+      const oldest=Math.min(bufferedSince,batchSince,queue[0]?.receivedAt??Infinity);
+      engine.metrics.queue(exchange,depth,depth?Date.now()-oldest:0,group);
+      // Only a drainable live queue may pause a socket. Waiting for REST
+      // history must never prevent subscription acknowledgements.
+      if(!paused&&queue.length>=limit*.75){paused=true;stream?.setPaused(true);}
+      else if(paused&&queue.length<=limit*.25){paused=false;stream?.setPaused(false);}
+    }
+    function refreshBuffered(){
+      bufferedSince=Infinity;
+      for(const rows of loading.values())if(rows.length)bufferedSince=Math.min(bufferedSince,rows[0].receivedAt);
+      measure();
+    }
     let lastTrade=0;
     const lost=new Map<string,number>();
     function discard(event:MarketObservation) {
@@ -250,12 +263,14 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
       pumping=(async ()=>{
         while(queue.length&&!signal.aborted) {
           const now=Date.now();
-          engine.metrics.queue(exchange,buffered+queue.length,now-queue[0].receivedAt,group);
           let stale=0;
           while(stale<queue.length && now-queue[stale].receivedAt>maxLag) discard(queue[stale++]);
           if(stale) queue.splice(0,stale);
           if(lost.size) await recordLoss();
           const batch=queue.splice(0,256);
+          batchSince=batch[0]?.receivedAt??Infinity;
+          inFlight=batch.length;
+          measure();
           batch.sort((a,b)=>a.eventAt-b.eventAt);
           for(const event of batch) {
             if(signal.aborted) break;
@@ -273,9 +288,11 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
               report();
             }
           }
+          inFlight=0;batchSince=Infinity;
+          measure();
         }
         if(lost.size) await recordLoss();
-        engine.metrics.queue(exchange,buffered+queue.length,0,group);
+        measure();
       })().catch(error=>{failure=String(error);controller.abort();}).finally(()=>{
         pumping=undefined;
         if(queue.length) schedule();
@@ -284,7 +301,7 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
     function observe(event:MarketObservation) {
       if(!selectedMap.has(event.instrumentId)||!group.desired.has(event.instrumentId)||signal.aborted||deferred.has(event.instrumentId)) return;
       event={...event,receivedMono:performance.now()};
-      if(buffered+queue.length>=limit) {
+      if(buffered+queue.length+inFlight>=limit) {
         if(queue.length) {
           for(const old of queue.splice(0,Math.ceil(limit/10))) discard(old);
         } else {
@@ -293,20 +310,24 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
           if(!pending.length) loading.delete(old.instrumentId);
           if(!skipped.has(old.instrumentId)) skipped.set(old.instrumentId,old.eventAt);
           buffered--;
+          refreshBuffered();
           engine.metrics.drop(exchange,1);
         }
       }
-      if(warmed.has(event.instrumentId)){queue.push(event);schedule();return;}
+      if(warmed.has(event.instrumentId)){queue.push(event);measure();schedule();return;}
       const pending=loading.get(event.instrumentId)??[];
       if(pending.length>=512) {
         if(!skipped.has(event.instrumentId)) skipped.set(event.instrumentId,pending[0].eventAt);
         pending.shift();
         buffered--;
+        refreshBuffered();
         engine.metrics.drop(exchange,1);
       }
       pending.push(event);
       loading.set(event.instrumentId,pending);
       buffered++;
+      bufferedSince=Math.min(bufferedSince,event.receivedAt);
+      measure();
     }
     try {
       if(!selectedMap.size) break;
@@ -331,11 +352,13 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
         let history;
         try{history=await adapter.loadHistory(item.symbol,before,depth,signal);}
         catch(error){
-          if(!temporaryRest(error)) throw error;
+          if(signal.aborted||!group.desired.has(item.id))return;
+          log?.warn({exchange,symbol:item.symbol,err:error},'Повтор загрузки истории инструмента');
           const lost=loading.get(item.id)??[];
           if(!skipped.has(item.id)) skipped.set(item.id,lost[0]?.eventAt??observedAt);
           buffered-=lost.length;
           loading.delete(item.id);
+          refreshBuffered();
           engine.setScanning(item.id,false);
           deferred.set(item.id,Date.now()+restRetryMs);
           return;
@@ -360,6 +383,7 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
         deferred.delete(item.id);
         warmed.add(item.id);
         for(const event of fresh) if(event.eventAt>=start || event.kind==='mark' || event.kind==='oi') queue.push(event);
+        refreshBuffered();
         if(omitted!==undefined) {
           const reason=initial?'Часть стартового буфера устарела, свеча прогревается заново':
             'История инструмента догружена после сбоя REST';
@@ -451,6 +475,7 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
               loading.delete(id);skipped.delete(id);deferred.delete(id);
             }
             selectedMap=next;
+            refreshBuffered();
           }).then(async switched=>{
             if(!switched) {replaceAfter=Date.now()+restRetryMs;return;}
             await coverageReset;

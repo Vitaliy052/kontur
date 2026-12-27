@@ -72,7 +72,7 @@ it('commits once across service instances and freezes the Telegram destination',
  expect((await a.snapshot()).alerts[0]).toMatchObject({enabled:false,version:2});
  }finally{await pool.end();}
 },20000);
-it('rolls back both level and event when persistence fails, then rebaselines',async()=>{
+it('retains the original crossing across repeated write failures and recovery without another trade',async()=>{
  const {pool}=await testDatabase('price_atomic');const service=new PriceAlertService(pool);
  try{
  const alert=await service.create({instrumentId,price:'100'});await service.observe(trade('99',1));
@@ -81,9 +81,16 @@ it('rolls back both level and event when persistence fails, then rebaselines',as
  await expect(service.observe(trade('101',2))).rejects.toThrow('injected');
  expect((await pool.query('SELECT enabled,version FROM price_alerts WHERE id=$1',[alert.id])).rows[0]).toEqual({enabled:true,version:1});
  expect((await service.snapshot()).events).toHaveLength(0);
+ expect(service.pendingCrossings).toBe(1);
+ await expect(service.remove(alert.id,1)).rejects.toMatchObject({statusCode:503});
+ await expect(service.update(alert.id,1,{price:'102'})).rejects.toMatchObject({statusCode:503});
+ await service.observe(trade('99',3));
+ await expect(service.retryPending()).rejects.toThrow('injected');
  await pool.query('DROP TRIGGER reject_alert_event ON price_alert_events');
- await service.observe(trade('101',3));expect((await service.snapshot()).events).toHaveLength(0);
- await service.observe(trade('99',4));expect((await service.snapshot()).events).toHaveLength(1);
+ await Promise.all([service.retryPending(Date.now()+30000),service.retryPending(Date.now()+30000)]);
+ expect(service.pendingCrossings).toBe(0);
+ await service.observe(trade('102',4));
+ expect((await service.snapshot()).events).toMatchObject([{price:'101',direction:'up',marketAt:2}]);
  }finally{await pool.end();}
 },20000);
 it('retries all levels crossed by one trade without committing a partial batch',async()=>{

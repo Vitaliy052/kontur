@@ -116,5 +116,5 @@ function aggregateStreams(streams:Stream[]):Stream {
     close();
     return reason;
   });
-  return {ready,done,close};
+  return {ready,done,close,setPaused:paused=>streams.forEach(stream=>stream.setPaused?.(paused))};
 }

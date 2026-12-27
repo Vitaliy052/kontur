@@ -40,8 +40,12 @@ export class MarketMetrics {
     const d=this.delays[exchange],groups=this.queues[exchange];
     const previous=groups.get(group);
     d.queue+=depth-(previous?.depth??0);
-    if(depth)groups.set(group,{depth,since:Date.now()-Math.max(0,age)});
-    else groups.delete(group);
+    if(!depth)groups.delete(group);
+    else{
+      const since=Date.now()-Math.max(0,age);
+      if(previous){previous.depth=depth;previous.since=since;}
+      else groups.set(group,{depth,since});
+    }
     d.peak=Math.max(d.queue,d.peak);
   }
   snapshot() {

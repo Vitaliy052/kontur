@@ -22,6 +22,13 @@ export class PriceAlertService {
  private baselines=new Map<string,Baseline>();
  private unprimed=new Set<string>();
  private operations:Promise<unknown>=Promise.resolve();
+ // Reserve each crossed version until its original transaction is reconciled.
+ // At most one reservation per active alert, never a queue of incoming trades.
+ private reserved=new Set<string>();
+ private retries=new Set<()=>Promise<void>>();
+ private retrying=false;
+ private retryAt=0;
+ private retryDelay=1000;
  private pool:Pool;
  private callbacks:{event?:(event:PriceAlertEvent)=>void;change?:(alertId?:string)=>void};
  private telegramDestination:()=>TelegramDestination;
@@ -38,7 +45,27 @@ export class PriceAlertService {
   this.revision++;
  }
  recover(){return this.serial(async()=>{const result=await this.pool.query<AlertRow>('SELECT * FROM price_alerts ORDER BY created_at,id LIMIT 1000');this.alerts=new Map(result.rows.map(r=>{const a=alertFrom(r);return [a.id,a];}));this.baselines.clear();this.unprimed.clear();this.index();});}
- drain(){return this.operations;}
+ get pendingCrossings(){return this.reserved.size;}
+ async retryPending(now=Date.now()){
+  if(this.retrying||!this.retries.size||now<this.retryAt)return;
+  this.retrying=true;
+  try{
+   for(const retry of [...this.retries]){
+    try{await this.serial(retry);}
+    catch(error){
+     // A failing batch must not head the queue forever.
+     if(this.retries.delete(retry))this.retries.add(retry);
+     throw error;
+    }
+   }
+   this.retryDelay=1000;
+  }catch(error){
+   this.retryAt=Date.now()+this.retryDelay;
+   this.retryDelay=Math.min(30000,this.retryDelay*2);
+   throw error;
+  }finally{this.retrying=false;}
+ }
+ drain(){return this.serial(async()=>{for(const retry of this.retries)await retry();});}
  async snapshot():Promise<PriceAlertSnapshot>{
   // A slow reader must not hold up crossings. Retry if an edit or crossing
   // committed during the read, including the gap between COMMIT and index().
@@ -65,6 +92,7 @@ export class PriceAlertService {
   this.alerts.set(alert.id,alert);this.unprimed.add(alert.id);this.index();this.callbacks.change?.(alert.id);return {...alert};
  });}
  update(id:string,expectedVersion:number,patch:z.infer<typeof priceAlertPatch>){return this.serial(async()=>{
+  if(this.reserved.has(id))throw failure(503,'Пересечение уровня ещё сохраняется');
   const parsed=priceAlertPatch.safeParse(patch);if(!parsed.success||!Number.isInteger(expectedVersion))throw failure(400,'Некорректный уровень');
   const value=parsed.data;if(value.telegram&&!this.telegramDestination())throw failure(400,'Сначала подключи Telegram');
   const client=await this.pool.connect();let alert:PriceAlert;
@@ -81,6 +109,7 @@ export class PriceAlertService {
   this.alerts.set(id,alert);if(value.price!==undefined||value.enabled===true)this.unprimed.add(id);this.index();this.callbacks.change?.(id);return {...alert};
  });}
  remove(id:string,expectedVersion:number){return this.serial(async()=>{
+  if(this.reserved.has(id))throw failure(503,'Пересечение уровня ещё сохраняется');
   const result=await this.pool.query('DELETE FROM price_alerts WHERE id=$1 AND version=$2 RETURNING id',[id,expectedVersion]);
   if(!result.rowCount)throw failure(409,'Уровень изменён или удалён');this.alerts.delete(id);this.index();this.callbacks.change?.(id);return {ok:true};
  });}
@@ -111,7 +140,7 @@ export class PriceAlertService {
   const lower=(value:Decimal,inclusive:boolean)=>{let l=0,r=levels.length;while(l<r){const m=(l+r)>>>1;const cmp=new Decimal(levels[m].price).cmp(value);if(cmp<0||(!inclusive&&cmp===0))l=m+1;else r=m;}return l;};
   const from=up?lower(previous.price,false):lower(price,true);
   const to=up?lower(price,false):lower(previous.price,true);
-  const crossed=levels.slice(from,to).filter(a=>!fresh.has(a.id));
+  const crossed=levels.slice(from,to).filter(a=>!fresh.has(a.id)&&!this.reserved.has(a.id));
   if(!crossed.length)return;
   // Freeze both the destination and event IDs before the first database wait.
   // An ambiguous COMMIT can then be reconciled without firing an alert twice.
@@ -154,16 +183,25 @@ export class PriceAlertService {
    }catch(error){await client.query('ROLLBACK').catch(()=>{});throw error;}
    finally{client.release();}
   };
-  // One bounded retry while subsequent observations are still queued.
-  const result=await persist().catch(persist).catch(error=>{this.resetBaseline([trade.instrumentId]);throw error;});
-  for(const [id,updated] of result.updates){
-   if(updated)this.alerts.set(id,updated);else this.alerts.delete(id);
-   if(updated?.enabled)this.unprimed.add(id);
-  }
-  this.index();
-  for(const event of result.events){
-   this.callbacks.event?.(event);
-   this.callbacks.change?.(event.alertId);
-  }
+  const finish=({updates,events}:Awaited<ReturnType<typeof persist>>)=>{
+   this.retries.delete(retry);
+   for(const [id,updated] of updates){
+    this.reserved.delete(id);
+    if(updated)this.alerts.set(id,updated);else this.alerts.delete(id);
+    if(updated?.enabled)this.unprimed.add(id);
+   }
+   this.index();
+   for(const event of events){
+    this.callbacks.event?.(event);
+    this.callbacks.change?.(event.alertId);
+   }
+  };
+  const retry=async()=>{if(this.retries.has(retry))finish(await persist());};
+  const result=await persist().catch(persist).catch(error=>{
+   for(const {alert} of batch)this.reserved.add(alert.id);
+   this.retries.add(retry);
+   throw error;
+  });
+  finish(result);
  });}
 }

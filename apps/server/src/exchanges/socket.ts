@@ -122,7 +122,10 @@ export function openSocket(options:Subscription, signal:AbortSignal):Stream {
   socket.on('close',code=>finish('Разрыв WS '+code));
   signal.addEventListener('abort',abort,{once:true});
   if(signal.aborted) abort();
-  return {ready,done,close:abort};
+  return {ready,done,close:abort,setPaused(paused){
+    if(stopped||socket.readyState!==WebSocket.OPEN)return;
+    if(paused)socket.pause();else socket.resume();
+  }};
 }
 export function batches<T>(items:T[],size:number) {
   const result:T[][]=[];

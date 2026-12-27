@@ -3,7 +3,7 @@ import type {MarketObservation,Stream} from './adapter.ts';
 type Open=(symbols:string[],deliver:(event:MarketObservation)=>void)=>Stream;
 
 export function manageStream(open:Open,symbols:string[],deliver:(event:MarketObservation)=>void) {
-  let stopped=false;
+  let stopped=false,paused=false;
   let finish!:(reason:string)=>void;
   const done=new Promise<string>(resolve=>{finish=resolve;});
   let candidate:Stream|undefined;
@@ -52,6 +52,7 @@ export function manageStream(open:Open,symbols:string[],deliver:(event:MarketObs
       onSwitch();
       const previous=active;
       active=stream;
+      if(paused)active.setPaused?.(true);
       forwardingInitial=false;
       watch(stream);
       previous.close();
@@ -67,5 +68,8 @@ export function manageStream(open:Open,symbols:string[],deliver:(event:MarketObs
     }
   }
 
-  return {ready:initial.ready,done,close,replace};
+  return {ready:initial.ready,done,close,replace,setPaused(value:boolean){
+    paused=value;
+    if(!stopped)active.setPaused?.(value);
+  }};
 }

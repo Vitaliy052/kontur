@@ -11,7 +11,7 @@ export function pairedStream(open:(send:(event:MarketObservation)=>void)=>Stream
   void ready.promise.catch(()=>{});
   const lanes:Lane[]=Array.from({length:2},()=>({ready:false,lastTrade:0,delay:1000}));
   const seen=new Map<string,number>();
-  let stopped=false;
+  let stopped=false,paused=false;
   function finish(reason:string){
     if(stopped)return;
     stopped=true;
@@ -69,10 +69,14 @@ export function pairedStream(open:(send:(event:MarketObservation)=>void)=>Stream
     void stream.ready.then(()=>{
       if(stopped||lane.stream!==stream)return;
       lane.ready=true;ready.resolve();
+      if(paused)stream.setPaused?.(true);
     },()=>{}); // openSocket always settles done on handshake failure.
     void stream.done.then(reason=>{if(lane.stream===stream)failed(lane,reason);});
   }
   signal.addEventListener('abort',abort,{once:true});
   if(signal.aborted)abort();else for(const lane of lanes)connect(lane);
-  return {ready:ready.promise,done:done.promise,close:abort};
+  return {ready:ready.promise,done:done.promise,close:abort,setPaused(value){
+    paused=value;
+    for(const lane of lanes)lane.stream?.setPaused?.(value);
+  }};
 }

@@ -317,7 +317,8 @@ export class Store {
       FROM jsonb_array_elements($1::jsonb) AS elements(value)
       ON CONFLICT(instrument_id,at) DO UPDATE SET value=excluded.value`,
       [JSON.stringify([...liq].map(([key,point])=>({id:key.split('|')[0],point})))]));
-    await Promise.all(queries);
+    const results=await Promise.allSettled(queries);
+    for(const result of results)if(result.status==='rejected')throw result.reason;
     this.chartReadVersion++;
   }
   async openPumps():Promise<PumpEpisode[]> {

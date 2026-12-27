@@ -17,7 +17,8 @@ export function registerOwnerRoutes(app:FastifyInstance,store:Store,engine:Engin
     const now=Date.now(),feed=engine.density?.list(now);
     const density=feed&&{state:feed.state,diagnostic:engine.density?.diagnostic(now),asOf:feed.asOf,selected:feed.selected.length,ready:feed.ready.length,
       pending:feed.pending,catalogueStale:feed.catalogueStale,health:feed.health};
-    return {sources:engine.sources,settingsVersion:engine.settings.version,density,...engine.metrics.snapshot()};
+    return {sources:engine.sources,settingsVersion:engine.settings.version,density,
+      pendingCrossings:engine.priceAlerts?.pendingCrossings??0,...engine.metrics.snapshot()};
   });
   app.get('/api/settings',async()=>engine.settings);
   app.put('/api/settings',async (request,reply)=>{

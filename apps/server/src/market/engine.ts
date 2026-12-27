@@ -99,7 +99,7 @@ export class Engine {
     this.output.invalidateChart?.(id);
   }
   mergeOiHistory(id:string,points:OiPoint[]) {
-    return this.serial(async ()=>{
+    return this.forInstrument(id,async ()=>{
       this.states.get(id)?.rules.oi.merge(points);
       this.trace?.write({kind:'oi-history',at:Date.now(),id,oi:points});
     });
@@ -133,10 +133,12 @@ export class Engine {
   }
   async drainWrites() {
     await this.pendingOperations();
-    await Promise.allSettled([...this.barWrites,this.priceAlerts?.drain()]);
+    await Promise.allSettled([...this.barWrites,this.priceAlerts?.drain().catch(error=>{
+      console.error('Не удалось завершить запись ценовых пересечений',error);
+    })]);
   }
   restoreBars(id:string,bars:Bar[],observedAt=Date.now()) {
-    return this.serial(async ()=>{
+    return this.forInstrument(id,async ()=>{
       this.invalidateHistory?.(id,'3m');
       const state=this.states.get(id);
       if(!state) return;
@@ -181,10 +183,13 @@ export class Engine {
     }
   }
   resetLiquidations(exchange:Exchange,at:number,ids:string[]) {
-    return this.serial(async ()=>{
+    const reset=(id:string)=>this.states.get(id)?.rules.resetLiquidations(at);
+    const affected=ids.filter(id=>id.startsWith(exchange+':'));
+    if(this.trace)return this.serial(async()=>{
       this.trace?.write({kind:'gap',at,exchange,ids,scope:'liq'});
-      for(const id of ids) if(id.startsWith(exchange+':')) this.states.get(id)?.rules.resetLiquidations(at);
+      affected.forEach(reset);
     });
+    return Promise.all(affected.map(id=>this.forInstrument(id,async()=>reset(id)))).then(()=>{});
   }
   clearOutput() {
     this.metrics.close();
@@ -253,6 +258,28 @@ export class Engine {
     this.operations=result.catch(()=>{});
     return result;
   }
+  private forInstrument<T>(id:string,action:()=>Promise<T>,guard=false){
+    if(this.trace)return this.serial(action);
+    const prefix=id.slice(0,id.indexOf(':')+1);
+    const barrier=prefix+'guard';
+    const key=guard?barrier:id;
+    // BTC pauses affect only this venue. Earlier work on the same venue must
+    // finish before the pause, while the other exchange keeps processing.
+    let before=this.instruments.get(id)??this.instruments.get(barrier)??this.operations;
+    if(guard){
+      const dependencies=[this.operations];
+      for(const [name,work] of this.instruments)if(name.startsWith(prefix)){
+        dependencies.push(work);
+        this.instruments.delete(name);
+      }
+      before=Promise.all(dependencies);
+    }
+    const result=before.then(action);
+    const release=()=>{if(this.instruments.get(key)===tail)this.instruments.delete(key);};
+    const tail=result.then(release,release);
+    this.instruments.set(key,tail);
+    return result;
+  }
   trade(trade:Trade) {return this.observe(trade);}
   observe(input:MarketObservation,deadline?:number) {
     const run=()=>{
@@ -263,14 +290,7 @@ export class Engine {
       }
       return this.process(input).then(()=>true);
     };
-    // Keep BTC guard changes, replay recordings and settings ordered across instruments.
-    if(this.trace||(input.kind==='trade'&&input.instrumentId.endsWith(':BTCUSDT')))return this.serial(run);
-    const id=input.instrumentId;
-    const result=(this.instruments.get(id)??this.operations).then(run);
-    const release=()=>{if(this.instruments.get(id)===tail)this.instruments.delete(id);};
-    const tail=result.then(release,release);
-    this.instruments.set(id,tail);
-    return result;
+    return this.forInstrument(input.instrumentId,run,input.kind==='trade'&&input.instrumentId.endsWith(':BTCUSDT'));
   }
   async saveSettings(expectedVersion:number,value:Settings) {
     return this.serial(async ()=>{
@@ -478,35 +498,55 @@ export class Engine {
   }
   private async savePump(id:string,episode:PumpEpisode) {
     await this.store.savePump(episode);
-    this.output.publishPump?.(episode.id);
     this.persistedPumpAt.set(id,episode.lastAt);
     if(episode.closedAt!==null) {
       this.pumpCool.set(id,episode.coolUntil??episode.closedAt);
       this.pumps.delete(id);
     }
+    try{this.output.publishPump?.(episode.id);}
+    catch(error){console.error('Не удалось опубликовать обновление пампа',error);}
+  }
+  private async flushPanels(){
+    // Values are immutable. Never clear a newer update to the same minute
+    // while the snapshot is being written, or discard a failed snapshot.
+    const oi=new Map(this.pendingOi),liq=new Map(this.pendingLiq);
+    await this.store.savePanels(oi,liq);
+    for(const [key,value] of oi)if(this.pendingOi.get(key)===value)this.pendingOi.delete(key);
+    for(const [key,value] of liq)if(this.pendingLiq.get(key)===value)this.pendingLiq.delete(key);
+  }
+  private async maintainInstrument(id:string,now:number){
+    const pump=this.pumps.get(id);
+    if(pump){
+      if(now>=pump.at+pump.config.trackingSec*1000){
+        await this.savePump(id,trackPump({...pump,coverageGap:pump.coverageGap||!this.states.has(id)},null,now));
+      }else if(pump.lastAt>(this.persistedPumpAt.get(id)??0)){
+        await this.savePump(id,pump);
+      }
+    }
+    const rules=this.states.get(id)?.rules;
+    if(rules?.lastMarketAt&&rules.active.has('liq')&&rules.liquidationDecision(rules.lastMarketAt,this.settings.value)===null){
+      await this.store.setActive(id,'liq',false);
+      rules.active.delete('liq');
+    }
+  }
+  private maintenanceIds(){
+    const ids=new Set(this.pumps.keys());
+    for(const [id,state] of this.states)if(state.rules.active.has('liq'))ids.add(id);
+    return ids;
   }
   maintenance(now:number,live:boolean) {
-    return this.serial(async ()=>{
-      if(live) this.trace?.write({kind:'tick',at:now});
-      await this.store.savePanels(this.pendingOi,this.pendingLiq);
-      this.pendingOi.clear();this.pendingLiq.clear();
-      if(live) {
-        for(const [id,pump] of this.pumps) {
-          if(now>=pump.at+pump.config.trackingSec*1000) {
-            await this.savePump(id,trackPump({...pump,coverageGap:pump.coverageGap||!this.states.has(id)},null,now));
-          } else if(pump.lastAt>(this.persistedPumpAt.get(id)??0)) {
-            await this.savePump(id,pump);
-          }
-        }
-        for(const [id,state] of this.states) {
-          const marketAt=state.rules.lastMarketAt;
-          if(marketAt&&state.rules.active.has('liq')&&state.rules.liquidationDecision(marketAt,this.settings.value)===null) {
-            await this.store.setActive(id,'liq',false);
-            state.rules.active.delete('liq');
-          }
-        }
-      }
+    // Replay and final shutdown require an ordered checkpoint. The live
+    // ticker already prevents overlapping maintenance calls.
+    if(!live||this.trace)return this.serial(async()=>{
+      if(live)this.trace?.write({kind:'tick',at:now});
+      await this.flushPanels();
+      if(live)for(const id of this.maintenanceIds())await this.maintainInstrument(id,now);
       await this.publishCommitted();
+    });
+    const jobs=[this.flushPanels(),this.publishCommitted()];
+    for(const id of this.maintenanceIds())jobs.push(this.forInstrument(id,()=>this.maintainInstrument(id,now)));
+    return Promise.allSettled(jobs).then(results=>{
+      for(const result of results)if(result.status==='rejected')throw result.reason;
     });
   }
   private changeSettings(settings:SettingsVersion) {

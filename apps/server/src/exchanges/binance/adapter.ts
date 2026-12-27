@@ -121,7 +121,8 @@ export function binanceAdapter(config=binanceTransport,network?:import('../chart
       });
       const close=()=>{for(const stream of streams) stream.close();};
       return {ready:Promise.all(streams.map(stream=>stream.ready)).then(()=>{}),
-        done:Promise.race(streams.map(stream=>stream.done)).then(reason=>{close();return reason;}),close};
+        done:Promise.race(streams.map(stream=>stream.done)).then(reason=>{close();return reason;}),close,
+        setPaused:paused=>streams.forEach(stream=>stream.setPaused?.(paused))};
     },
   };
 }

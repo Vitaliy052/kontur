@@ -172,6 +172,7 @@ const pruneArchive=schedulePrune(now=>store.prune(now,barDays,panelDays),3600_00
 const ticker=setInterval(()=>{
   const now=Date.now();
   if(mode==='live') {
+    void engine.priceAlerts?.retryPending(now).catch(err=>app.log.warn({err},'Ожидают записи ценовые пересечения'));
     pruneSignals.tick(now);
     void engine.formations?.tick(now);
     engine.density?.tick(engine.settings.value,now);
