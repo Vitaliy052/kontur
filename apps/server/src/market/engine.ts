@@ -47,6 +47,7 @@ export class Engine {
   private operations:Promise<unknown>=Promise.resolve();
   private instruments=new Map<string,Promise<void>>();
   private publication=Promise.resolve();
+  private settingsWrites=Promise.resolve();
   private barWrites=new Set<Promise<void>>();
   private pendingAlerts=0;
   private earlyAlerts=new WeakSet<Trade>();
@@ -133,6 +134,7 @@ export class Engine {
     return work;
   }
   async drainWrites() {
+    await this.settingsWrites;
     await this.pendingOperations();
     await Promise.allSettled([...this.barWrites,this.priceAlerts?.drain().catch(error=>{
       console.error('Не удалось завершить запись ценовых пересечений',error);
@@ -293,28 +295,31 @@ export class Engine {
     };
     return this.forInstrument(input.instrumentId,run,input.kind==='trade'&&input.instrumentId.endsWith(':BTCUSDT'));
   }
-  async saveSettings(expectedVersion:number,value:Settings) {
-    return this.serial(async ()=>{
-      if(expectedVersion!==this.settings.version) return null;
-      const rules=(['price_fast','price_slow','drop_fast','drop_slow','oi','liq'] as const)
-        .filter(rule=>JSON.stringify(this.settings.value[rule])!==JSON.stringify(value[rule]));
-      const baselines=[];
-      for(const [id,state] of this.states) for(const rule of rules) {
-        const evidence=state.rules.baseline(rule,value);
-        if(evidence!==undefined) baselines.push({id,rule,active:!!evidence});
-      }
-      const change=await this.store.updateSettings(expectedVersion,value,Date.now(),baselines);
-      if(change) {
+  saveSettings(expectedVersion:number,value:Settings) {
+    // At most one connection can wait for a settings change per engine.
+    const save=this.settingsWrites.then(()=>{
+      if(expectedVersion!==this.settings.version)return null;
+      return this.store.withSettingsWrite(expectedVersion,value,commit=>this.serial(async()=>{
+        const rules=(['price_fast','price_slow','drop_fast','drop_slow','oi','liq'] as const)
+          .filter(rule=>JSON.stringify(this.settings.value[rule])!==JSON.stringify(value[rule]));
+        const baselines=[];
+        if(rules.length)for(const [id,state] of this.states)for(const rule of rules){
+          const evidence=state.rules.baseline(rule,value);
+          if(evidence!==undefined)baselines.push({id,rule,active:!!evidence});
+        }
+        const change=await commit(Date.now(),baselines);
         this.changeSettings(change);
-        this.trace?.write({kind:'profile',at:Date.now(),settings:change});
         for(const {id,rule,active} of baselines) {
           const state=this.states.get(id);
           if(active) state?.rules.active.add(rule);
           else state?.rules.active.delete(rule);
         }
-      }
-      return change;
+        this.trace?.write({kind:'profile',at:Date.now(),settings:change});
+        return change;
+      }));
     });
+    this.settingsWrites=save.then(()=>{},()=>{});
+    return save;
   }
   private bufferPanel<T extends OiPoint|LiqPoint>(map:Map<string,T>,kind:'oi'|'liq',id:string,point:T) {
     const key=id+'|'+point.time;
@@ -565,15 +570,18 @@ export class Engine {
     const previous=this.settings;
     this.settings=settings;
     this.btcGuard.configure(settings.value.btcGuard);
+    const pumpChanged=JSON.stringify(previous.value.pump)!==JSON.stringify(settings.value.pump);
+    const volumeChanged=JSON.stringify(previous.value.volume)!==JSON.stringify(settings.value.volume);
+    if(!pumpChanged&&!volumeChanged)return;
     for(const state of this.states.values()) {
-      state.baselineAt=-1;
-      if(JSON.stringify(previous.value.pump)!==JSON.stringify(settings.value.pump)) {
+      if(volumeChanged)state.baselineAt=-1;
+      if(pumpChanged) {
         const needed=Math.ceil(settings.value.pump.windowSec/180)+20;
         state.pumpBlocked=Boolean(state.rules.pump(state.rules.lastMarketAt,settings.value,state.candles.chart(needed)));
       }
       const current=state.candles.current;
       const config=settings.value.volume;
-      if(JSON.stringify(previous.value.volume)!==JSON.stringify(config) && current &&
+      if(volumeChanged && current &&
         volumeEvidence(current,volumeBaseline(current.openAt,state.candles.before(current.openAt,config.bars),config),config)) {
         state.episode=current.openAt;
       }

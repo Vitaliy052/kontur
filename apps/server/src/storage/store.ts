@@ -15,6 +15,8 @@ export {signalRetentionMs};
 const storedSettingsSchema=settingsSchema.strip().extend({density:storedDensitySchema.optional()});
 
 export type NatrReading={id:string;before:number;value:number};
+type Baseline={id:string;rule:RuleId;active:boolean};
+type CommitSettings=(effectiveAt:number,baselines:Baseline[])=>Promise<SettingsVersion>;
 
 export class Store {
   readonly pool:Pool;
@@ -80,18 +82,33 @@ export class Store {
     const {rows:[row]}=await this.pool.query('SELECT * FROM settings_versions ORDER BY version DESC LIMIT 1');
     return {version:row.version,effectiveAt:Number(row.effective_at),value:storedSettingsSchema.parse(row.value)};
   }
-  async updateSettings(expected:number,value:Settings,effectiveAt:number,baselines:{id:string;rule:RuleId;active:boolean}[]=[]):Promise<SettingsVersion|null> {
-    return this.transaction(async client=>{
+  updateSettings(expected:number,value:Settings,effectiveAt:number,baselines:Baseline[]=[]) {
+    return this.withSettingsWrite(expected,value,commit=>commit(effectiveAt,baselines));
+  }
+  // Acquire the connection and the version lock before pausing market events.
+  // The caller must keep its barrier through COMMIT and the in-memory switch.
+  async withSettingsWrite(expected:number,value:Settings,apply:(commit:CommitSettings)=>Promise<SettingsVersion>) {
+    const client=await this.pool.connect();
+    let committed=false;
+    try {
+      await client.query('BEGIN');
       await client.query('SELECT pg_advisory_xact_lock(38482057)');
       const {rows:[row]}=await client.query('SELECT version FROM settings_versions ORDER BY version DESC LIMIT 1');
-      if(row.version!==expected) return null;
+      if(row.version!==expected)return null;
       const version=expected+1;
-      await client.query('INSERT INTO settings_versions(version,effective_at,value) VALUES($1,$2,$3)',[version,effectiveAt,value]);
-      if(baselines.length) await client.query(`INSERT INTO detector_state(instrument_id,rule_id,active)
-        SELECT id,rule,active FROM jsonb_to_recordset($1::jsonb) AS states(id text,rule text,active boolean)
-        ON CONFLICT(instrument_id,rule_id) DO UPDATE SET active=excluded.active`,[JSON.stringify(baselines)]);
-      return {version,effectiveAt,value};
-    });
+      return await apply(async(effectiveAt,baselines)=>{
+        await client.query('INSERT INTO settings_versions(version,effective_at,value) VALUES($1,$2,$3)',[version,effectiveAt,value]);
+        if(baselines.length) await client.query(`INSERT INTO detector_state(instrument_id,rule_id,active)
+          SELECT id,rule,active FROM jsonb_to_recordset($1::jsonb) AS states(id text,rule text,active boolean)
+          ON CONFLICT(instrument_id,rule_id) DO UPDATE SET active=excluded.active`,[JSON.stringify(baselines)]);
+        await client.query('COMMIT');
+        committed=true;
+        return {version,effectiveAt,value};
+      });
+    } finally {
+      if(!committed)await client.query('ROLLBACK').catch(()=>{});
+      client.release();
+    }
   }
   async workspace():Promise<{version:number;value:Workspace}> {
     const {rows:[row]}=await this.pool.query('SELECT version,value FROM workspace');

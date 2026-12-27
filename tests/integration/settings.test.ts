@@ -1,4 +1,7 @@
-import {afterAll,beforeAll,expect,it} from 'vitest';
+import {afterAll,beforeAll,expect,it,vi} from 'vitest';
+import {Engine} from '../../apps/server/src/market/engine.ts';
+import {Store} from '../../apps/server/src/storage/store.ts';
+import {epoch,history,trade} from '../../tools/replay/scaling-fixtures.ts';
 import {Pool} from 'pg';
 import {migrate} from '../../apps/server/src/storage/migrate.ts';
 import {registerOwnerRoutes} from '../../apps/server/src/api/owner.ts';
@@ -10,8 +13,6 @@ beforeAll(async()=>{if(!process.env.TEST_DATABASE_URL) throw Error('Set TEST_DAT
 afterAll(async()=>await pool.end());
 it('returns 409 for a competing versioned save and keeps existing work',async()=>{
   const {createApp}=await import('../../apps/server/src/api/app.ts');
-  const {Store}=await import('../../apps/server/src/storage/store.ts');
-  const {Engine}=await import('../../apps/server/src/market/engine.ts');
   const {hashPassword}=await import('../../apps/server/src/auth/hash.ts');
   const store=new Store(pool);
   const origin='http://127.0.0.1';
@@ -43,4 +44,36 @@ it('returns 409 for a competing versioned save and keeps existing work',async()=
     expect(eligible(sol,persisted)).toBe(false);
     expect(eligible({...sol,id:'bybit:usdt-perp:SOLUSDT',exchange:'bybit'},persisted)).toBe(true);
   } finally{await app.close();}
+});
+
+it('processes both venues on the previous profile while another transaction holds the settings lock',async()=>{
+  const store=new Store(pool),version=await store.currentSettings();
+  const engine=new Engine(store,version,{publishBar(){},publishSignal(){},publishStatus(){}});
+  const lock=await pool.connect();
+  let save:ReturnType<Engine['saveSettings']>|undefined;
+  try{
+    await lock.query('BEGIN');
+    await lock.query('SELECT pg_advisory_xact_lock(38482057)');
+    save=engine.saveSettings(version.version,version.value);
+    await vi.waitFor(async()=>{
+      const waiting=await lock.query(`SELECT 1 FROM pg_locks WHERE locktype='advisory'
+        AND objid=38482057 AND NOT granted AND database=(SELECT oid FROM pg_database WHERE datname=current_database())`);
+      expect(waiting.rows.length).toBeGreaterThan(0);
+    });
+    const processed=['binance','bybit'].map(exchange=>{
+      const instrumentId=exchange+':usdt-perp:WAITUSDT';
+      engine.seed(instrumentId,history(),epoch);
+      return engine.observe({...trade(100,'100'),instrumentId});
+    });
+    await vi.waitFor(()=>expect(engine.lastStreamAt).toEqual({binance:epoch+100,bybit:epoch+100}));
+    expect(engine.settings.version).toBe(version.version);
+    await Promise.all(processed);
+  }finally{
+    await lock.query('ROLLBACK');
+    lock.release();
+    await engine.drainWrites();
+    engine.clearOutput();
+  }
+  expect((await save)?.version).toBe(version.version+1);
+  expect(engine.settings.version).toBe(version.version+1);
 });
