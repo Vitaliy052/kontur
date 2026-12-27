@@ -7,11 +7,26 @@ import {fetchChartArchive} from '../chart/chart-data.ts';
 import {batch,closedSlots,count,latestIndex,type Range,type View} from './timeline.ts';
 
 type Query={id:string;frame:PlaybookFrame;range:Range};
-async function seconds(id:string,frame:SecondFrame,end:number,length:number,signal:AbortSignal){
-  const params=new URLSearchParams({instrumentId:id,frame,before:String(end),limit:String(length)});
-  const page=await api<SecondPage>('playbook/seconds?'+params,{signal});
-  if(page.instrumentId!==id||!Array.isArray(page.bars))throw Error('Получена история другого инструмента.');
-  return page;
+// Keep only completed pages for this mounted playbook. Their absolute
+// cutoffs remain valid when the user jumps between dates or intervals.
+function createReader(){
+  const pages=new Map<string,SecondPage>();
+  return async(id:string,frame:SecondFrame,end:number,length:number,signal:AbortSignal)=>{
+    const params=new URLSearchParams({instrumentId:id,frame,before:String(end),limit:String(length)});
+    const key=params.toString();
+    const cached=pages.get(key);
+    if(cached){
+      pages.delete(key);
+      pages.set(key,cached);
+      return cached;
+    }
+    const page=await api<SecondPage>('playbook/seconds?'+key,{signal});
+    signal.throwIfAborted();
+    if(page.instrumentId!==id||!Array.isArray(page.bars))throw Error('Получена история другого инструмента.');
+    pages.set(key,page);
+    if(pages.size>12)pages.delete(pages.keys().next().value!);
+    return page;
+  };
 }
 type Block=(Bar|undefined)[];
 type Archive={
@@ -23,6 +38,7 @@ type Archive={
 export const blockAt=(i:number,size=batch)=>Math.floor(i/size)*size;
 export function useArchive(query:Query,view:View,position:number,speed=0){
   const [stored,setStored]=useState<Archive>();
+  const [seconds]=useState(createReader);
   const data=stored?.query===query?stored:undefined;
   const {id,frame,range}=query;
   const batch=range.pageSize;
@@ -43,12 +59,15 @@ export function useArchive(query:Query,view:View,position:number,speed=0){
   const visibleStart=block(Math.floor(view.from));
   // At high speed request at least three seconds ahead, even at maximum zoom.
   const padding=Math.max(Math.ceil(speed*3),Math.min(96,Math.ceil(view.span*.4)));
-  const visibleEnd=block(Math.min(latest-1,short?Math.floor(position)-1:Math.floor(view.from+view.span)+padding));
+  // Hidden candles on a paused chart must not trigger a new daily download.
+  const cursorEnd=Math.floor(position)-1;
+  const through=second?cursorEnd+(speed&&!short?padding:0):Math.floor(view.from+view.span)+padding;
+  const visibleEnd=block(Math.min(latest-1,through));
   const cursorBlock=block(Math.floor(position)-1);
   const needed=new Set<number>([cursorBlock]);
   if(short&&speed&&cursorBlock+batch<latest)needed.add(cursorBlock+batch);
   for(let i=visibleStart;i<=visibleEnd;i+=batch)needed.add(i);
-  if(view.from-oldest<(short?0:Math.min(96,view.span*.3)))needed.add(oldest-batch);
+  if(!second&&view.from-oldest<Math.min(96,view.span*.3))needed.add(oldest-batch);
   const blockLength=(i:number)=>Math.min(batch,latest-i);
   const offsets=ready?[...needed]:[count-batch];
   const failed=offsets.find(i=>data?.errors?.has(i));
@@ -101,7 +120,7 @@ export function useArchive(query:Query,view:View,position:number,speed=0){
       });
     });
     return ()=>controller.abort();
-  },[query,request,length]);
+  },[query,request,length,seconds]);
   const barAt=(i:number)=>{
     const start=block(i);
     return data?.blocks.get(start)?.[i-start];

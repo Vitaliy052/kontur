@@ -8,13 +8,14 @@ import type {ChartNetwork} from '../exchanges/chart-network.ts';
 import type {Store} from '../storage/store.ts';
 import {ArchiveDenied,ArchiveMissing,NetworkDisabled,TradeArchive} from '../playbook/archive.ts';
 import {candles} from '../playbook/trades.ts';
+import {DayCache} from '../playbook/day-cache.ts';
 import {whileConnected} from './client-signal.ts';
 
 const query=z.object({instrumentId:instrumentSchema,frame:z.enum(secondFrames),
   before:z.coerce.number().pipe(timeSchema),limit:z.coerce.number().int().min(1).max(480)}).strict();
 
 export function registerPlaybook(app:FastifyInstance,store:Pick<Store,'chartInstrument'>,stop:AbortSignal,
-  network?:ChartNetwork,archive=new TradeArchive(),
+  network?:ChartNetwork,archive=new TradeArchive(undefined,network?new DayCache():undefined),
   recent=new RecentBinance(new RestClient(process.env.BINANCE_REST??'https://fapi.binance.com',400,network))){
   app.get('/api/playbook/seconds',async(request,reply)=>{
     const parsed=query.safeParse(request.query);
@@ -31,12 +32,11 @@ export function registerPlaybook(app:FastifyInstance,store:Pick<Store,'chartInst
       return await whileConnected(reply,async signal=>{
         const active=AbortSignal.any([signal,stop]);
         const meta={instrumentId,tickSize:instrument.tickSize};
-        if(short){
-          const block=await recent.read(instrumentId,from,before,active,network?.signal);
-          return {...meta,aggregated:true,bars:candles(block,from,from,before,step)};
-        }
-        const day=await archive.read(instrumentId,start,active,network?.signal);
-        return {...meta,aggregated:day.aggregated,bars:candles(day,start,from,before,step)};
+        const day=short?await archive.cached(instrumentId,start,active):
+          await archive.read(instrumentId,start,active,network?.signal);
+        if(day)return {...meta,aggregated:day.aggregated,bars:candles(day,start,from,before,step)};
+        const block=await recent.read(instrumentId,from,before,active,network?.signal);
+        return {...meta,aggregated:true,bars:candles(block,from,from,before,step)};
       },350);
     }catch(error){
       if(error instanceof ArchiveMissing)return reply.code(404).send({error:'За этот день биржа не опубликовала архив сделок.'});

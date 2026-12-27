@@ -1,12 +1,14 @@
 import {randomUUID} from 'node:crypto';
 import {mkdir,readFile,readdir,rename,stat,unlink,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
-import {gzipSync,gunzipSync} from 'node:zlib';
+import {gzipSync,gunzip} from 'node:zlib';
+import {promisify} from 'node:util';
 import {instrumentSchema} from '../../../../packages/contracts/src/market.ts';
 import {dayMs} from './trades.ts';
 
-// Only call this from the archive worker. Gzip checks integrity and keeps
-// sparse days compact. Include the instrument and date inside the checksum.
+// Writes run in the archive worker. Cache hits use asynchronous decompression
+// so they need neither a new worker nor synchronous zlib on the scanner loop.
+const unpack=promisify(gunzip);
 const payloadBytes=86400*5*Float64Array.BYTES_PER_ELEMENT;
 const filePattern=/^v1-(binance|bybit)-[A-Z0-9\p{Script=Han}]{2,40}-\d{13}\.gz$/u;
 
@@ -25,7 +27,7 @@ export class DayCache{
     try{
       const path=join(this.root,key);
       if((await stat(path)).size>payloadBytes+8192)return;
-      const raw=gunzipSync(await readFile(path),{maxOutputLength:payloadBytes+512});
+      const raw=await unpack(await readFile(path),{maxOutputLength:payloadBytes+512});
       if(raw.length!==payloadBytes+1+Buffer.byteLength(key)||raw[0]>1||
         raw.toString('utf8',payloadBytes+1)!==key)return;
       const day=new Float64Array(86400*5);

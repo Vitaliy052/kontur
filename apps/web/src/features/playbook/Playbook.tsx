@@ -62,7 +62,7 @@ export default function Playbook({venue,active}:{venue:Exchange;active:boolean})
     setPosition(whole);
     setView(v=>v.from>whole?{...v,from:whole}:v);
   },[]);
-  function load(nextId=id,nextFrame=frame,target?:number,fullDay=query.fullDay&&nextFrame==='10s'&&nextId===id){
+  function load(nextId=id,nextFrame=frame,target?:number,fullDay=query.fullDay&&isSeconds(nextFrame)){
     pause();
     const next=makeQuery(nextId,nextFrame,target,fullDay);
     setQuery(next);
@@ -145,7 +145,7 @@ export default function Playbook({venue,active}:{venue:Exchange;active:boolean})
       </div>
       <Calendar at={at} seconds={second} pause={pause} jump={target=>load(id,frame,target)}/>
     </div>
-    {frame==='10s'&&<WeekStrip at={at} jump={target=>load(id,frame,target,true)}/>}
+    {second&&<WeekStrip at={at} jump={target=>load(id,frame,target,true)}/>}
     <div className="pb-stage">
       <div className="pb-info">
         <strong>{symbol}</strong><span>{exchangeName(id)} · {frameLabel(frame)}</span>
@@ -171,7 +171,7 @@ export default function Playbook({venue,active}:{venue:Exchange;active:boolean})
         <div className="pb-empty" role="status">
           {second&&!unpublished&&!error&&<span className="pb-download" aria-hidden="true"/>}
           {second&&<strong>{symbol} · {dateLabel.format(at).replace(' г.','')} · {clock.format(at)} МСК</strong>}
-          {unpublished?'Биржа публикует сделки после завершения суток по UTC.':error||
+          {unpublished?'Биржа публикует сделки после завершения суток по UTC. Выберите одну из семи дат выше.':error||
             (short?'Загружаю сделки Binance за 4 минуты…':second?'Загружаю сделки за день и собираю свечи…':'Загружаю свечи…')}
           {error&&query.fullDay&&recentBinance(id,at)&&
             <button onClick={()=>load(id,frame,at,false)}>Открыть через API Binance</button>}

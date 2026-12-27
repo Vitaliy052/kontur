@@ -6,6 +6,7 @@ import {registerPlaybook} from '../../apps/server/src/api/playbook.ts';
 import {download} from '../../apps/server/src/playbook/download.ts';
 import {collectRecent,RecentBinance} from '../../apps/server/src/playbook/recent.ts';
 import {RestClient} from '../../apps/server/src/exchanges/rest.ts';
+import {ChartNetwork} from '../../apps/server/src/exchanges/chart-network.ts';
 import {TradeArchive} from '../../apps/server/src/playbook/archive.ts';
 import {addTrade,candles,decodeDay,emptyDay} from '../../apps/server/src/playbook/trades.ts';
 import {secondFrames,playbookStep,utcDay} from '../../packages/contracts/src/playbook.ts';
@@ -53,6 +54,36 @@ it('loads a saved day after restart, rejects wrong dates and broken files, and b
     expect(await readdir(root)).toHaveLength(2);
     expect((await second.read('bybit',symbol,next))?.aggregated).toBe(false);
   }finally{await rm(root,{force:true,recursive:true});}
+});
+
+it('uses disk once across frames without network after restart, including recent Binance and Bybit',async()=>{
+  const root=await mkdtemp(join(tmpdir(),'kontur-replay-')),files=new DayCache(root);
+  const app=Fastify(),network=new ChartNetwork();
+  network.setLocalOnly(true);
+  const source=vi.fn(async()=>{throw Error('Network disabled');});
+  const read=vi.spyOn(files,'read');
+  const start=utcDay(Date.now())-86400000;
+  const before=start+43200000;
+  registerPlaybook(app,{chartInstrument:async()=>({tickSize:'0.01',status:'trading',turnover24h:null,priceChange24h:null})},
+    new AbortController().signal,network,new TradeArchive(source,files));
+  try{
+    for(const exchange of ['binance','bybit']){
+      const day=emptyDay(),price=exchange==='bybit'?10:20;
+      addTrade(day,43199,price,100);
+      await files.save(exchange,symbol,start,day,exchange==='binance');
+      await Promise.all(secondFrames.map(async frame=>{
+        const result=await app.inject({url:'/api/playbook/seconds',query:{instrumentId:exchange+':usdt-perp:'+symbol,
+          frame,before:String(before),limit:String(240000/playbookStep(frame))}});
+        expect(result.statusCode).toBe(200);
+        expect(result.json().bars).toMatchObject([{close:String(price)}]);
+      }));
+    }
+    expect(read).toHaveBeenCalledTimes(2);
+    const missing=await app.inject({url:'/api/playbook/seconds',query:{instrumentId:id,frame:'30s',
+      before:String(before-86400000),limit:'480'}});
+    expect(missing.statusCode).toBe(503);
+    expect(source).not.toHaveBeenCalled();
+  }finally{await app.close();await rm(root,{force:true,recursive:true});}
 });
 
 it('resumes only a contiguous archive with the original identifier',async()=>{

@@ -21,8 +21,6 @@ async function load(aggregated:boolean){
 async function loadDay(){
   const local=['127.0.0.1','localhost','::1'].includes(process.env.HOST??'127.0.0.1');
   const cache=local?new DayCache():undefined;
-  const saved=await cache?.read(exchange,symbol,start);
-  if(saved)return saved;
   let result;
   try{result=await load(false);}
   catch(error){

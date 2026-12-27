@@ -118,3 +118,65 @@ test('avoids unavailable current day downloads and retries a failed historical d
   }
   expect(requests).toBeGreaterThanOrEqual(6);
 });
+
+test('weekly selection follows all seconds and venues, reuses pages and leaves the next UTC day idle on pause',async({page})=>{
+  await page.clock.setFixedTime(new Date('2026-03-12T12:00Z'));
+  const workspace={version:1,value:{pins:[],size:9,exchanges:['binance','bybit']}};
+  const calls:URLSearchParams[]=[];
+  const pair='bybit:usdt-perp:ZRXUSDT';
+  await page.routeWebSocket('**/ws',()=>{});
+  await page.route('**/api/**',route=>{
+    const url=new URL(route.request().url()),q=url.searchParams;
+    if(url.pathname==='/api/playbook/seconds'){
+      calls.push(q);
+      const step=playbookStep(q.get('frame') as PlaybookFrame),before=Number(q.get('before'));
+      const bars=[{openAt:before-step,open:'2',high:'2',low:'2',close:'2',turnover:'2',quality:'complete',final:true,revision:0}];
+      return route.fulfill({json:{instrumentId:q.get('instrumentId'),bars,tickSize:'0.01'}});
+    }
+    const data:Record<string,unknown>={session:{csrf:'test'},workspace,
+      bootstrap:{cursor:0,settings:{version:1,effectiveAt:Date.now(),value:profile},workspace,sources:{},signals:[]},
+      instruments:[{status:'trading',value:{id:pair,symbol:'ZRXUSDT',exchange:'bybit'}}],
+      chart:{instrumentId:q.get('instrumentId'),bars:[],signals:[],oi:[],liq:[]}};
+    return route.fulfill({json:data[url.pathname.slice(5)]??[]});
+  });
+  const button=(name:string)=>page.getByRole('button',{name,exact:true});
+  const dates=page.getByRole('group',{name:'Последние семь завершённых суток'}).getByRole('button');
+  const plot=page.getByRole('slider',{name:'Линия воспроизведения'});
+  await page.goto('/');
+  await button('Плэйбук').click();
+  await button('1с').click();
+  await dates.last().click();
+  await expect(plot).toBeVisible();
+  for(const frame of secondFrames){
+    await button(frame.replace('s','с')).click();
+    await expect(dates).toHaveCount(7);
+    await expect(dates.last()).toHaveAttribute('aria-pressed','true');
+    await expect(plot).toHaveAttribute('aria-valuetext','14:17:00');
+  }
+  expect(calls.every(q=>q.get('limit')==='480')).toBe(true);
+  const loaded=calls.length;
+  await button('1с').click();
+  await expect(plot).toBeVisible();
+  expect(calls.length).toBe(loaded);
+  await page.getByLabel('Инструмент плэйбука').fill('ZRX');
+  await page.locator('.pb-results button').first().click();
+  await expect(plot).toBeVisible();
+  expect(calls.at(-1)?.get('instrumentId')).toBe(pair);
+  await button('Дата и время').click();
+  await page.getByLabel('Время МСК').fill('025950');
+  await button('Перейти').click();
+  await expect(plot).toHaveAttribute('aria-valuetext','02:59:50');
+  const end=Date.UTC(2026,2,11);
+  await expect(page.getByText('Загружаю историю…')).toHaveCount(0);
+  expect(Number(calls.at(-1)?.get('before'))).toBe(end);
+  for(const frame of secondFrames){
+    await button(frame.replace('s','с')).click();
+    await expect(dates).toHaveCount(7);
+    await expect(plot).toBeVisible();
+    expect(calls.at(-1)?.get('instrumentId')).toBe(pair);
+    expect(Number(calls.at(-1)?.get('before'))).toBe(end);
+  }
+  await button('Вперёд на свечу').click();
+  await button('Вперёд на свечу').click();
+  await expect.poll(()=>Number(calls.at(-1)?.get('before'))).toBeGreaterThan(end);
+});
