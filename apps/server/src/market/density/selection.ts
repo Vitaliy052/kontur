@@ -23,12 +23,11 @@ export class Tape{
     b[t.buyerMaker?'bid':'ask']+=+t.quoteTurnover;
     b.trades++;
     if(selected){
-      const key=at+'/'+(t.buyerMaker?+t.price:-t.price);
+      const key=t.eventAt+'/'+(t.buyerMaker?+t.price:-t.price);
       const fill=this.fills.get(key);
-      if(fill){
-        fill[1]+=+t.quoteTurnover;
-        fill[3]=Math.max(fill[3]!,t.eventAt);
-      }else if(this.fills.size<20000)this.fills.set(key,[+t.price,+t.quoteTurnover,t.buyerMaker,t.eventAt]);
+      if(fill)fill[1]+=+t.quoteTurnover;
+      else this.fills.set(key,[+t.price,+t.quoteTurnover,t.buyerMaker,t.eventAt]);
+      if(this.fills.size>=20000)return this.take();
     }
   }
   read(now:number,minutes:number){

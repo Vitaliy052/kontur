@@ -56,7 +56,8 @@ export class DensityService{
     if(!this.instruments.has(symbol))return;
     let tape=this.tapes.get(t.instrumentId);
     if(!tape){tape=new Tape();this.tapes.set(t.instrumentId,tape);}
-    tape.observe(t,this.selected.has(symbol));
+    const fills=tape.observe(t,this.selected.has(symbol));
+    if(fills)this.post({kind:'fills',symbol,fills});
   }
   reset(id:string){
     this.tapes.delete(id);this.fallback.delete(id);this.historyRetry.delete(id);
@@ -140,12 +141,11 @@ export class DensityService{
   }
   private pick(now:number,c:DensityConfig){
     const ranked=[],extra=[],available=new Set<string>();
-    let warming=false;
     this.checked=0;
     for(const item of this.instruments.values()){
       const tape=this.tapes.get(item.id);
       if(!tape||now-tape.last>30000)continue;
-      if(now-tape.start<60000){warming=true;continue;}
+      if(now-tape.start<60000)continue;
       available.add(item.symbol);
       const bars=this.options.minutes?.(item.id)??this.fallback.get(item.id);
       const latest=bars?.at(-1)?.openAt;
@@ -173,7 +173,7 @@ export class DensityService{
     }
     // The first handful of instruments can mature seconds before the rest.
     // Fill empty slots during warm-up without accelerating a full roster's rotation.
-    const fill=!this.selected.size||((warming||this.previousTargets.size>0)&&this.selected.size<c.limit);
+    const fill=this.selected.size<c.limit;
     this.next=now+(fill?Math.min(10,c.rotationSec):c.rotationSec)*1000;
   }
   private volatility(id:string,now:number){

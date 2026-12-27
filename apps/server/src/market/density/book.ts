@@ -9,15 +9,35 @@ export type Diff={U:number;u:number;pu:number;b:Rows;a:Rows;s:string;E:number};
 export type Flow={bid:number;ask:number;fills:[number,number,boolean,number?][]};
 export type Target={symbol:string;tick:number;flow:Flow;reach?:DensityReach;paused?:boolean};
 export type BookReport={observations?:Observation[];withoutMaker?:string[];health?:DepthHealth;ready:string[];shallow:string[];levels:DensityLevel[];hidden:HiddenDensity[];asOf:number};
-export type Command={kind:'targets';config:DensityConfig;targets:Target[]}|{kind:'snapshot';symbol:string;token:number;data?:Snapshot};
+export type Command={kind:'targets';config:DensityConfig;targets:Target[]}|{kind:'fills';symbol:string;fills:Flow['fills']}|{kind:'snapshot';symbol:string;token:number;data?:Snapshot};
 export type Report={kind:'report';data:BookReport}|{kind:'read'|'cancel';symbol:string;token:number};
 type Side='bid'|'ask';
-type Move={at:number;from:number;removedAt:number};
+type Move={at:number;from:number;removedAt:number;exchangeAt:number};
 type Placement={mid:number;moves:Move[]};
-type Removed=Placement&{at:number;price:number;amount:number};
-type Track=Placement&{nearSince?:number;level:DensityCandidate;high:number;low:number;fills:{at:number;amount:number}[];armed:boolean;lastFill:number;recoveredAt:number};
-type Pull={at:number;price:number;confirmedAt:number};
+type Removed=Placement&{at:number;exchangeAt:number;price:number;amount:number};
+type Track=Placement&{exchangeSince:number;dipAt?:number;recoveryTime?:number;nearSince?:number;level:DensityCandidate;high:number;low:number;fills:{at:number;amount:number}[];armed:boolean;lastFill:number;recoveredAt:number};
+type Pull={at:number;exchangeAt:number;price:number;confirmedAt:number};
 const sides=['bid','ask'] as const;
+// Only mirror evidence may survive rotation. Sequence numbers, order age,
+// fills and relocations need uninterrupted market data.
+export class MirrorCache{
+  private detached=new Map<string,Map<number,number>>();
+  release(symbol:string,memory:Map<number,number>){
+    if(memory.size)this.detached.set(symbol,memory);
+  }
+  expire(now:number,ttlSec:number){
+    for(const [symbol,memory] of this.detached){
+      for(const [price,at] of memory)if(now-at>=ttlSec*1000)memory.delete(price);
+      if(!memory.size)this.detached.delete(symbol);
+    }
+  }
+  take(symbol:string){
+    const memory=this.detached.get(symbol);
+    this.detached.delete(symbol);
+    return memory??new Map<number,number>();
+  }
+  clear(){this.detached.clear();}
+}
 export function median(values:number[]){
   values.sort((a,b)=>a-b);
   const mid=values.length>>1;
@@ -87,26 +107,34 @@ export class OrderBook{
     }
     this.target=target;this.config=config;
     if(target.paused)this.observations=undefined;
-    this.observations?.trades(target.flow.fills);
-    for(const [p,amount,buyerMaker,at=now] of target.flow.fills){
+    this.executions(target.flow.fills,now);
+  }
+  executions(fills:Flow['fills'],now:number){
+    if(!fills.length)return;
+    this.observations?.trades(fills);
+    const touched=new Set<Track>();
+    for(const [p,amount,buyerMaker,at=now] of fills){
       const side=buyerMaker?'bid':'ask';
       const t=this.tracks[side].get(p);
-      if(t&&at>=t.level.since&&at>=now-5000){
-        t.fills=t.fills.filter(fill=>fill.at>=now-5000);
+      if(t&&at>=t.exchangeSince&&at>=this.depthAt-5000){
+        if(!touched.has(t)){
+          t.fills=t.fills.filter(fill=>fill.at>=this.depthAt-5000);
+          touched.add(t);
+        }
         t.fills.push({at,amount});t.lastFill=Math.max(t.lastFill,at);
       }
       // A late trade can disprove a removal even after the replacement was matched.
       const removed=this.removed[side],pulls=this.pulls[side];
       for(const rows of [removed,pulls]){
-        for(let i=rows.length-1;i>=0&&rows[i].at>=now-2000;i--){
-          if(rows[i].price===p&&Math.abs(rows[i].at-at)<=2000)rows.splice(i,1);
+        for(let i=rows.length-1;i>=0&&rows[i].at>=now-5000;i--){
+          if(rows[i].price===p&&Math.abs(rows[i].exchangeAt-at)<=2000)rows.splice(i,1);
         }
       }
       const correct=(placement:Placement)=>{
         for(let i=placement.moves.length-1;i>=0;i--){
           const move=placement.moves[i];
-          if(move.removedAt<now-2000)break;
-          if(move.from===p&&Math.abs(move.removedAt-at)<=2000){placement.moves.splice(0,i+1);break;}
+          if(move.removedAt<now-5000)break;
+          if(move.from===p&&Math.abs(move.exchangeAt-at)<=2000){placement.moves.splice(0,i+1);break;}
         }
       };
       for(const active of this.tracks[side].values())if(active.moves.length)correct(active);
@@ -129,7 +157,7 @@ export class OrderBook{
     this.shallow=false;
     const mid=(bid[0]+ask[0])/2;
     // Compare executions with exchange timestamps, independent of the PC clock.
-    this.depthAt=d.E;
+    this.depthAt=d.E||now;
     this.observations?.depth(d.E,mid,this.config.approach,this.maps);
     this.scan('bid',bid,mid,now);
     this.scan('ask',ask,mid,now);
@@ -172,25 +200,30 @@ export class OrderBook{
       const demoted=c.penaltyMin>0&&pulls.filter(p=>p.confirmedAt<=now&&Math.abs(p.price/price-1)*100<=c.pullPct).length>=c.pulls;
       const level:DensityCandidate={heldSec:old?.level.heldSec??0,moves:old?.moves.length??0,id:instrument+'/'+side+'/'+price+'/'+since,instrument,side,price,amount,since,
         distance:distance(price),ratio:amount/typical,threshold:limit,flow,refills:old?.level.refills??0,demoted,count:1};
-      const track:Track=old??{level,mid,moves:[],high:amount,low:amount,fills:[],armed:false,lastFill:0,recoveredAt:0};
+      const track:Track=old??{level,exchangeSince:this.depthAt,mid,moves:[],high:amount,low:amount,fills:[],armed:false,lastFill:0,recoveredAt:0};
       track.level=level;
       if(!old)added.push(track);
       if(level.distance<=c.holdDistance){
         track.nearSince??=now;
         level.heldSec=Math.max(level.heldSec,(now-track.nearSince)/1000);
       }else track.nearSince=undefined;
-      if(amount>track.high&&!track.armed){track.high=amount;track.low=amount;track.fills=[];}
+      if((amount>track.high||amount===track.high&&track.dipAt!==undefined)&&!track.armed){
+        track.high=track.low=amount;track.dipAt=undefined;track.fills=[];
+      }
+      if(amount<track.low)track.dipAt??=this.depthAt;
       track.low=Math.min(track.low,amount);
       if(track.high-track.low>=track.high*c.refillPct/100)track.armed=true;
       if(track.armed&&amount>=track.low+(track.high-track.low)*.8){
         // Wait for the next trade batch before ruling out a refill.
-        if(!track.recoveredAt)track.recoveredAt=now;
-        const recoveredAt=track.recoveredAt;
-        const volume=track.fills.reduce((sum,f)=>f.at>=recoveredAt-5000&&f.at<=recoveredAt+2000?sum+f.amount:sum,0);
+        if(!track.recoveredAt){track.recoveredAt=now;track.recoveryTime=this.depthAt;}
+        const end=track.recoveryTime!;
+        // A depth update aggregates executions just before the visible drop.
+        const start=Math.max(end-5000,(track.dipAt??end)-250);
+        const volume=track.fills.reduce((sum,f)=>f.at>=start&&f.at<=end?sum+f.amount:sum,0);
         const traded=volume>=(track.high-track.low)*.5;
         if(traded||now-track.recoveredAt>2000){
           if(traded)level.refills++;
-          track.high=track.low=amount;track.fills=[];track.armed=false;track.recoveredAt=0;
+          track.high=track.low=amount;track.fills=[];track.armed=false;track.recoveredAt=0;track.dipAt=undefined;
         }
       }else track.recoveredAt=0;
       tracks.set(price,track);
@@ -200,12 +233,12 @@ export class OrderBook{
     for(const [price,t] of tracks)if(!seen.has(price)){
       // Match a removed wall to just one new price. A changed threshold alone is not a removal.
       const residual=levels.get(price)??0;
-      if((!t.lastFill||now-t.lastFill>2000)&&residual<=t.level.amount*c.sizeTolerance/100&&residual<t.level.amount){
-        removed.push({at:now,price,amount:t.level.amount,mid:t.mid,moves:t.moves});
+      if((!t.lastFill||Math.abs(this.depthAt-t.lastFill)>2000)&&residual<=t.level.amount*c.sizeTolerance/100&&residual<t.level.amount){
+        removed.push({at:now,exchangeAt:this.depthAt,price,amount:t.level.amount,mid:t.mid,moves:t.moves});
         if(removed.length>200)removed.shift();
       }
-      if(!levels.has(price)&&distance(price)<=c.pullPct&&now-t.level.since>=c.ageSec*1000&&now-t.lastFill>2000){
-        pulls.push({price,at:now,confirmedAt:now+2000});
+      if(!levels.has(price)&&distance(price)<=c.pullPct&&now-t.level.since>=c.ageSec*1000&&Math.abs(this.depthAt-t.lastFill)>2000){
+        pulls.push({price,at:now,exchangeAt:this.depthAt,confirmedAt:now+2000});
         if(pulls.length>200)pulls.shift();
       }
       tracks.delete(price);
@@ -217,7 +250,7 @@ export class OrderBook{
           !similar(t.level.amount,old.amount,c.sizeTolerance))continue;
         // Count relocations within a rolling window at placement, even before age confirmation.
         t.moves=[...old.moves.filter(m=>now-m.at<=c.moveWindowSec*1000),
-          {at:now,from:old.price,removedAt:old.at}].slice(-20);
+          {at:now,from:old.price,exchangeAt:old.exchangeAt,removedAt:old.at}].slice(-20);
         t.level.moves=t.moves.length;
         removed.splice(j,1);
         break;

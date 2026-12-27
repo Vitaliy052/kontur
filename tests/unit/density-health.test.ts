@@ -35,6 +35,24 @@ it('distinguishes warm-up, no matches and sustained zero coverage even with fres
   }finally{service.close();}
 });
 
+it('rechecks empty slots when all tapes were already mature at first selection',()=>{
+  const service=new DensityService({rest:'http://localhost',url:'ws://localhost',native:async()=>[],minutes:()=>[]});
+  vi.spyOn(service as unknown as {launch():void},'launch').mockImplementation(()=>{});
+  const settings={...profile,density:{...densityDefaults,limit:2,minuteTrades:2,minuteTurnover:0,rotationSec:3600}};
+  const symbols=['AAAUSDT','BBBUSDT'];
+  const trade=(s:string,T:number)=>service.observe(binanceTrade(JSON.stringify({e:'aggTrade',s,p:'100',q:'100',a:T,T,m:false}),T)!);
+  service.catalogue(symbols.map(symbol=>({symbol,id:'binance:usdt-perp:'+symbol,turnover24h:'10000000'} as Instrument)),100000);
+  try{
+    for(const s of symbols){trade(s,10000);trade(s,98000);}
+    trade(symbols[0],99000);
+    service.tick(settings,100000);
+    expect(service.list(100000).selected).toEqual(['AAAUSDT']);
+    trade(symbols[1],105000);
+    service.tick(settings,110000);
+    expect(service.list(110000).selected).toEqual(symbols);
+  }finally{service.close();}
+});
+
 it('fills free slots as soon as the next tapes mature, then respects the rotation period',()=>{
   const service=new DensityService({rest:'http://localhost',url:'ws://localhost',native:async()=>[],minutes:()=>[]});
   vi.spyOn(service as unknown as {launch():void},'launch').mockImplementation(()=>{});

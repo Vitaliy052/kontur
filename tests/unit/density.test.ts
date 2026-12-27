@@ -1,6 +1,6 @@
 import {describe,test,expect} from 'vitest';
 import {densityDefaults as defaults,densitySchema,storedDensitySchema,type DensityCandidate} from '../../packages/contracts/src/density.ts';
-import {OrderBook,threshold,type Target,type Diff} from '../../apps/server/src/market/density/book.ts';
+import {MirrorCache,OrderBook,threshold,type Target,type Diff} from '../../apps/server/src/market/density/book.ts';
 import {distanceLimit,rankBook} from '../../apps/server/src/market/density/ranking.ts';
 import type {Instrument} from '../../packages/contracts/src/market.ts';
 import {broadActivity,rotate,Tape} from '../../apps/server/src/market/density/selection.ts';
@@ -108,6 +108,43 @@ describe('Binance order book',()=>{
     recovered.push(diff(9,[],[['101','1']]),5000);
     expect(recovered.ranked(5000).hidden).toMatchObject([{price:100,reason:'mirrorMemory',memoryLeftSec:56}]);
     expect(recovered.ranked(61000).levels).toHaveLength(1);
+  });
+  test('rotated symbols retain only unexpired mirror evidence until taken once',()=>{
+    const cache=new MirrorCache();
+    cache.release('AAA',new Map([[100,1000],[-101,2000]]));
+    cache.release('BBB',new Map([[100,3000]]));
+    cache.expire(61000,60);
+    expect(cache.take('AAA')).toEqual(new Map([[-101,2000]]));
+    expect(cache.take('AAA').size).toBe(0);
+    cache.clear();
+    expect(cache.take('BBB').size).toBe(0);
+  });
+  test('compares executions with the actual dip despite clock skew and delayed delivery',()=>{
+    for(const at of [1100,2050,2300]){
+      const order=book();
+      order.push({...diff(9),E:1000},2800);
+      order.push({...diff(10,[['100','1700']]),E:2000},3800);
+      order.push({...diff(11,[['100','2800']]),E:2100},3900);
+      order.executions([[100,110000,true,at]],4600);
+      order.push({...diff(12),E:2900},4700);
+      expect(order.report(4700)[0].refills).toBe(at===2050?1:0);
+    }
+  });
+  test('corrects a relocation after slow delivery using the exchange removal time',()=>{
+    const order=book();
+    order.push({...diff(9),E:1000},2800);
+    order.push({...diff(10,[['100','0'],['99','2800']],[['100','1']]),E:3000},4800);
+    expect(order.report(5900)[0].moves).toBe(1);
+    order.executions([[100,280000,true,2900]],8000);
+    expect(order.report(8100)[0].moves).toBe(0);
+  });
+  test('flushes full execution batches without dropping distinct timestamps',()=>{
+    const tape=new Tape();
+    const trade=binanceTrade(JSON.stringify({e:'aggTrade',s:'INITUSDT',p:'100',q:'1',a:1,T:10000,m:true}),10000)!;
+    let count=0;
+    for(let i=0;i<20001;i++)count+=tape.observe({...trade,eventAt:10000+i},true)?.length??0;
+    expect(count).toBe(20000);
+    expect(tape.take()).toEqual([[100,100,true,30000]]);
   });
   test('a late fill invalidates an already matched relocation',()=>{
     const order=book();

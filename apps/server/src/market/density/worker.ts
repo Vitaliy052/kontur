@@ -1,7 +1,7 @@
 import {parentPort,workerData} from 'node:worker_threads';
 import {setDefaultAutoSelectFamilyAttemptTimeout} from 'node:net';
 import WebSocket from 'ws';
-import {OrderBook,resetMirror,type Command,type Diff,type Report,type Target} from './book.ts';
+import {MirrorCache,OrderBook,resetMirror,type Command,type Diff,type Report,type Target} from './book.ts';
 import type {DensityConfig,DepthHealth} from '../../../../../packages/contracts/src/density.ts';
 import type {Observation} from './observations.ts';
 
@@ -105,6 +105,7 @@ class Channel{
   }
 }
 
+const mirrors=new MirrorCache();
 const owners=new Map<string,Channel>();
 const channels=new Set<Channel>();
 const capacity=25;
@@ -133,13 +134,17 @@ parentPort!.on('message',(cmd:Command)=>{
   const now=Date.now();
   if(cmd.kind==='targets'){
     if(config&&resetMirror(config,cmd.config)){
+      mirrors.clear();
       for(const c of channels)for(const entry of c.entries.values())entry.memory.clear();
     }
     config=cmd.config;
     const desired=new Set(cmd.targets.map(t=>t.symbol));
     for(const [symbol,channel] of owners)if(!desired.has(symbol)){
-      reset(channel.entries.get(symbol)!);channel.entries.delete(symbol);owners.delete(symbol);
+      const entry=channel.entries.get(symbol)!;
+      mirrors.release(symbol,entry.memory);
+      reset(entry);channel.entries.delete(symbol);owners.delete(symbol);
     }
+    mirrors.expire(now,config.mirrorMemorySec);
     // Spread the busiest contracts across channels at startup. Stagger handshakes.
     let delay=0;
     while(channels.size*capacity<desired.size){
@@ -152,13 +157,14 @@ parentPort!.on('message',(cmd:Command)=>{
       if(e){e.target=target;e.book?.update(target,config,now);continue;}
       // Fill existing slots without moving surviving books during rotation.
       const channel=[...channels].reduce((a,b)=>a.entries.size<=b.entries.size?a:b);
-      channel.entries.set(target.symbol,{target,memory:new Map(),buffer:[],last:now,retry:0});
+      channel.entries.set(target.symbol,{target,memory:mirrors.take(target.symbol),buffer:[],last:now,retry:0});
       owners.set(target.symbol,channel);
     }
     for(const c of channels){c.sync();if(!c.entries.size)channels.delete(c);}
     return;
   }
   const e=owners.get(cmd.symbol)?.entries.get(cmd.symbol);
+  if(cmd.kind==='fills'){e?.book?.executions(cmd.fills,now);return;}
   if(!e||cmd.token!==e.token)return;
   e.token=undefined;
   if(!cmd.data){issue('Нет снимка '+cmd.symbol);reset(e,10000);return;}
