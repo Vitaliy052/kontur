@@ -119,6 +119,44 @@ test('avoids unavailable current day downloads and retries a failed historical d
   expect(requests).toBeGreaterThanOrEqual(6);
 });
 
+test('switches to the daily archive and retries a failed next page at the exact replay boundary',async({page})=>{
+  await page.clock.setFixedTime(new Date('2026-03-12T12:43Z'));
+  const workspace={version:1,value:{pins:[],size:9,exchanges:['binance','bybit']}};
+  const cutoff=Date.UTC(2026,2,11,12);
+  let attempts=0;
+  await page.routeWebSocket('**/ws',()=>{});
+  await page.route('**/api/**',route=>{
+    const url=new URL(route.request().url()),q=url.searchParams;
+    if(url.pathname==='/api/playbook/seconds'){
+      if(q.get('limit')==='240')return route.fulfill({status:503,json:{error:'Сделки недоступны.'}});
+      if(Number(q.get('before'))>cutoff&&++attempts===1)
+        return route.fulfill({status:503,json:{error:'Нет ответа.'}});
+      return route.fulfill({json:{instrumentId:q.get('instrumentId'),bars:[],tickSize:'0.01'}});
+    }
+    const data:Record<string,unknown>={session:{csrf:'test'},workspace,
+      bootstrap:{cursor:0,settings:{version:1,effectiveAt:Date.now(),value:profile},workspace,sources:{},signals:[]},
+      chart:{instrumentId:q.get('instrumentId'),bars:[],signals:[],oi:[],liq:[]}};
+    return route.fulfill({json:data[url.pathname.slice(5)]??[]});
+  });
+  const button=(name:string)=>page.getByRole('button',{name,exact:true});
+  await page.goto('/');
+  await button('Плэйбук').click();
+  await button('1с').click();
+  await page.getByRole('button',{name:/Открыть 11/}).click();
+  await button('Открыть архив за день').click();
+  const plot=page.getByRole('slider',{name:'Линия воспроизведения'});
+  await expect(plot).toHaveAttribute('aria-valuetext','15:00:00');
+  expect(attempts).toBe(0);
+  await button('Воспроизвести').click();
+  await expect(button('Воспроизвести')).toBeVisible();
+  await button('Повторить загрузку').click();
+  await expect.poll(()=>attempts).toBe(2);
+  await expect(button('Повторить загрузку')).toHaveCount(0);
+  await expect(plot).toHaveAttribute('aria-valuetext','15:00:00');
+  await button('Вперёд на свечу').click();
+  await expect(plot).toHaveAttribute('aria-valuetext','15:00:01');
+});
+
 test('weekly selection follows all seconds and venues, reuses pages and leaves the next UTC day idle on pause',async({page})=>{
   await page.clock.setFixedTime(new Date('2026-03-12T12:00Z'));
   const workspace={version:1,value:{pins:[],size:9,exchanges:['binance','bybit']}};

@@ -31,11 +31,27 @@ function createReader(){
 type Block=(Bar|undefined)[];
 type Archive={
   query:Query;blocks:Map<number,Block>;oldest:number;exhausted:boolean;
-  sample?:Bar;tickSize?:string;errors?:Map<number,string>;aggregated?:boolean;
+  sample?:Bar;tickSize?:string;errors?:Map<number,string>;retryAt?:number;aggregated?:boolean;
 };
 
 // Negative indices keep the original time origin stable as older pages arrive.
 export const blockAt=(i:number,size=batch)=>Math.floor(i/size)*size;
+
+export function selectionTurnover(blocks:Map<number,Block>|undefined,range:Range,position:number,first:number,last:number){
+  if(!blocks||last>=Math.floor(position))return null;
+  let sum=0;
+  for(let i=first;i<=last;i++){
+    const start=blockAt(i,range.pageSize),page=blocks.get(start);
+    if(!page||i-start>=page.length)return null;
+    const bar=page[i-start];
+    // An empty slot in a complete trade page means no executions. Minute
+    // history may instead contain gaps in coverage.
+    if(!bar&&range.step<60000)continue;
+    if(!bar||!Number.isFinite(+bar.turnover))return null;
+    sum+=+bar.turnover;
+  }
+  return sum;
+}
 export function useArchive(query:Query,view:View,position:number,speed=0){
   const [stored,setStored]=useState<Archive>();
   const [seconds]=useState(createReader);
@@ -65,6 +81,10 @@ export function useArchive(query:Query,view:View,position:number,speed=0){
   const visibleEnd=block(Math.min(latest-1,through));
   const cursorBlock=block(Math.floor(position)-1);
   const needed=new Set<number>([cursorBlock]);
+  // Playback pauses at a failed page boundary. Keep the error and an explicit
+  // retry visible without starting speculative downloads while paused.
+  const next=block(Math.floor(position));
+  if(second&&next!==cursorBlock&&(data?.errors?.has(next)||data?.retryAt===next))needed.add(next);
   if(short&&speed&&cursorBlock+batch<latest)needed.add(cursorBlock+batch);
   for(let i=visibleStart;i<=visibleEnd;i+=batch)needed.add(i);
   if(!second&&view.from-oldest<Math.min(96,view.span*.3))needed.add(oldest-batch);
@@ -125,10 +145,11 @@ export function useArchive(query:Query,view:View,position:number,speed=0){
     const start=block(i);
     return data?.blocks.get(start)?.[i-start];
   };
-  const retry=()=>setStored(prev=>prev&&({...prev,errors:undefined}));
+  const turnover=(first:number,last:number)=>selectionTurnover(data?.blocks,range,position,first,last);
+  const retry=()=>setStored(prev=>prev&&({...prev,errors:undefined,retryAt:failed}));
   const playBlock=block(Math.floor(position));
   let buffered=playBlock+(data?.blocks.get(playBlock)?.length??0);
   if(buffered===playBlock+batch)buffered+=data?.blocks.get(buffered)?.length??0;
-  return {ready,floor,oldest,latest,buffered,barAt,loading:request!==undefined,retry,error,unpublished,
+  return {ready,floor,oldest,latest,buffered,barAt,turnover,loading:request!==undefined,retry,error,unpublished,
     aggregated:data?.aggregated,short,exhausted:data?.exhausted,sample:data?.sample,tickSize:data?.tickSize};
 }

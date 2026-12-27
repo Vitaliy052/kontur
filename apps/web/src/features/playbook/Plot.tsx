@@ -9,6 +9,7 @@ import {clockFor,clamp,dateLabel,type Range,type View} from './timeline.ts';
 
 type Props={
   controls:DrawingControls;pan:(from:number)=>void;pause:()=>void;
+  turnover:(first:number,last:number)=>number|null;
   barAt:(i:number)=>Bar|undefined;oldest:number;latest:number;range:Range;view:View;position:number;
   precision:number;format:(price:number)=>string;zoom:(scale:number,anchor:number)=>void;seek:(index:number)=>void;
 };
@@ -177,15 +178,7 @@ export function Plot(props:Props){
       time=>pointer.geometry.x((time-range.start)/range.step),
       (a,b)=>{
         const first=Math.floor(logical(Math.min(a,b))),last=Math.floor(logical(Math.max(a,b)));
-        // A selection may extend into empty space, but must never reveal hidden turnover.
-        if(last>=Math.floor(current.current.position))return null;
-        let sum=0;
-        for(let i=first;i<=last;i++){
-          const bar=current.current.barAt(i);
-          if(!bar||!Number.isFinite(+bar.turnover))return null;
-          sum+=+bar.turnover;
-        }
-        return sum;
+        return current.current.turnover(first,last);
       },next=>{
         if(next&&!node.dataset.measuring)current.current.pause();
         if(next)node.dataset.measuring='true';

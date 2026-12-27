@@ -45,7 +45,7 @@ export default function Playbook({venue,active}:{venue:Exchange;active:boolean})
   const cursor=useRef(position);
   const index=Math.floor(position);
   const at=range.start+index*range.step;
-  const {ready,barAt,floor,latest,buffered,exhausted,error,loading,retry,sample,tickSize,unpublished,
+  const {ready,barAt,turnover,floor,latest,buffered,exhausted,error,loading,retry,sample,tickSize,unpublished,
     aggregated,short}=useArchive(query,view,position,playing?speed:0);
   useEffect(()=>{
     if(!ready||!exhausted)return;
@@ -163,7 +163,7 @@ export default function Playbook({venue,active}:{venue:Exchange;active:boolean})
       {ready?<DrawingWorkspace id={id} store={drawings} onDraw={pause}>
         {controls=><div className="pb-plot" data-drawing-chart>
           {controls.tools}
-          <Plot key={reset} controls={controls} barAt={barAt} oldest={floor} latest={latest} range={range} view={view} position={position}
+          <Plot key={reset} controls={controls} barAt={barAt} turnover={turnover} oldest={floor} latest={latest} range={range} view={view} position={position}
             pause={pause} pan={pan}
             seek={seek} zoom={zoom} format={format} precision={precision}/>
         </div>}
@@ -173,6 +173,7 @@ export default function Playbook({venue,active}:{venue:Exchange;active:boolean})
           {second&&<strong>{symbol} · {dateLabel.format(at).replace(' г.','')} · {clock.format(at)} МСК</strong>}
           {unpublished?'Биржа публикует сделки после завершения суток по UTC. Выберите одну из семи дат выше.':error||
             (short?'Загружаю сделки Binance за 4 минуты…':second?'Загружаю сделки за день и собираю свечи…':'Загружаю свечи…')}
+          {error&&short&&<button onClick={()=>load(id,frame,at,true)}>Открыть архив за день</button>}
           {error&&query.fullDay&&recentBinance(id,at)&&
             <button onClick={()=>load(id,frame,at,false)}>Открыть через API Binance</button>}
           {error&&<button onClick={retry}>Повторить</button>}

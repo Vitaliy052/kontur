@@ -1,4 +1,4 @@
-import {blockAt} from '../../apps/web/src/features/playbook/archive.ts';
+import {blockAt,selectionTurnover} from '../../apps/web/src/features/playbook/archive.ts';
 import {describe,expect,it} from 'vitest';
 import {closedSlots,count,panTimeline,latestIndex,follow,initialView,windowFor,zoomView} from '../../apps/web/src/features/playbook/timeline.ts';
 
@@ -19,6 +19,17 @@ describe('playbook timeline',()=>{
       {...bar,openAt:r.start+1},{...bar,openAt:r.end},{...bar,openAt:r.start+240000}],r);
     expect(slots.filter(Boolean)).toHaveLength(2);
     expect(slots[4]?.openAt).toBe(r.start+240000);
+  });
+  it('counts empty seconds as zero only inside a loaded, revealed trade page',()=>{
+    const r=windowFor('1s',undefined,now);
+    const bar={openAt:r.start,open:'1',high:'2',low:'1',close:'2',turnover:'100',quality:'complete' as const,revision:0,final:true};
+    const pages=new Map([[0,[bar,undefined,bar,undefined]]]);
+    expect(selectionTurnover(pages,r,3,0,2)).toBe(200);
+    expect(selectionTurnover(pages,r,3,1,1)).toBe(0);
+    expect(selectionTurnover(pages,r,2.9,0,2)).toBeNull();
+    expect(selectionTurnover(pages,r,10,-1,2)).toBeNull();
+    expect(selectionTurnover(pages,r,10,0,4)).toBeNull();
+    expect(selectionTurnover(pages,windowFor('1m',undefined,now),3,0,2)).toBeNull();
   });
   it('pans away from the replay point and zooms out to two archive batches',()=>{
     const initial=initialView(917);
