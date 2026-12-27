@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {exchangeName,type Exchange} from '../../../../../packages/contracts/src/exchanges.ts';
-import {isSeconds,recentBinance,secondFrames,type PlaybookFrame} from '../../../../../packages/contracts/src/playbook.ts';
+import {isSeconds,recentBinance,secondFrames,utcDay,type PlaybookFrame} from '../../../../../packages/contracts/src/playbook.ts';
 import {useArchive} from './archive.ts';
 import {usePracticeDrawings} from './practice.ts';
 import {chartPriceFormat} from '../chart/chart-data.ts';
@@ -8,14 +8,27 @@ import {frameLabels} from '../chart/Timeframes.tsx';
 import {Calendar,InstrumentPicker} from './Pickers.tsx';
 import {DrawingWorkspace} from '../chart/DrawingTools.tsx';
 import {Plot} from './Plot.tsx';
-import {dateLabel,panTimeline,clamp,clockFor,count,follow,initialView,windowFor,zoomView} from './timeline.ts';
+import {dateLabel,panTimeline,clamp,clockFor,count,follow,initialView,weekTargets,windowFor,zoomView} from './timeline.ts';
 import './playbook.css';
 
 const frames=[...(import.meta.env.MODE==='browser'?[]:secondFrames),'1m','3m','5m','15m','1h'] as const;
 const frameLabel=(frame:PlaybookFrame)=>isSeconds(frame)?frame.slice(0,-1)+'с':frameLabels[frame];
-function makeQuery(id:string,frame:PlaybookFrame,at?:number){
+function makeQuery(id:string,frame:PlaybookFrame,at?:number,fullDay=false){
   const now=Date.now();
-  return {id,frame,range:windowFor(frame,at,now,recentBinance(id,at??now,now))};
+  return {id,frame,fullDay,range:windowFor(frame,at,now,!fullDay&&recentBinance(id,at??now,now))};
+}
+
+const shortDate=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:'2-digit',month:'2-digit'});
+function WeekStrip({at,jump}:{at:number;jump:(target:number)=>void}){
+  const today=utcDay(Date.now());
+  const days=useMemo(()=>weekTargets(at,today),[at,today]);
+  const time=clockFor(10000).format(at);
+  return <div className="pb-week" role="group" aria-label="Последние семь завершённых суток">
+    <span>7 дней</span>
+    {days.map((target,i)=><button key={i} aria-pressed={target===at}
+      title={'Открыть '+dateLabel.format(target)+' в '+time+' МСК'}
+      onClick={()=>jump(target)}>{shortDate.format(target)}</button>)}
+  </div>;
 }
 
 export default function Playbook({venue,active}:{venue:Exchange;active:boolean}){
@@ -49,9 +62,9 @@ export default function Playbook({venue,active}:{venue:Exchange;active:boolean})
     setPosition(whole);
     setView(v=>v.from>whole?{...v,from:whole}:v);
   },[]);
-  function load(nextId=id,nextFrame=frame,target?:number){
+  function load(nextId=id,nextFrame=frame,target?:number,fullDay=query.fullDay&&nextFrame==='10s'&&nextId===id){
     pause();
-    const next=makeQuery(nextId,nextFrame,target);
+    const next=makeQuery(nextId,nextFrame,target,fullDay);
     setQuery(next);
     cursor.current=next.range.position;
     setPosition(cursor.current);
@@ -132,6 +145,7 @@ export default function Playbook({venue,active}:{venue:Exchange;active:boolean})
       </div>
       <Calendar at={at} seconds={second} pause={pause} jump={target=>load(id,frame,target)}/>
     </div>
+    {frame==='10s'&&<WeekStrip at={at} jump={target=>load(id,frame,target,true)}/>}
     <div className="pb-stage">
       <div className="pb-info">
         <strong>{symbol}</strong><span>{exchangeName(id)} · {frameLabel(frame)}</span>
@@ -159,6 +173,8 @@ export default function Playbook({venue,active}:{venue:Exchange;active:boolean})
           {second&&<strong>{symbol} · {dateLabel.format(at).replace(' г.','')} · {clock.format(at)} МСК</strong>}
           {unpublished?'Биржа публикует сделки после завершения суток по UTC.':error||
             (short?'Загружаю сделки Binance за 4 минуты…':second?'Загружаю сделки за день и собираю свечи…':'Загружаю свечи…')}
+          {error&&query.fullDay&&recentBinance(id,at)&&
+            <button onClick={()=>load(id,frame,at,false)}>Открыть через API Binance</button>}
           {error&&<button onClick={retry}>Повторить</button>}
           {second&&(unpublished||error)&&<button onClick={()=>load(id,frame,at-86400000)}>
             Открыть {dateLabel.format(at-86400000).replace(' г.','')} в {clock.format(at)}

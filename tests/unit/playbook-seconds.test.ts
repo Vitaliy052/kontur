@@ -10,10 +10,51 @@ import {TradeArchive} from '../../apps/server/src/playbook/archive.ts';
 import {addTrade,candles,decodeDay,emptyDay} from '../../apps/server/src/playbook/trades.ts';
 import {secondFrames,playbookStep,utcDay} from '../../packages/contracts/src/playbook.ts';
 import {chartFrames} from '../../packages/contracts/src/time.ts';
-import {windowFor,batch} from '../../apps/web/src/features/playbook/timeline.ts';
+import {windowFor,batch,weekTargets} from '../../apps/web/src/features/playbook/timeline.ts';
+import {DayCache} from '../../apps/server/src/playbook/day-cache.ts';
+import {mkdtemp,readFile,readdir,rm,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {elapsedLabel} from '../../apps/web/src/features/chart/price-ruler.ts';
 
 const start=Date.UTC(2025,10,25),symbol='SOLUSDT',id='binance:usdt-perp:'+symbol;
+it('keeps seven closed UTC days at the chosen wall time including midnight and month rollover',()=>{
+  const now=Date.UTC(2026,0,3,7);
+  for(const offset of [0,10000,81200000]){
+    const days=weekTargets(utcDay(now)+offset,now);
+    expect(days).toHaveLength(7);
+    for(const [i,at] of days.entries()){
+      expect(utcDay(at-1)).toBe(Date.UTC(2025,11,27+i));
+      expect(at%86400000).toBe(offset);
+      const range=windowFor('10s',at,now);
+      expect(utcDay(range.end-1)).toBe(utcDay(at-1));
+    }
+  }
+});
+
+it('loads a saved day after restart, rejects wrong dates and broken files, and bounds local storage',async()=>{
+  const root=await mkdtemp(join(tmpdir(),'kontur-days-'));
+  const day=emptyDay(),first=new DayCache(root,2);
+  addTrade(day,86399,123,246);
+  const next=start+86400000;
+  try{
+    await first.save('binance',symbol,start,day,true);
+    const second=new DayCache(root,2);
+    const cached=await second.read('binance',symbol,start);
+    expect(cached?.aggregated).toBe(true);
+    expect(cached?.day.at(-1)).toBe(246);
+    const file=join(root,(await readdir(root))[0]);
+    const good=await readFile(file);
+    await writeFile(file.replace(String(start),String(next)),good);
+    expect(await second.read('binance',symbol,next)).toBeUndefined();
+    await writeFile(file,good.subarray(0,-4));
+    expect(await second.read('binance',symbol,start)).toBeUndefined();
+    await second.save('bybit',symbol,next,day,false);
+    expect(await readdir(root)).toHaveLength(2);
+    expect((await second.read('bybit',symbol,next))?.aggregated).toBe(false);
+  }finally{await rm(root,{force:true,recursive:true});}
+});
+
 it('resumes only a contiguous archive with the original identifier',async()=>{
   for(const changed of [false,true]){
     const fetcher=vi.fn<typeof fetch>();

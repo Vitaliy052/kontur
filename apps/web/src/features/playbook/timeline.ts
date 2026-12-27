@@ -9,6 +9,14 @@ export const clock=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',hou
 
 export const secondClock=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit',second:'2-digit'});
 export const clockFor=(step:number)=>step<60000?secondClock:clock;
+
+// The replay clock points to the right edge of a closed candle. Exactly
+// 03:00 MSK therefore belongs to the UTC archive that has just ended.
+export function weekTargets(at:number,now=Date.now()){
+  const offset=at-utcDay(at-1);
+  const end=utcDay(now);
+  return Array.from({length:7},(_,i)=>end-(7-i)*86400000+offset);
+}
 export function windowFor(frame:PlaybookFrame,at?:number,now=Date.now(),short=false){
   const step=playbookStep(frame),latest=Math.floor(now/step)*step;
   const target=at===undefined?latest-43*step:Math.min(latest,Math.floor(at/step)*step);

@@ -63,7 +63,20 @@ test('second frames stay inside playbook and keep Moscow time across calendar, s
   await page.setViewportSize({width:390,height:850});
   await expect(button('30с')).toBeInViewport();
   expect(await page.locator('.pb-tools').evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  await button('10с').click();
+  const week=page.getByRole('group',{name:'Последние семь завершённых суток'});
+  const dates=week.getByRole('button');
+  await expect(dates).toHaveCount(7);
+  await expect(dates.last()).toBeInViewport();
+  for(const date of [dates.first(),dates.last()]){
+    const response=page.waitForResponse(r=>r.url().includes('playbook/seconds?')&&r.url().includes('limit=480'));
+    await date.click();
+    await response;
+    await expect(date).toHaveAttribute('aria-pressed','true');
+    await expect(plot).toHaveAttribute('aria-valuetext',/^11:06:[0-5]0$/);
+  }
   await button('1м').click();
+  await expect(week).toHaveCount(0);
   await expect(plot).toHaveAttribute('aria-valuetext',/^\d\d:\d\d$/);
   expect(normal.every(frame=>!frame.endsWith('s'))).toBe(true);
   expect(errors).toEqual([]);
