@@ -1,6 +1,7 @@
 import {createHash,randomBytes} from 'node:crypto';
 import {setTimeout as delay} from 'node:timers/promises';
 import type {Pool} from 'pg';
+import type {AlertRecovery} from '../price-alerts/recovery.ts';
 import type {TelegramStatus} from '../../../../packages/contracts/src/price-alerts.ts';
 
 type Update={update_id:number;message?:{text?:string;chat:{id:number;type:string;first_name?:string;username?:string}}};
@@ -35,7 +36,9 @@ export class TelegramService {
   // pending deliveries from a previous process or a missed wakeup.
   notifyDelivery(){this.idle?.abort();}
   private readonly pool:Pool;
-  constructor(pool:Pool,token:string|undefined,options?:{fetch?:typeof fetch;now?:()=>number}) {
+  private recovery?:AlertRecovery;
+  constructor(pool:Pool,token:string|undefined,options?:{fetch?:typeof fetch;now?:()=>number;recovery?:AlertRecovery}) {
+    this.recovery=options?.recovery;
     this.pool=pool;
     this.token=token?.trim()||undefined;this.request=options?.fetch??fetch;this.now=options?.now??Date.now;
   }
@@ -63,6 +66,13 @@ export class TelegramService {
         await client.query('COMMIT');
       }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
     });
+    if(this.recovery){
+      for(const record of await this.recovery.pending()){
+        if(!('levels' in record))this.receipts.push({...record,saved:true});
+      }
+      try{while(this.receipts.length)await this.confirmDelivery();}
+      catch{this.deliveryError='Сохранение подтверждения Telegram отложено.';}
+    }
     if(this.token)try{await this.identify();}catch{this.pollError='Не удалось проверить Telegram-бота. Проверьте токен и соединение.';}
   }
   destination():string|null {return this.token?this.chat:null;}
@@ -159,13 +169,17 @@ export class TelegramService {
   }
   // A positive Bot API response ends the network attempt. Until the receipt
   // is durable the sender retries only this write, never sendMessage.
-  private receipt?:{id:string;at:number};
+  private receipts:{id:string;at:number;saved?:boolean}[]=[];
   private async confirmDelivery(){
-    const receipt=this.receipt;
+    const receipt=this.receipts[0];
     if(!receipt)return;
     await this.pool.query(`UPDATE price_alert_events SET telegram_status='sent',telegram_sent_at=$2,telegram_error=NULL
-      WHERE id=$1 AND telegram_status='pending'`,[receipt.id,receipt.at]);
-    this.receipt=undefined;
+      WHERE id=$1 AND telegram_status='pending'`,[receipt.id,receipt.at]).catch(async error=>{
+        if(this.recovery&&!receipt.saved)receipt.saved=await this.recovery.save(receipt.id,{id:receipt.id,at:receipt.at});
+        throw error;
+      });
+    if(receipt.saved)await this.recovery?.remove(receipt.id);
+    this.receipts.shift();
     this.counts=undefined;
     this.deliveryError=undefined;
     // Housekeeping must never block the next delivery or change its status.
@@ -175,7 +189,7 @@ export class TelegramService {
   private async sendNext(stop:AbortSignal) {
     return this.exclusive(async()=>{
       if(stop.aborted)return;
-      if(this.receipt){await this.confirmDelivery();return true;}
+      if(this.receipts.length){await this.confirmDelivery();return true;}
       await this.pool.query(`UPDATE price_alert_events SET telegram_status='skipped',telegram_error='Подключение Telegram изменено'
         WHERE telegram_status='pending' AND (telegram_chat_id IS NULL OR telegram_chat_id IS DISTINCT FROM $1 OR telegram_generation<>$2)`,[this.chat,this.generation]);
       if(!this.chat)return;
@@ -201,7 +215,7 @@ export class TelegramService {
         this.counts=undefined;
         return true;
       }
-      this.receipt={id:row.id,at:this.now()};
+      this.receipts.push({id:row.id,at:this.now()});
       await this.confirmDelivery();
       return true;
     });

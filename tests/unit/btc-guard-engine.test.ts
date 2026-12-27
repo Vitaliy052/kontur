@@ -15,7 +15,7 @@ function fixture() {
   const value=only('volume');Object.assign(value.volume,{bars:2,minimum:'0',multiplier:'2',cooldownSec:0});
   const engine=new Engine(store,{version:1,effectiveAt:epoch,value},{publishBar(){},publishSignal(){},publishStatus(){}});
   for(const id of [instrument,btc,'bybit:usdt-perp:ALTUSDT']) engine.seed(id,history().map(b=>({...b,turnover:'100'})),epoch);
-  engine.priceAlerts={observe:async()=>{alerts++;},reset(){}} as unknown as Engine['priceAlerts'];
+  engine.priceAlerts={watches:()=>true,observe:async()=>{alerts++;},reset(){}} as unknown as Engine['priceAlerts'];
   return {engine,committed,get alerts(){return alerts;}};
 }
 async function shock(engine:Engine) {

@@ -299,8 +299,12 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
       });
     }
     function observe(event:MarketObservation) {
-      if(!selectedMap.has(event.instrumentId)||!group.desired.has(event.instrumentId)||signal.aborted||deferred.has(event.instrumentId)) return;
+      if(!selectedMap.has(event.instrumentId)||!group.desired.has(event.instrumentId)||signal.aborted)return;
       event={...event,receivedMono:performance.now()};
+      if(!warmed.has(event.instrumentId)){
+        if(event.kind==='trade'&&engine.priceAlerts)engine.observeDuringWarmup(event);
+        if(deferred.has(event.instrumentId)){engine.metrics.drop(exchange,1);return;}
+      }
       if(buffered+queue.length+inFlight>=limit) {
         if(queue.length) {
           for(const old of queue.splice(0,Math.ceil(limit/10))) discard(old);
@@ -357,6 +361,7 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
           const lost=loading.get(item.id)??[];
           if(!skipped.has(item.id)) skipped.set(item.id,lost[0]?.eventAt??observedAt);
           buffered-=lost.length;
+          if(lost.length)engine.metrics.drop(exchange,lost.length);
           loading.delete(item.id);
           refreshBuffered();
           engine.setScanning(item.id,false);
@@ -373,6 +378,7 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
         const bufferedMessages=loading.get(item.id)??[];
         const cut=Date.now()-Math.floor(maxLag/3);
         const fresh=bufferedMessages.filter(event=>event.receivedAt>=cut);
+        if(fresh.length<bufferedMessages.length)engine.metrics.drop(exchange,bufferedMessages.length-fresh.length);
         const overflow=skipped.get(item.id);
         const omitted=overflow??(fresh.length<bufferedMessages.length?bufferedMessages[0].eventAt:undefined);
         const start=omitted===undefined?observedAt:Math.max(observedAt,fresh.find(event=>event.kind==='trade')?.eventAt??Date.now());

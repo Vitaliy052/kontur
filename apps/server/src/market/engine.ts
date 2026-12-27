@@ -49,6 +49,7 @@ export class Engine {
   private publication=Promise.resolve();
   private barWrites=new Set<Promise<void>>();
   private pendingAlerts=0;
+  private earlyAlerts=new WeakSet<Trade>();
   private pumps=new Map<string,PumpEpisode>();
   private pumpCool=new Map<string,number>();
   private persistedPumpAt=new Map<string,number>();
@@ -324,6 +325,19 @@ export class Engine {
     }
     map.set(key,point);
   }
+  private checkPrice(input:Trade){
+    this.pendingAlerts++;
+    return this.priceAlerts!.observe(input)
+      .catch(error=>console.error('Ошибка обработки ценового алерта',input.instrumentId,error))
+      .finally(()=>{this.pendingAlerts--;});
+  }
+  observeDuringWarmup(input:Trade){
+    // Price levels need only consecutive trades, even if REST candles are down.
+    if(!this.priceAlerts?.watches(input.instrumentId)||this.pendingAlerts>=8192)return false;
+    this.earlyAlerts.add(input);
+    void this.checkPrice(input);
+    return true;
+  }
   private async process(input:MarketObservation) {
     if(input.kind==='trade'||input.kind==='mark') {
       const exchange=input.instrumentId.split(':')[0] as Exchange;
@@ -331,11 +345,9 @@ export class Engine {
     }
     if(input.kind==='trade') {
       this.btcGuard.observe(input);
-      if(this.priceAlerts) {
-        this.pendingAlerts++;
-        const work=this.priceAlerts.observe(input).finally(()=>{this.pendingAlerts--;});
-        if(this.pendingAlerts>=8192) await work;
-        else void work.catch(error=>console.error('Ошибка обработки ценового алерта',input.instrumentId,error));
+      if(this.priceAlerts?.watches(input.instrumentId)&&!this.earlyAlerts.delete(input)) {
+        const work=this.checkPrice(input);
+        if(this.pendingAlerts>=8192)await work;
       }
     }
     const state=this.states.get(input.instrumentId);

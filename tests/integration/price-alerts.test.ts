@@ -1,4 +1,6 @@
 import {expect,it} from 'vitest';
+import {randomUUID} from 'node:crypto';
+import {AlertRecovery} from '../../apps/server/src/price-alerts/recovery.ts';
 import {PriceAlertService} from '../../apps/server/src/price-alerts/service.ts';
 import {testDatabase} from '../../tools/replay/test-database.ts';
 import type {Trade} from '../../packages/contracts/src/market.ts';
@@ -91,6 +93,36 @@ it('retains the original crossing across repeated write failures and recovery wi
  expect(service.pendingCrossings).toBe(0);
  await service.observe(trade('102',4));
  expect((await service.snapshot()).events).toMatchObject([{price:'101',direction:'up',marketAt:2}]);
+ }finally{await pool.end();}
+},20000);
+it('recovers failed crossings after restart without leaking a chat or reviving an old binding',async()=>{
+ const {pool}=await testDatabase('price_restart');
+ const recovery=new AlertRecovery('output/recovery-'+randomUUID());
+ const binding={chatId:'test-private-chat',generation:1};
+ const service=new PriceAlertService(pool,{},()=>binding,recovery);
+ try{
+  for(const price of ['100','101'])await service.create({instrumentId,price,telegram:true});
+  await service.observe(trade('99',1));
+  await pool.query(`CREATE FUNCTION reject_alert_event() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected'; END $$`);
+  await pool.query('CREATE TRIGGER reject_alert_event BEFORE INSERT ON price_alert_events FOR EACH ROW EXECUTE FUNCTION reject_alert_event()');
+  await expect(service.observe(trade('102',2))).rejects.toThrow('injected');
+  const pending=await recovery.pending();
+  expect(pending).toHaveLength(1);
+  expect(JSON.stringify(pending)).not.toContain(binding.chatId);
+  const restarted=new PriceAlertService(pool,{},()=>({chatId:'new',generation:2}),recovery);
+  await restarted.recover();
+  expect(restarted.pendingCrossings).toBe(2);
+  await pool.query('DROP TRIGGER reject_alert_event ON price_alert_events');
+  await restarted.retryPending();
+  expect(await recovery.pending()).toEqual([]);
+  const rows=(await pool.query('SELECT price,telegram_status FROM price_alert_events')).rows;
+  expect(rows).toEqual(Array(2).fill({price:'102',telegram_status:'skipped'}));
+  const record=pending[0];
+  if(!('levels' in record))throw Error('Missing crossing');
+  await recovery.save(record.levels[0].eventId,record);
+  await new PriceAlertService(pool,{},()=>binding,recovery).recover();
+  expect(await recovery.pending()).toEqual([]);
+  expect((await restarted.snapshot()).events).toHaveLength(2);
  }finally{await pool.end();}
 },20000);
 it('retries all levels crossed by one trade without committing a partial batch',async()=>{

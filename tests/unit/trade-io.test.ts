@@ -21,6 +21,7 @@ it.each(['saveBars','snapshot','create'])('keeps processing trades during blocke
   const engine=new Engine(new Store(pool),{version:1,effectiveAt:t,value:profile},{publishBar(){},publishSignal(){},publishStatus(){}});
   engine.seed(id,[],t);engine.setScanning(id,false);
   const service=engine.priceAlerts=new PriceAlertService(pool);
+  const observed=vi.spyOn(service,'observe');
   await engine.trade(trade(t));
   const reader=operation==='snapshot'?service.snapshot():operation==='create'?service.create({instrumentId:id,price:'5'}).catch(()=>{}):undefined;
   const close=engine.trade(trade(t+180000));
@@ -29,6 +30,7 @@ it.each(['saveBars','snapshot','create'])('keeps processing trades during blocke
     const next=engine.trade(trade(t+180001,'bybit:usdt-perp:BTCUSDT'));
     await new Promise(resolve=>setImmediate(resolve));
     expect(engine.lastStreamAt.bybit).toBe(t+180001);
+    expect(observed.mock.calls.map(([trade])=>trade.instrumentId)).toEqual(operation==='create'?[id]:[]);
     if(operation==='snapshot')await service.observe(trade(t+180002));
     await Promise.all([close,next]);
   } finally {gate.resolve();await reader;await engine.drainWrites();engine.clearOutput();}

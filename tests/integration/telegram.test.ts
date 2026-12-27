@@ -3,6 +3,7 @@ import {randomUUID,createHash} from 'node:crypto';
 import type {Pool} from 'pg';
 import {testDatabase} from '../../tools/replay/test-database.ts';
 import {TelegramService} from '../../apps/server/src/telegram/service.ts';
+import {AlertRecovery} from '../../apps/server/src/price-alerts/recovery.ts';
 import {registerTelegramRoutes} from '../../apps/server/src/telegram/routes.ts';
 import {createApp} from '../../apps/server/src/api/app.ts';
 import {hashPassword} from '../../apps/server/src/auth/hash.ts';
@@ -29,17 +30,17 @@ function bot() {
   };
   return {request,updates,sends,reply:(value:typeof response)=>{response=value;}};
 }
-async function setup() {
+async function setup(recovery?:AlertRecovery) {
   await pool.query('DELETE FROM price_alert_events');
   await pool.query('DELETE FROM telegram_integration');
   const api=bot();let now=Date.now();
-  const service=new TelegramService(pool,token,{fetch:api.request,now:()=>now});
+  const service=new TelegramService(pool,token,{fetch:api.request,now:()=>now,recovery});
   await service.initialize();
   return {service,api,advance:(ms:number)=>{now+=ms;}};
 }
 function start(service:TelegramService){const stop=new AbortController();const task=service.start(stop.signal);running.push({stop,task});return stop;}
-async function paired() {
-  const ctx=await setup();const link=await ctx.service.link();const code=new URL(link.url).searchParams.get('start');
+async function paired(recovery?:AlertRecovery) {
+  const ctx=await setup(recovery);const link=await ctx.service.link();const code=new URL(link.url).searchParams.get('start');
   ctx.api.updates.push({update_id:1,message:{text:'/start '+code,chat:{id:42,type:'private',first_name:'Owner'}}});
   start(ctx.service);await expect.poll(()=>ctx.service.destination()).toBe('42');return ctx;
 }
@@ -114,6 +115,25 @@ it.each(['sent','cleanup'])('does not send twice after a successful delivery and
     expect(api.sends).toHaveLength(1);
     expect((await delivery(id)).telegram_attempts).toBe(1);
   }finally{await pool.query('DROP FUNCTION fail_once() CASCADE; DROP SEQUENCE fault');}
+});
+it('restores a confirmed receipt across a process restart after a PostgreSQL failure',async()=>{
+  const recovery=new AlertRecovery('output/receipt-'+randomUUID());
+  const {service,api}=await paired(recovery);
+  await pool.query(`CREATE FUNCTION reject_receipt() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'offline'; END $$;
+    CREATE TRIGGER reject_receipt BEFORE UPDATE OF telegram_status ON price_alert_events FOR EACH ROW EXECUTE FUNCTION reject_receipt()`);
+  const id=await event();
+  const restarted=new TelegramService(pool,token,{fetch:api.request,recovery,now:()=>Date.now()+90000});
+  try{
+    service.notifyDelivery();
+    await expect.poll(()=>recovery.pending()).toMatchObject([{id}]);
+    running[0].stop.abort();await running[0].task;
+    await restarted.initialize();
+    expect((await delivery(id)).telegram_status).toBe('pending');
+  }finally{await pool.query('DROP FUNCTION reject_receipt() CASCADE');}
+  start(restarted);
+  await expect.poll(async()=>(await delivery(id)).telegram_status).toBe('sent');
+  expect(api.sends).toHaveLength(1);
+  await expect.poll(()=>recovery.pending()).toEqual([]);
 });
 it('honours Telegram retry_after without allowing long polling to block delivery',async()=>{
   const {service,api,advance}=await paired();api.reply({ok:false,error_code:429,parameters:{retry_after:30}});const id=await event();

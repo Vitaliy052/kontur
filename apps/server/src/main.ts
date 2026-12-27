@@ -30,6 +30,7 @@ import type {Adapter} from './exchanges/adapter.ts';
 import {frameBucket,frameMs} from '../../../packages/contracts/src/time.ts';
 import type {Bar} from '../../../packages/contracts/src/market.ts';
 import {installPriceAlertServices} from './price-alerts/install.ts';
+import {localRecovery} from './price-alerts/recovery.ts';
 
 const host=process.env.HOST??'127.0.0.1';
 const port=Number(process.env.PORT??4178);
@@ -128,7 +129,8 @@ engine.invalidateHistory=(id,frame)=>native?.invalidate?.(id,undefined,undefined
 if(chartNetwork)registerChartNetwork(app,chartNetwork);
 app.get('/api/chart-cache',async()=>({history:native?.stats?.()??{enabled:false},publicReads:store.chartReadStats}));
 app.get('/api/btc-guard',async()=>engine.btcGuardStatus());
-const {telegram}=await installPriceAlertServices(app,engine,pool,process.env.TELEGRAM_BOT_TOKEN);
+const recovery=local&&mode==='live'?localRecovery(database):undefined;
+const {telegram}=await installPriceAlertServices(app,engine,pool,process.env.TELEGRAM_BOT_TOKEN,recovery);
 if(mode==='live') await store.pruneSignals(Date.now());
 await engine.recover();
 const trace=mode==='live'&&process.env.KONTUR_RECORD_PATH

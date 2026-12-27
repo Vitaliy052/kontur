@@ -1,4 +1,5 @@
 import {randomUUID} from 'node:crypto';
+import type {AlertRecovery,Crossing} from './recovery.ts';
 import type {Pool} from 'pg';
 import {z} from 'zod';
 import {decimalText,instrumentSchema} from '../../../../packages/contracts/src/market.ts';
@@ -32,7 +33,10 @@ export class PriceAlertService {
  private pool:Pool;
  private callbacks:{event?:(event:PriceAlertEvent)=>void;change?:(alertId?:string)=>void};
  private telegramDestination:()=>TelegramDestination;
- constructor(pool:Pool,callbacks:{event?:(event:PriceAlertEvent)=>void;change?:(alertId?:string)=>void}={},telegramDestination:()=>TelegramDestination=()=>null){
+ private recovery?:AlertRecovery;
+ constructor(pool:Pool,callbacks:{event?:(event:PriceAlertEvent)=>void;change?:(alertId?:string)=>void}={},
+   telegramDestination:()=>TelegramDestination=()=>null,recovery?:AlertRecovery){
+  this.recovery=recovery;
   this.pool=pool;this.callbacks=callbacks;this.telegramDestination=telegramDestination;
  }
  private serial<T>(fn:()=>Promise<T>):Promise<T>{const next=this.operations.then(fn);this.operations=next.catch(()=>{});return next;}
@@ -44,7 +48,27 @@ export class PriceAlertService {
   for(const id of this.unprimed)if(!this.alerts.get(id)?.enabled)this.unprimed.delete(id);
   this.revision++;
  }
- recover(){return this.serial(async()=>{const result=await this.pool.query<AlertRow>('SELECT * FROM price_alerts ORDER BY created_at,id LIMIT 1000');this.alerts=new Map(result.rows.map(r=>{const a=alertFrom(r);return [a.id,a];}));this.baselines.clear();this.unprimed.clear();this.index();});}
+ recover(){return this.serial(async()=>{
+  const result=await this.pool.query<AlertRow>('SELECT * FROM price_alerts ORDER BY created_at,id LIMIT 1000');
+  this.alerts=new Map(result.rows.map(r=>{const a=alertFrom(r);return [a.id,a];}));
+  this.baselines.clear();this.unprimed.clear();this.index();
+  if(!this.recovery)return;
+  for(const record of await this.recovery.pending()){
+   if(!('levels' in record))continue;
+   const key=record.levels[0].eventId;
+   const batch=record.levels.flatMap(({id,version,eventId})=>{
+    const alert=this.alerts.get(id);
+    return alert?.enabled&&alert.version===version&&alert.instrumentId===record.trade.instrumentId
+      ?[{alert,eventId}]:[];
+   });
+   // A previous COMMIT may already have succeeded. Never rearm a newer version.
+   if(!batch.length){await this.recovery.remove(key);continue;}
+   const binding=this.telegramDestination();
+   const target=binding&&typeof binding==='object'&&binding.generation===record.generation?binding:null;
+   await this.saveCrossing(record.trade,record.up,batch,record.now,target,key)
+     .catch(error=>console.error('Повторная запись пересечения отложена',error));
+  }
+ });}
  get pendingCrossings(){return this.reserved.size;}
  async retryPending(now=Date.now()){
   if(this.retrying||!this.retries.size||now<this.retryAt)return;
@@ -80,7 +104,19 @@ export class PriceAlertService {
   }
  }
  instrumentIds(){return [...this.active.keys()];}
- create(input:z.input<typeof priceAlertInput>){return this.serial(async()=>{
+ private editing=new Map<string,number>();
+ watches(id:string){return this.active.has(id)||this.editing.has(id);}
+ private edit<T>(instrument:string|undefined,action:()=>Promise<T>){
+  // Include trades queued behind creation or rearming, without retaining
+  // unrelated instruments while a database write is slow.
+  if(!instrument)return this.serial(action);
+  this.editing.set(instrument,(this.editing.get(instrument)??0)+1);
+  return this.serial(action).finally(()=>{
+   const left=this.editing.get(instrument)!-1;
+   if(left)this.editing.set(instrument,left);else this.editing.delete(instrument);
+  });
+ }
+ create(input:z.input<typeof priceAlertInput>){return this.edit(input?.instrumentId,async()=>{
   const parsed=priceAlertInput.safeParse(input);if(!parsed.success)throw failure(400,'Некорректный уровень');const value=parsed.data;
   if(value.telegram&&!this.telegramDestination())throw failure(400,'Сначала подключи Telegram');
   const client=await this.pool.connect();let alert:PriceAlert;
@@ -91,7 +127,7 @@ export class PriceAlertService {
   }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
   this.alerts.set(alert.id,alert);this.unprimed.add(alert.id);this.index();this.callbacks.change?.(alert.id);return {...alert};
  });}
- update(id:string,expectedVersion:number,patch:z.infer<typeof priceAlertPatch>){return this.serial(async()=>{
+ update(id:string,expectedVersion:number,patch:z.infer<typeof priceAlertPatch>){return this.edit(this.alerts.get(id)?.instrumentId,async()=>{
   if(this.reserved.has(id))throw failure(503,'Пересечение уровня ещё сохраняется');
   const parsed=priceAlertPatch.safeParse(patch);if(!parsed.success||!Number.isInteger(expectedVersion))throw failure(400,'Некорректный уровень');
   const value=parsed.data;if(value.telegram&&!this.telegramDestination())throw failure(400,'Сначала подключи Telegram');
@@ -147,7 +183,10 @@ export class PriceAlertService {
   const binding=crossed.some(a=>a.telegram)?this.telegramDestination():null;
   const target=typeof binding==='object'&&binding!==null?{...binding}:binding;
   const batch=crossed.map(alert=>({alert,eventId:randomUUID()}));
-  const now=Date.now();
+  await this.saveCrossing(trade,up,batch,Date.now(),target);
+ });}
+ private async saveCrossing(trade:Crossing['trade'],up:boolean,batch:{alert:PriceAlert;eventId:string}[],
+   now:number,target:TelegramDestination,savedKey?:string){
   const persist=async()=>{
    const client=await this.pool.connect();
    const updates=new Map<string,PriceAlert|undefined>();
@@ -183,7 +222,7 @@ export class PriceAlertService {
    }catch(error){await client.query('ROLLBACK').catch(()=>{});throw error;}
    finally{client.release();}
   };
-  const finish=({updates,events}:Awaited<ReturnType<typeof persist>>)=>{
+  const finish=async({updates,events}:Awaited<ReturnType<typeof persist>>)=>{
    this.retries.delete(retry);
    for(const [id,updated] of updates){
     this.reserved.delete(id);
@@ -191,17 +230,31 @@ export class PriceAlertService {
     if(updated?.enabled)this.unprimed.add(id);
    }
    this.index();
+   if(savedKey)await this.recovery?.remove(savedKey);
    for(const event of events){
-    this.callbacks.event?.(event);
-    this.callbacks.change?.(event.alertId);
+    try{this.callbacks.event?.(event);}
+    catch(error){console.error('Не удалось опубликовать ценовое событие',error);}
+    try{this.callbacks.change?.(event.alertId);}
+    catch(error){console.error('Не удалось обновить состояние уровня',error);}
    }
   };
-  const retry=async()=>{if(this.retries.has(retry))finish(await persist());};
-  const result=await persist().catch(persist).catch(error=>{
+  const retry=async()=>{if(this.retries.has(retry))await finish(await persist());};
+  const result=await persist().catch(async()=>{
+   // No extra disk I/O on the normal path. Never copy a chat ID or bot token.
+   if(this.recovery&&!savedKey){
+    const key=batch[0].eventId;
+    const {instrumentId,price,eventAt}=trade;
+    const stored=await this.recovery.save(key,{trade:{instrumentId,price,eventAt},up,now,
+      generation:target&&typeof target==='object'?target.generation:null,
+      levels:batch.map(({alert,eventId})=>({id:alert.id,version:alert.version,eventId}))});
+    if(stored)savedKey=key;
+   }
+   return persist();
+  }).catch(error=>{
    for(const {alert} of batch)this.reserved.add(alert.id);
    this.retries.add(retry);
    throw error;
   });
-  finish(result);
- });}
+  await finish(result);
+ }
 }

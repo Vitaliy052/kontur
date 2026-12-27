@@ -247,6 +247,29 @@ it('preserves same-minute liquidation updates during a live snapshot',async()=>{
   expect(store.savePanels.mock.calls.map(([,liq])=>liq.get(instrumentId+'|60000').long)).toEqual(['1','2']);
 });
 
+it('evaluates a watched trade once while its history is pending and during a REST outage',async()=>{
+  vi.useFakeTimers();
+  const {engine,adapter,stop,connections,items}=fixture();
+  const gate=Promise.withResolvers<[]>();
+  const observe=vi.fn(async()=>{});
+  engine.priceAlerts={observe,revision:0,watches:()=>true,instrumentIds:()=>items.map(i=>i.id),reset(){}} as unknown as Engine['priceAlerts'];
+  adapter.loadHistory=async symbol=>{
+    if(symbol===items[1].symbol)throw Error('offline');
+    return gate.promise;
+  };
+  const task=supervise(adapter,engine,stop.signal);
+  try{
+    await vi.advanceTimersByTimeAsync(1);
+    for(const i of [0,1])connections[i].send({kind:'trade',instrumentId:items[i].id,eventAt:Date.now(),receivedAt:Date.now(),
+      price:'1',qtyBase:'1',quoteTurnover:'1',source:'aggTrade',quality:'complete',tradeId:'1'});
+    expect(observe).toHaveBeenCalledTimes(2);
+    gate.resolve([]);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(observe).toHaveBeenCalledTimes(2);
+    expect(engine.metrics.snapshot().binance.queue.dropped).toBe(1);
+  }finally{gate.resolve([]);stop.abort();await task;engine.clearOutput();}
+});
+
 it('retries one broken history without restarting the healthy subscription',async()=>{
   vi.useFakeTimers();
   const {engine,adapter,stop,store,connections,items}=fixture();
