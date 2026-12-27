@@ -12,13 +12,15 @@ const rows=Array.from({length:121},(_,i)=>{
     turnover24h:'10000',priceChange24h:1,trades24h:10,volatility24h:2};
 });
 async function setup(page:Page){
+  const cursors:number[]=[],generations:number[]=[];
   const sockets:WebSocketRoute[]=[],errors:string[]=[],requests:string[]=[],subscriptions:string[][]=[];
   page.on('pageerror',error=>errors.push(error.message));
   await page.routeWebSocket('**/ws',socket=>{
     sockets.push(socket);
     socket.onMessage(raw=>{
       const message=JSON.parse(String(raw));
-      if(message.type==='chart.subscribe')subscriptions.push(message.ids);
+      if(message.type==='feed.subscribe')cursors.push(message.afterSeq);
+      if(message.type==='chart.subscribe'){subscriptions.push(message.ids);generations.push(message.generation);}
     });
   });
   await page.route('**/api/**',route=>{
@@ -38,12 +40,60 @@ async function setup(page:Page){
       default:return route.fulfill({json:[]});
     }
   });
-  return {sockets,errors,requests,subscriptions};
+  return {sockets,errors,requests,subscriptions,cursors,generations};
 }
 const hide=(page:Page,hidden:boolean)=>page.evaluate(value=>{
   Object.defineProperty(document,'hidden',{configurable:true,value});
   document.dispatchEvent(new Event('visibilitychange'));
 },hidden);
+
+test('reconnect resumes at the last signal and only alerts after feed.ready',async({page})=>{
+  const {sockets,cursors,generations,errors}=await setup(page);
+  await page.addInitScript(()=>localStorage.setItem('kontur.signalAlerts',JSON.stringify({muted:true})));
+  await page.goto('/');
+  await expect.poll(()=>cursors).toEqual([0]);
+  await page.getByRole('button',{name:'Настройки',exact:true}).click();
+  const send=(seq:number)=>sockets.at(-1)!.send(JSON.stringify({type:'signal.created',signal:signal(seq)}));
+  send(3);
+  sockets[0].send(JSON.stringify({type:'feed.ready',cursor:3}));
+  await expect(page.getByText('В эфире',{exact:true})).toBeVisible();
+  const old=generations.at(-1);
+  await sockets[0].close();
+  await expect.poll(()=>cursors).toEqual([0,3]);
+  await expect.poll(()=>generations.at(-1)).toBeGreaterThan(old!);
+  const count=generations.length;
+  sockets[1].send(JSON.stringify({type:'chart.invalidate',generation:old,instrumentId}));
+  send(4);
+  sockets[1].send(JSON.stringify({type:'feed.ready',cursor:4}));
+  send(4);send(5);send(5);
+  await expect(page.locator('.signal-toast')).toHaveCount(1);
+  await page.waitForTimeout(300);
+  expect(generations).toHaveLength(count);
+  expect(errors).toEqual([]);
+});
+
+test('resync replaces the cursor without rolling back a concurrent workspace save',async({page})=>{
+  const {sockets,cursors}=await setup(page);
+  await page.goto('/');
+  await expect.poll(()=>cursors).toEqual([0]);
+  const gate=Promise.withResolvers<void>();
+  const loading=Promise.withResolvers<void>();
+  await page.route('**/api/bootstrap',async route=>{
+    loading.resolve();
+    await gate.promise;
+    await route.fulfill({json:{cursor:42,signals:[],settings:{version:1,effectiveAt:0,value:profile},
+      workspace:{version:1,value:{pins:[instrumentId],size:9,exchanges:['binance']}},sources:{}}});
+  });
+  await page.route('**/api/workspace',route=>route.fulfill({json:{version:2,value:route.request().postDataJSON().value}}));
+  sockets[0].send(JSON.stringify({type:'resync.required'}));
+  await loading.promise;
+  const small=page.getByRole('button',{name:'2×2',exact:true}).first();
+  await small.click();
+  await expect(small).toHaveAttribute('aria-pressed','true');
+  gate.resolve();
+  await expect.poll(()=>cursors).toEqual([0,42]);
+  await expect(small).toHaveAttribute('aria-pressed','true',{timeout:1000});
+});
 
 test('a workspace conflict loads the latest version before the next change',async({page})=>{
   await setup(page);

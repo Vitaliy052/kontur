@@ -7,20 +7,17 @@ import {exchangeName,exchangeNames,exchanges} from '../../../packages/contracts/
 import {LiveChart} from './features/chart/LiveChart.tsx';
 import {createChartCache} from './features/chart/chart-cache.ts';
 import {storage} from './storage.ts';
-import {parseServerMessage} from './server-message.ts';
-import {whileVisible} from './visible-effect.ts';
+import {useDashboardStream} from './features/screener/use-dashboard-stream.ts';
 import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import type {FormEvent} from 'react';
 import {createRoot} from 'react-dom/client';
-import type {Bootstrap,Chart,Signal} from '../../../packages/contracts/src/wire.ts';
-import type {PriceAlertEvent} from '../../../packages/contracts/src/price-alerts.ts';
-import type {Bar,Instrument} from '../../../packages/contracts/src/market.ts';
+import type {Bootstrap,Signal} from '../../../packages/contracts/src/wire.ts';
+import type {Instrument} from '../../../packages/contracts/src/market.ts';
 import {normalizeSymbolQuery} from '../../../packages/contracts/src/symbols.ts';
 import {visibleChartDepth} from '../../../packages/contracts/src/profile.ts';
 import type {RuleId,Workspace} from '../../../packages/contracts/src/settings.ts';
 import {ScreenerChart} from './features/chart/ScreenerChart.tsx';
 import {Watchlist} from './features/watchlist/Watchlist.tsx';
-import {mergeChartOi} from './features/chart/chart-data.ts';
 import {Timeframes} from './features/chart/Timeframes.tsx';
 import {ChartZoomButton,useSharedChartZoom} from './features/chart/SharedZoom.tsx';
 import {chartFrames} from '../../../packages/contracts/src/time.ts';
@@ -53,7 +50,7 @@ import {ChartPages} from './features/chart/ChartPages.tsx';
 import {BtcGuardIndicator} from './features/screener/BtcGuard.tsx';
 import {api,mutation,isUnauthorized,onUnauthorized} from './api.ts';
 import './style.css';
-import {PriceAlertsProvider,PriceAlertNotifications,usePriceAlerts} from './features/price-alerts/PriceAlerts.tsx';
+import {PriceAlertsProvider,PriceAlertNotifications} from './features/price-alerts/PriceAlerts.tsx';
 import {CopyTicker} from './components/CopyTicker.tsx';
 import {TooltipProvider} from './components/Tooltip.tsx';
 import {ThemeProvider} from './theme.tsx';
@@ -94,17 +91,6 @@ function Login({onLogin}:{onLogin:(csrf:string)=>void}) {
     <button type="submit" className="primary" disabled={waiting}>{waiting?'Вход…':'Войти'}</button>
   </form></main>;
 }
-function mergeBars(existing:Bar[],incoming:Bar[]) {
-  const map=new Map(existing.map(bar=>[bar.openAt,bar]));
-  for(const bar of incoming) {
-    const old=map.get(bar.openAt);
-    if(!old||bar.revision>old.revision||(bar.revision===old.revision&&bar.final&&!old.final)) map.set(bar.openAt,bar);
-  }
-  return [...map.values()].sort((a,b)=>a.openAt-b.openAt).slice(-1000);
-}
-const mergePoints=<T extends {time:number}>(a:T[],b:T[])=>[...new Map([...a,...b].map(x=>[x.time,x])).values()]
-  .sort((x,y)=>x.time-y.time).slice(-20_000);
-const blankChart=(id:string):Chart=>({instrumentId:id,bars:[],signals:[],oi:[],liq:[],status:'Наблюдение'});
 type Tab='density'|'formations'|'playbook'|'screener'|'market'|'watchlist'|'listings';
 const exchangeOptions=[['all','Все биржи'],...exchanges.map(id=>[id,exchangeNames[id]] as const)] as const;
 type Venue=typeof exchangeOptions[number][0];
@@ -120,14 +106,10 @@ function FormationVenues(){
   return <VenueSelector label="Биржи формаций" value={filters.venue} onChange={venue=>saveFormationFilters({...filters,venue})}/>;
 }
 type Detail={id:string;formation?:FormationView;tradeAt?:number;ids?:string[];signal?:Signal;frame:ChartFrame;startLive?:boolean;expanded?:boolean};
-const retryMs=(attempt:number)=>Math.min(30_000,1500*2**attempt);
 function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
-  const priceAlerts=usePriceAlerts();
-  const priceReceive=priceAlerts.receive,priceRefresh=priceAlerts.refresh;
   const [data,setData]=useState<Bootstrap>();
   const [charts]=useState(createChartCache);
   useEffect(()=>clearRecentCharts,[]);
-  const [connection,setConnection]=useState('Подключение');
   const [error,setError]=useState('');
   const grid=data?.workspace.value.size??9;
   const [frame,setFrame]=useState<ChartFrame>(()=>{
@@ -161,17 +143,9 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
   const screenActive=!detail&&!settingsOpen;
   const market=useMarketGrid(screenActive&&tab==='market',marketVenue,initialDepth,screenActive&&railOpen&&(tab==='screener'||tab==='market'));
   const screenerZoom=useSharedChartZoom(initialDepth);
-  const [pumpRevisions,setPumpRevisions]=useState<Record<string,number>>({});
   const [ticker,setTicker]=useState('');
   const [showPins,setShowPins]=useState(false);
   const [matches,setMatches]=useState<{value:Instrument;status:string}[]>([]);
-  const [online,setOnline]=useState(0);
-  const socket=useRef<WebSocket|null>(null);
-  const generation=useRef(0);
-  const activeIds=useRef<string[]>([]);
-  const cursor=useRef(0);
-  const chartKey=useRef('');
-  const chartDeltas=useRef(new Map<string,Chart>());
   const pins=data?.workspace.value.pins??[];
   const selectedExchanges=data?.workspace.value.exchanges;
   const filter=selectedExchanges?.length===1?selectedExchanges[0]:'all';
@@ -192,199 +166,7 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
   const subscribed=tab==='density'?[detail?.id??densityId].filter(Boolean):tab==='formations'?(detail?[detail.id]:[]):tab==='market'?(detail?[detail.id,...marketIds.filter(id=>id!==detail.id)].slice(0,9):marketIds).sort():
     tab==='watchlist'?[detail?.id??watchId].filter(Boolean):
     detail?[detail.id,...visiblePage.filter(id=>id!==detail.id)].slice(0,9):visiblePage;
-  const idsKey=subscribed.join(',');
-  activeIds.current=subscribed;
-
-  useEffect(()=>{
-    let stopped=false;
-    let retry:ReturnType<typeof setTimeout>|undefined;
-    let chartRefresh:ReturnType<typeof setTimeout>|undefined;
-    const bootstrapRequest=new AbortController();
-    let bootstrapDelay=1000;
-    let disconnects=0;
-    let stopRecovery:(()=>void)|undefined;
-    const load=async()=>{
-      try {
-        const snapshot=await api<Bootstrap>('bootstrap',{signal:withTimeout(bootstrapRequest.signal,15_000)});
-        if(stopped) return;
-        bootstrapDelay=1000;
-        setError('');
-        cursor.current=snapshot.cursor;
-        setData(snapshot);
-        setPumpRevisions({});
-        updateSignals({type:'snapshot',signals:snapshot.signals,signalAlternatives:snapshot.signalAlternatives});
-        if(browserOnly){
-          const {startScanner}=await import('./browser-market.ts');
-          if(!stopped)stopRecovery=startScanner(setConnection,s=>{
-            receiveAlert(s);
-            updateSignals({type:'signal',signal:s});
-          });
-        }else connect(false);
-      } catch(e) {
-        if(stopped) return;
-        if(isUnauthorized(e)) return;
-        setError((e as Error).message);
-        retry=setTimeout(()=>void load(),bootstrapDelay);
-        bootstrapDelay=Math.min(30_000,bootstrapDelay*2);
-      }
-    };
-    const connect=(refreshSources=true)=>{
-      if(stopped) return;
-      const ws=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws');
-      let resync=false;
-      let feedReady=false;
-      let priceReady=false;
-      let priceChanged=false;
-      let pricePending:PriceAlertEvent[]=[];
-      let readyAt:number|undefined;
-      const recoverPrices=()=>{
-        if(priceReady)return;
-        const controller=new AbortController();
-        const {signal}=controller;
-        let failures=0;
-        let timer:ReturnType<typeof setTimeout>;
-        async function recover(){
-          const applied=await priceRefresh(true,signal).catch(()=>false);
-          if(signal.aborted||stopped||socket.current!==ws||ws.readyState!==WebSocket.OPEN)return;
-          if(!applied){timer=setTimeout(()=>void recover(),retryMs(failures++));return;}
-          priceReady=true;
-          const pending=pricePending.sort((a,b)=>a.seq-b.seq);
-          pricePending=[];
-          for(const event of pending)priceReceive(event,false);
-          if(pending.length||priceChanged)void priceRefresh().catch(()=>{});
-          priceChanged=false;
-        }
-        void recover();
-        return ()=>{controller.abort();clearTimeout(timer);};
-      };
-      socket.current=ws;
-      ws.onopen=()=>{
-        if(stopped||socket.current!==ws)return;
-        stopRecovery=whileVisible(recoverPrices);
-        setConnection('Синхронизация');
-        setOnline(x=>x+1);
-        ws.send(JSON.stringify({type:'feed.subscribe',afterSeq:cursor.current}));
-        if(refreshSources) void api<Bootstrap>('bootstrap',{signal:AbortSignal.timeout(5000)}).then(snapshot=>{
-          if(stopped||socket.current!==ws||ws.readyState!==WebSocket.OPEN) return;
-          setData(old=>{
-            if(!old) return old;
-            const sources={...old.sources};
-            for(const exchange of exchanges) {
-              const status=snapshot.sources[exchange];
-              if(status&&status.at>(sources[exchange]?.at??-1)) sources[exchange]=status;
-            }
-            return {...old,sources,
-              workspace:snapshot.workspace.version>old.workspace.version?snapshot.workspace:old.workspace,
-              settings:snapshot.settings.version>old.settings.version?snapshot.settings:old.settings};
-          });
-        }).catch(()=>{});
-      };
-      ws.onmessage=event=>{
-        if(stopped||socket.current!==ws) return;
-        const message=parseServerMessage(event.data);
-        if(!message)return;
-        if('generation' in message){
-          const id=message.type==='chart.snapshot'?message.chart.instrumentId:message.instrumentId;
-          if(message.generation!==generation.current||!activeIds.current.includes(id)) return;
-        }
-        switch(message.type) {
-          case 'price-alert.created':
-            if(priceReady)priceReceive(message.event);
-            else if(pricePending.length<500)pricePending.push(message.event);
-            else {resync=true;ws.close();}
-            break;
-          case 'price-alert.changed':
-            if(priceReady&&!document.hidden)void priceRefresh().catch(()=>{});
-            else priceChanged=true;
-            break;
-          case 'feed.ready':
-            setConnection('В эфире');
-            readyAt??=Date.now();
-            feedReady=true;
-            break;
-          case 'signal.created': {
-            const s=message.signal;
-            if(s.seq<=cursor.current) break;
-            cursor.current=s.seq;
-            if(feedReady) receiveAlert(s);
-            updateSignals({type:'signal',signal:s});
-            break;
-          }
-          case 'source.status':
-            setData(old=>old&&({...old,sources:{...old.sources,[message.exchange]:message.status}}));
-            break;
-          case 'chart.snapshot': {
-            const incoming=message.chart;
-            const pending=chartDeltas.current.get(incoming.instrumentId);
-            charts.set({...incoming,bars:mergeBars(incoming.bars,pending?.bars??[]),
-              oi:mergeChartOi(incoming.oi,pending?.oi).slice(-20_000),liq:mergePoints(incoming.liq,pending?.liq??[])});
-            break;
-          }
-          case 'chart.invalidate':
-            clearTimeout(chartRefresh);
-            chartRefresh=setTimeout(()=>{if(!stopped&&socket.current===ws)setOnline(x=>x+1);},180);
-            break;
-          case 'chart.patch': {
-            const prior=chartDeltas.current.get(message.instrumentId)??blankChart(message.instrumentId);
-            chartDeltas.current.set(message.instrumentId,{...prior,bars:mergeBars(prior.bars,[message.bar]).slice(-30)});
-            const chart=charts.get(message.instrumentId)??blankChart(message.instrumentId);
-            charts.set({...chart,bars:mergeBars(chart.bars,[message.bar])});
-            break;
-          }
-          case 'chart.panels': {
-            const patch=(chart:Chart)=>({...chart,oi:message.oi?mergeChartOi(chart.oi,[message.oi]).slice(-20_000):chart.oi,
-              liq:message.liq?mergePoints(chart.liq,[message.liq]):chart.liq});
-            chartDeltas.current.set(message.instrumentId,patch(chartDeltas.current.get(message.instrumentId)??blankChart(message.instrumentId)));
-            charts.set(patch(charts.get(message.instrumentId)??blankChart(message.instrumentId)));
-            break;
-          }
-          case 'pump.updated':
-            setPumpRevisions(old=>{
-              const next={...old};
-              delete next[message.id];
-              next[message.id]=(old[message.id]??0)+1;
-              const keys=Object.keys(next);
-              if(keys.length>1000)delete next[keys[0]];
-              return next;
-            });
-            break;
-          case 'resync.required':
-            resync=true;
-            ws.close();
-            break;
-        }
-      };
-      ws.onclose=event=>{
-        if(stopped||socket.current!==ws) return;
-        stopRecovery?.();
-        clearTimeout(chartRefresh);
-        setConnection('Связь прервана');
-        chartKey.current='';
-        if(readyAt!==undefined&&Date.now()-readyAt>=10_000)disconnects=0;
-        const reconnect=()=>{
-          if(!stopped)retry=setTimeout(()=>resync?void load():connect(),retryMs(disconnects++));
-        };
-        if(event.code===1008) {
-          void api('session',{signal:AbortSignal.timeout(10_000)}).then(reconnect,error=>{
-            if(!isUnauthorized(error))reconnect();
-          });
-        } else reconnect();
-      };
-    };
-    void load();
-    return ()=>{stopped=true;stopRecovery?.();bootstrapRequest.abort();clearTimeout(retry);clearTimeout(chartRefresh);socket.current?.close();};
-  },[charts,onLogout,receiveAlert,priceReceive,priceRefresh]);
-  useEffect(()=>{
-    const ws=socket.current;
-    if(!ws||ws.readyState!==WebSocket.OPEN) return;
-    const next=online+'|'+idsKey;
-    if(chartKey.current===next) return;
-    chartKey.current=next;
-    chartDeltas.current=new Map();
-    const active=activeIds.current;
-    charts.retain(active);
-    ws.send(JSON.stringify({type:'chart.subscribe',ids:activeIds.current,generation:++generation.current}));
-  },[charts,idsKey,online]);
+  const {connection,pumpRevisions}=useDashboardStream({charts,subscribed,setData,setError,receiveAlert,updateSignals});
 
   async function saveWorkspace(update:Partial<Workspace>) {
     if(!data) return;
@@ -552,7 +334,7 @@ function Dashboard({csrf,onLogout}:{csrf:string;onLogout:()=>void}) {
       revision={detail.signal?pumpRevisions[detail.signal.id]??0:0} onClose={()=>setDetail(undefined)}/>}</LiveChart></FormationContext.Provider>}
     {settingsOpen&&<Settings startDensity={densitySettings} startFormations={formationSettings} onListingsChanged={()=>setListingRevision(n=>n+1)} initial={data?.settings} csrf={csrf} signalAlerts={signalAlerts}
       onClose={closeSettings} onLogout={logout}
-        onSaved={settings=>setData(prev=>prev&&({...prev,settings}))} hiddenRules={hiddenRules} onToggleRule={toggleRule}
+        onSaved={settings=>setData(prev=>prev&&settings.version>prev.settings.version?{...prev,settings}:prev)} hiddenRules={hiddenRules} onToggleRule={toggleRule}
         exchangeSelection={<div className="settings-exchanges">
           <VenueSelector label="Биржи скринера" value={filter}
             onChange={id=>void saveWorkspace({exchanges:id==='all'?[...exchanges]:[id]})}/>
