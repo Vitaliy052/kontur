@@ -1,5 +1,6 @@
 import {afterEach,expect,it,vi} from 'vitest';
 import {Engine} from '../../apps/server/src/market/engine.ts';
+import {DensityService} from '../../apps/server/src/market/density/service.ts';
 import {binanceAdapter} from '../../apps/server/src/exchanges/binance/adapter.ts';
 import {checkMarketHealth,supervise} from '../../apps/server/src/market/supervisor.ts';
 import {createApp} from '../../apps/server/src/api/app.ts';
@@ -148,7 +149,16 @@ it('requires fresh processed market data per enabled venue, not just status upda
     for(const exchange of ['binance','bybit'] as const) {
       await engine.observe({kind:'mark',price:'1',instrumentId:exchange+':usdt-perp:OPUSDT',eventAt:now,receivedAt:now});
     }
+    expect(await health()).toBe(503);
+    engine.density=new DensityService({rest:'http://localhost',url:'ws://localhost',native:async()=>[]});
     expect(await health()).toBe(200);
+    const diagnostic=vi.spyOn(engine.density,'diagnostic').mockReturnValue({status:'stalled',reportAt:now,waitingMs:61000});
+    expect(await health()).toBe(503);
+    const config=engine.settings.value.density!;
+    engine.settings.value.density={...config,enabled:false};
+    expect(await health()).toBe(200);
+    engine.settings.value.density=config;
+    diagnostic.mockRestore();
     engine.lastStreamAt.bybit=now-60_001;
     expect(await health()).toBe(503);
     engine.settings.value.exchanges=['binance'];

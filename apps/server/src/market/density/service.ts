@@ -34,6 +34,8 @@ export class DensityService{
   private priority=0;
   private checked=0;
   private catalogAt=0;
+  private lastTick=Date.now();
+  private waitingSince?:number;
   private state:DensityFeed['state']='warming';
   private fallback=new Map<string,Bar[]>();
   private loading=false;
@@ -180,6 +182,7 @@ export class DensityService{
     return this.options.natr?.(id,before-300000,null)??null;
   }
   tick(settings:Settings,now:number){
+    this.lastTick=now;
     const c=settings.density??densityDefaults;
     if(this.config!==c){
       if(this.config.depth!==c.depth)this.close();
@@ -190,6 +193,7 @@ export class DensityService{
       this.config=c;
     }
     if(!settings.exchanges.includes('binance')||!c.enabled||this.options.network?.signal.aborted||!this.catalogAt){
+      this.waitingSince=undefined;
       this.state=!c.enabled||!settings.exchanges.includes('binance')?'off':this.options.network?.signal.aborted?'local':'warming';
       if(this.worker||this.loading)this.close();
       this.tapes.clear();this.checked=0;this.ranked=0;this.priority=0;
@@ -223,6 +227,21 @@ export class DensityService{
       void this.snapshot();
     }
     this.state=this.selected.size?'live':this.checked?'empty':'warming';
+    if(!this.selected.size||this.hasFreshBook(now))this.waitingSince=undefined;
+    else this.waitingSince??=now;
+  }
+  private hasFreshBook(now:number){
+    return now-this.incoming.asOf<4000&&this.incoming.ready.some(symbol=>this.selected.has(symbol));
+  }
+  diagnostic(now:number){
+    const reportAt=this.incoming.asOf||null;
+    if(this.state==='off'||this.state==='local')return {status:this.state,reportAt};
+    const fresh=this.hasFreshBook(now);
+    const waitingMs=this.waitingSince===undefined||fresh?0:now-this.waitingSince;
+    // A worker can report every second while none of its books is usable.
+    const stalled=now-this.lastTick>60_000||waitingMs>=60_000;
+    const status=stalled?'stalled':this.state==='live'&&!fresh?'reconnecting':this.state;
+    return {status,reportAt,waitingMs};
   }
   list(now:number):DensityFeed{
     const live=now-this.incoming.asOf<4000?this.incoming:empty();

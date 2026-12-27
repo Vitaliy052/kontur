@@ -29,6 +29,11 @@ type Diagnostic={cap?:number;symbol?:string};
 type Log=Pick<import('fastify').FastifyBaseLogger,'error'|'warn'>;
 
 export function checkMarketHealth(engine:Engine,now=Date.now()) {
+  const settings=engine.settings.value;
+  if(settings.exchanges.includes('binance')&&settings.density?.enabled!==false&&
+      (!engine.density||engine.density.diagnostic(now).status==='stalled')){
+    throw Error('Нет свежих стаканов Binance');
+  }
   for(const exchange of engine.settings.value.exchanges) {
     const source=engine.sources[exchange];
     // A successful catalogue can legitimately yield no subscriptions.

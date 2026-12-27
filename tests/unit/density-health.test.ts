@@ -6,6 +6,35 @@ import {densityDefaults} from '../../packages/contracts/src/density.ts';
 import {profile} from '../../packages/contracts/src/profile.ts';
 import type {Instrument} from '../../packages/contracts/src/market.ts';
 
+it('distinguishes warm-up, no matches and sustained zero coverage even with fresh worker reports',()=>{
+  const service=new DensityService({rest:'http://localhost',url:'ws://localhost',native:async()=>[],minutes:()=>[]});
+  vi.spyOn(service as unknown as {launch():void},'launch').mockImplementation(()=>{});
+  const {incoming}=service as unknown as {incoming:{ready:string[];asOf:number}};
+  const settings={...profile,density:{...densityDefaults,minuteTrades:1,minuteTurnover:0}};
+  const now=100000,symbol='AAAUSDT',id='binance:usdt-perp:'+symbol;
+  const trade=(T:number)=>service.observe(binanceTrade(JSON.stringify({e:'aggTrade',s:symbol,p:'100',q:'100',a:T,T,m:false}),T)!);
+  try{
+    service.tick(settings,now);
+    expect(service.diagnostic(now).status).toBe('warming');
+    service.catalogue([{symbol,id,turnover24h:'10000000'} as Instrument],now);
+    trade(now-60000);trade(now-1000);
+    service.tick({...settings,density:{...settings.density,minuteTrades:1000}},now);
+    expect(service.diagnostic(now).status).toBe('empty');
+    service.tick(settings,now);
+    expect(service.diagnostic(now+59999).status).toBe('reconnecting');
+    trade(now+59000);
+    incoming.asOf=now+60000;
+    service.tick(settings,now+60000);
+    expect(service.diagnostic(now+60000)).toMatchObject({status:'stalled',reportAt:now+60000});
+    incoming.ready=[symbol];
+    service.tick(settings,now+61000);
+    expect(service.diagnostic(now+61000)).toMatchObject({status:'live',waitingMs:0});
+    expect(service.diagnostic(now+122000).status).toBe('stalled');
+    service.tick({...settings,density:{...settings.density,enabled:false}},now+122000);
+    expect(service.diagnostic(now+222000).status).toBe('off');
+  }finally{service.close();}
+});
+
 it('fills free slots as soon as the next tapes mature, then respects the rotation period',()=>{
   const service=new DensityService({rest:'http://localhost',url:'ws://localhost',native:async()=>[],minutes:()=>[]});
   vi.spyOn(service as unknown as {launch():void},'launch').mockImplementation(()=>{});
