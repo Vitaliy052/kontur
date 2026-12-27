@@ -16,9 +16,11 @@ test('background density bursts drain in order and skip vanished levels',async({
   });
   const workspace={version:1,value:{pins:[],size:9,exchanges:['binance']}};
   const settings={version:1,value:profile,effectiveAt:0};
-  let ids:number[]=[1];
+  let ids:number[]=[1],burstReads=0;
+  const next=Promise.withResolvers<void>();
   await page.routeWebSocket('**/ws',()=>{});
-  await page.route('**/api/**',route=>{
+  await page.route('**/api/**',async route=>{
+    if(ids.length>1&&new URL(route.request().url()).pathname==='/api/densities'&&++burstReads>1)await next.promise;
     const levels=ids.map(id=>({id:String(id),price:id,side:'ask',score:id,amount:200000,instrument:'binance:usdt-perp:INITUSDT'}));
     const data:Record<string,unknown>={session:{csrf:'test'},bootstrap:{workspace,settings,sources:{},signals:[],cursor:0},
       densities:{state:'live',levels,hidden:[],asOf:Date.now()}};
@@ -29,8 +31,10 @@ test('background density bursts drain in order and skip vanished levels',async({
   await page.evaluate(()=>Object.defineProperty(document,'hidden',{value:true,configurable:true}));
   const tags=()=>page.evaluate(()=>Reflect.get(window,'tags'));
   ids=[1,2,3,4,5,6,7,8];
-  await expect.poll(tags).toEqual(['density-8','density-7','density-6']);
-  ids=[1,2,4,5,6,7,8,9];
+  try{
+    await expect.poll(tags).toEqual(['density-8','density-7','density-6']);
+    ids=[1,2,4,5,6,7,8,9];
+  }finally{next.resolve();}
   await expect.poll(tags).toEqual(['density-8','density-7','density-6','density-5','density-4','density-2','density-9']);
 });
 
@@ -237,6 +241,12 @@ test('Binance density board, settings, overlays and removed levels',async({page}
   await expect(board.locator('.density-entry[data-current=true]')).toContainText('INIT');
   // A fourth live arrival must wait for a visible slot, not disappear.
   levels=[0,1,2,3].map(i=>({...base,id:'batch'+i,score:80+i,price:105+i}));
+  await expect(toast).toHaveCount(3);
+  await expect(toast.first()).toContainText('108');
+  failure=503;
+  await expect(board).toContainText('HTTP 503');
+  await expect(toast).toHaveCount(0);
+  failure=0;
   await expect(toast).toHaveCount(3);
   await expect(toast.first()).toContainText('108');
   await toast.first().click();

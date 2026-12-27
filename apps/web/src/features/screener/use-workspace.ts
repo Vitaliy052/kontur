@@ -34,18 +34,37 @@ export function useWorkspace(csrf:string,data:Bootstrap|undefined,setData:Dispat
   }
   useEffect(()=>{
     const controller=lifetime.current=new AbortController();
-    // Only the revision crosses tabs. Read the actual settings with the current session.
-    function changed(event:StorageEvent){
-      if(!event.newValue||(event.key!==layoutKey&&event.key!==settingsKey))return;
+    const retries=new Map<string,ReturnType<typeof setTimeout>>();
+    const revisions=new Map<string,number>();
+    async function refresh(key:string,revision:number,attempt=0){
+      if(controller.signal.aborted||revision!==revisions.get(key))return;
       const signal=withTimeout(controller.signal,8000);
-      if(event.key===layoutKey&&Number(event.newValue)>(current.current?.version??0)){
-        void api<Layout>('workspace',{signal}).then(apply).catch(()=>{});
-      }else if(event.key===settingsKey){
-        void api<Bootstrap['settings']>('settings',{signal}).then(applySettings).catch(()=>{});
+      try{
+        const result=key===layoutKey?await api<Layout>('workspace',{signal}).then(value=>{apply(value);return value;}):
+          await api<Bootstrap['settings']>('settings',{signal}).then(value=>{applySettings(value);return value;});
+        if(browserOnly||result.version>=revision)return;
+      }catch{/* Retry a failed read without replaying any edits. */}
+      if(!controller.signal.aborted&&revision===revisions.get(key)&&attempt<4){
+        retries.set(key,setTimeout(()=>void refresh(key,revision,attempt+1),1000*2**attempt));
       }
     }
-    if(!browserOnly)window.addEventListener('storage',changed);
-    return ()=>{controller.abort();window.removeEventListener('storage',changed);};
+    function changed(event:StorageEvent){
+      if(!event.newValue)return;
+      const key=browserOnly?event.key==='kontur.browser.workspace'?layoutKey:
+        event.key==='kontur.browser.settings'?settingsKey:null:event.key;
+      if(key!==layoutKey&&key!==settingsKey)return;
+      const revision=browserOnly?(revisions.get(key)??0)+1:Number(event.newValue);
+      if(!browserOnly&&(!Number.isSafeInteger(revision)||key===layoutKey&&revision<=(current.current?.version??0)))return;
+      clearTimeout(retries.get(key));
+      revisions.set(key,revision);
+      void refresh(key,revision);
+    }
+    window.addEventListener('storage',changed);
+    return ()=>{
+      controller.abort();
+      for(const timer of retries.values())clearTimeout(timer);
+      window.removeEventListener('storage',changed);
+    };
   },[]);
 
   function saveWorkspace(change:Change){

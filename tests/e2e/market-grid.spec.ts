@@ -47,6 +47,27 @@ async function mockMarket(page:Page,rows:Record<Exchange,WatchlistRow[]>,pins:st
   return subscriptions;
 }
 
+test('updates the healthy venue on schedule while the other request is stuck',async({page})=>{
+  await page.clock.install();
+  await mockMarket(page,markets);
+  let healthy=0,blocked=0;
+  const gate=Promise.withResolvers<void>();
+  await page.route('**/api/watchlist?*',async route=>{
+    const exchange=new URL(route.request().url()).searchParams.get('exchange') as Exchange;
+    if(exchange==='bybit'){blocked++;await gate.promise;}
+    else healthy++;
+    await route.fulfill({json:markets[exchange]});
+  });
+  try{
+    await page.getByRole('button',{name:'Сетка',exact:true}).click();
+    await expect.poll(()=>blocked).toBe(1);
+    await expect(page.getByTestId('market-grid-card').first()).toContainText('FASTUSDT');
+    await page.clock.fastForward(16000);
+    await expect.poll(()=>healthy).toBe(2);
+    expect(blocked).toBe(1);
+  }finally{gate.resolve();}
+});
+
 test('flag grid keeps both venues, supports unmarking and does not change pins',async({page})=>{
   const [fast,drop]=markets.binance;
   const subscriptions=await mockMarket(page,markets,[fast.id]);

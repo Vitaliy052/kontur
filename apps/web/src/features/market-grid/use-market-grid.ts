@@ -69,23 +69,21 @@ export function useMarketGrid(active:boolean,venue:Venue,initialDepth:number,rai
   useVisibleEffect(()=>{
     if(!source.length||(!active&&!railOpen)) return;
     const controller=new AbortController();
-    let timer:ReturnType<typeof setTimeout>;
-    async function refresh() {
-      await Promise.all(source.map(async exchange=>{
-        try{
-          const shown=active&&(scope==='all'||exchange===scope);
-          const priority=shown?visible.current.filter(id=>id.startsWith(exchange+':')).join(','):'';
-          const params=new URLSearchParams({exchange,priority,natr:shown&&scan?'market':'visible'});
-          const rows=await api<WatchlistRow[]>('watchlist?'+params,{signal:withTimeout(controller.signal,12000)});
-          if(!controller.signal.aborted) publish(exchange,rows);
-        }catch{
-          if(!controller.signal.aborted) setSnapshots(prev=>({...prev,[exchange]:{...prev[exchange],failed:true}}));
-        }
-      }));
-      if(!controller.signal.aborted) timer=setTimeout(()=>void refresh(),interval);
+    const timers=new Map<Exchange,ReturnType<typeof setTimeout>>();
+    async function refresh(exchange:Exchange) {
+      try{
+        const shown=active&&(scope==='all'||exchange===scope);
+        const priority=shown?visible.current.filter(id=>id.startsWith(exchange+':')).join(','):'';
+        const params=new URLSearchParams({exchange,priority,natr:shown&&scan?'market':'visible'});
+        const rows=await api<WatchlistRow[]>('watchlist?'+params,{signal:withTimeout(controller.signal,12000)});
+        if(!controller.signal.aborted) publish(exchange,rows);
+      }catch{
+        if(!controller.signal.aborted) setSnapshots(prev=>({...prev,[exchange]:{...prev[exchange],failed:true}}));
+      }
+      if(!controller.signal.aborted)timers.set(exchange,setTimeout(()=>void refresh(exchange),interval));
     }
-    void refresh();
-    return ()=>{controller.abort();clearTimeout(timer);};
+    for(const exchange of source)void refresh(exchange);
+    return ()=>{controller.abort();for(const timer of timers.values())clearTimeout(timer);};
   },[active,railOpen,source,interval,scope,scan,publish]);
   const catalog=useMemo(()=>railOpen?exchanges.flatMap(exchange=>snapshots[exchange]?.rows??[]):[],[railOpen,snapshots]);
   const catalogLoading=exchanges.some(exchange=>!snapshots[exchange]);

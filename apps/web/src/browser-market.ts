@@ -141,7 +141,12 @@ export async function browserRequest(path:string,init?:RequestInit):Promise<unkn
   switch(pathname){
     case '/bootstrap':return {settings:{...settings},workspace:{...workspace},signals:[...signals],sources:{},cursor:sequence};
     case '/settings':
-      if(body){
+      if(!body){
+        const value=settingsSchema.safeParse(read('settings')).data;
+        if(value&&JSON.stringify(value)!==JSON.stringify(settings.value)){
+          settings.value=value;settings.version++;settings.effectiveAt=Date.now();
+        }
+      }else{
         const result=settingsSchema.safeParse(body.value);
         if(!result.success)throw Error('Проверьте значения полей · '+result.error.issues[0].path.join('.'));
         settings.value=result.data;settings.version++;settings.effectiveAt=Date.now();
@@ -150,6 +155,10 @@ export async function browserRequest(path:string,init?:RequestInit):Promise<unkn
       return {...settings};
     case '/workspace':
       if(body){workspace.value=workspaceSchema.parse(body.value);workspace.version++;save('workspace',workspace.value);}
+      else{
+        const value=workspaceSchema.safeParse(read('workspace')).data;
+        if(value&&JSON.stringify(value)!==JSON.stringify(workspace.value)){workspace.value=value;workspace.version++;}
+      }
       return {...workspace};
     case '/watchlist':return (await market(q.get('exchange') as Exchange)).map(row=>({...row,
       priceChange24h:row.priceChange24h??null,trades24h:row.trades24h??null,volatility24h:row.volatility24h??null,natr5m:volatility.get(row.id)??null}));

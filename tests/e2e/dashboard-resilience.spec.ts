@@ -114,6 +114,18 @@ test('a workspace conflict loads the latest version before the next change',asyn
   expect(versions).toEqual([1,2]);
 });
 
+test('recovers a missed workspace read without another edit',async({page})=>{
+  await setup(page);
+  let reads=0;
+  await page.route('**/api/workspace',route=>++reads===1?route.fulfill({status:503,json:{}}):
+    route.fulfill({json:{version:2,value:{pins:[],size:4,exchanges:['binance']}}}));
+  await page.goto('/');
+  await expect(page.getByTestId('signal-card')).toBeVisible();
+  await page.evaluate(()=>window.dispatchEvent(new StorageEvent('storage',{key:'kontur.workspaceVersion',newValue:'2'})));
+  await expect(page.getByTestId('signal-card')).toHaveCount(0);
+  expect(reads).toBe(2);
+});
+
 test('rapid unpin and resize preserve both edits and update the second tab',async({page})=>{
   const second=await page.context().newPage();
   const gate=Promise.withResolvers<void>();

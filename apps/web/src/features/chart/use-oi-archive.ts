@@ -7,17 +7,23 @@ import {api} from '../../api.ts';
 import {mergeChartOi} from './chart-data.ts';
 
 const empty:OiPoint[]=[];
-// A chart needs one OI observation per displayed candle, at best every 5m.
-// Trim a covered prefix and suffix, and never poll the entire archive again.
-export function missingOiWindow(frame:ChartFrame,from:number,before:number,points:OiPoint[]){
+// Coverage is defined by observations, never by successful HTTP requests.
+// Walk backwards to the newest missing candle, then apply the exchange page limit.
+export function missingOiWindow(frame:ChartFrame,from:number,before:number,points:OiPoint[],browser=false,
+  deferred:ReadonlyMap<number,number>=new Map(),now=Date.now()){
+  if(before<=from)return;
   const step=Math.max(frameMs(frame),frameMs('5m'));
-  const last=Math.floor((before-1)/step)*step;
-  const covered=new Set(points.filter(p=>p.time>=from&&p.time<before).map(p=>Math.floor(p.time/step)*step));
-  let start=Math.max(Math.floor(from/step)*step,last-499*step),end=last;
-  while(start<=end&&covered.has(start))start+=step;
-  while(end>=start&&covered.has(end))end-=step;
-  if(end<start||before<=from)return;
-  return {from:Math.max(from,start),before:Math.min(before,end+step)};
+  const bucket=(time:number)=>Math.floor(time/step)*step;
+  const covered=new Set(points.filter(p=>p.time>=from&&p.time<before).map(p=>bucket(p.time)));
+  const skip=(time:number)=>covered.has(time)||(deferred.get(time)??0)>now;
+  let end=bucket(before-1);
+  while(end>=bucket(from)&&skip(end))end-=step;
+  if(end<bucket(from))return;
+  const until=Math.min(before,end+step);
+  const page=oiPage(frame,from,until,browser);
+  let start=bucket(page);
+  while(start<end&&skip(start))start+=step;
+  return {from:Math.max(page,start),before:until};
 }
 // The archive is capped in exchange samples, not in displayed candles.
 // One daily candle can span six 4h samples. Browser-only mode uses 200 five-minute samples.
@@ -28,46 +34,47 @@ export function oiPage(frame:ChartFrame,from:number,before:number,browser=false)
 export function useOiArchive(id:string,frame:ChartFrame,from?:number,at?:number,local:OiPoint[]=empty) {
   const scope=id+'|'+frame+'|'+(at??'live');
   const [snapshot,setSnapshot]=useState<{scope:string;points:OiPoint[]}>();
-  const loaded=useRef<{scope:string;from:number;before:number}|undefined>(undefined);
+  const archive=useRef(snapshot);
   const available=useRef(local);
   available.current=local;
   useVisibleEffect(()=>{
     if(from===undefined) return;
     const start=from;
     const request=new AbortController();
-    let timer:ReturnType<typeof setTimeout>|undefined,retryHistoryAt=0,pages=0;
+    const browser=import.meta.env?.MODE==='browser';
+    const step=Math.max(frameMs(frame),frameMs('5m'));
+    const deferred=new Map<number,number>();
+    let timer:ReturnType<typeof setTimeout>|undefined,pages=0;
     async function load() {
-      let success=false,more=false;
-      try{
-        const old=loaded.current?.scope===scope?loaded.current:undefined;
-        const before=(at??Date.now())+1;
-        const earlier=old&&start<old.from&&Date.now()>=retryHistoryAt;
-        if(earlier)retryHistoryAt=Date.now()+300000;
-        const lower=earlier||!old?start:Math.max(start,old.before-2*Math.max(frameMs(frame),frameMs('5m')));
-        const end=earlier?old.from:before;
-        const page=oiPage(frame,lower,end,import.meta.env?.MODE==='browser');
-        const range=missingOiWindow(frame,page,end,available.current);
-        if(range){
+      const now=Date.now(),before=(at??now)+1;
+      for(const [key,until] of deferred)if(until<=now)deferred.delete(key);
+      const older=archive.current?.scope===scope?archive.current.points:empty;
+      const range=missingOiWindow(frame,start,before,[...older,...available.current],browser,deferred,now);
+      let delay=60000;
+      if(range){
+        try{
           const query=new URLSearchParams({instrumentId:id,frame,from:String(range.from),before:String(range.before)});
-          const points=await api<OiPoint[]>('chart-oi?'+query,{signal:withTimeout(request.signal,12000)});
+          const result=await api<OiPoint[]>('chart-oi?'+query,{signal:withTimeout(request.signal,12000)});
           if(request.signal.aborted)return;
-          if(!points.length){
-            if(at!==undefined)success=true;
-            return;
+          const points=result.filter(p=>p.time>=range.from&&p.time<range.before);
+          if(points.length){
+            archive.current={scope,points:mergeChartOi(older,points)};
+            setSnapshot(archive.current);
           }
-          setSnapshot(previous=>({scope,points:previous?.scope===scope?mergeChartOi(previous.points,points):points}));
+          // Keep moving through older pages even when one observation is unavailable.
+          const present=new Set(points.map(p=>Math.floor(p.time/step)*step));
+          for(let t=Math.floor(range.from/step)*step;t<range.before;t+=step){
+            if(!present.has(t))deferred.set(t,now+(points.length&&t+step>=before?60000:300000));
+          }
+          if(points.length&&range.from>start)delay=++pages%8===0?30000:1200;
+          // An empty recent page should not prevent checking older data.
+          else if(!points.length&&range.from<=start&&at!==undefined)delay=300000;
+        }catch{
+          // Streams and stored samples remain visible while the exchange archive is unavailable.
+          delay=30000;
         }
-        if(earlier)retryHistoryAt=0;
-        loaded.current={scope,from:old&&!earlier&&page<=old.before?Math.min(old.from,page):page,before:earlier?old.before:before};
-        success=true;
-        more=page>lower&&(!old||earlier||page>old.before);
-        if(more)pages++;
-      }catch{
-        // Streams and stored samples remain visible while the exchange archive is unavailable.
-      }finally{
-        const delay=more?(pages%8===0?30000:1200):success?60_000:30_000;
-        if(!request.signal.aborted&&(more||at===undefined||!success))timer=setTimeout(()=>void load(),delay);
       }
+      if(!request.signal.aborted&&(range||at===undefined||deferred.size))timer=setTimeout(()=>void load(),delay);
     }
     void load();
     return ()=>{request.abort();clearTimeout(timer);};

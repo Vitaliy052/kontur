@@ -109,7 +109,8 @@ export function DensityProvider({config=densityDefaults,active,children,alerts}:
     function pauseSignals(message?:string,reconnecting?:DensityFeed){
       failures=message?failures+1:0;
       setSnapshot({error:message,feed:reconnecting,lastGood:lastGood&&performance.now()-receivedAt<15000?lastGood:undefined});
-      setIds([]);
+      // IDs alone cannot display a stale toast. The next good feed filters
+      // the queue against live levels before rendering it again.
       for(const n of desktop.values())n.close();
       desktop.clear();
     }

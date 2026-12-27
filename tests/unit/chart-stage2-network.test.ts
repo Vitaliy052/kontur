@@ -66,6 +66,16 @@ it('pages daily OI by the exchange sample limit without skipping a boundary',()=
 });
 
 
+it('revisits a partial OI response behind 500 covered candles after backoff',()=>{
+  const step=frameMs('1h'),before=1200*step;
+  const points=Array.from({length:1200},(_,i)=>({time:i*step,base:'10',mark:null,markAt:null}))
+    .filter(p=>p.time!==12*step&&p.time!==800*step);
+  const pending=new Map([[800*step,300000]]);
+  expect(missingOiWindow('1h',0,before,points,false,pending,100)).toEqual({from:12*step,before:13*step});
+  expect(missingOiWindow('1h',0,before,points,false,pending,300000)).toEqual({from:800*step,before:801*step});
+  expect(missingOiWindow('1h',0,before,[],true)).toEqual({from:before-200*frameMs('5m'),before});
+});
+
 it('skips covered OI and requests only the internal gap or a short tail',()=>{
   const step=frameMs('1h'),before=step*251;
   const points=Array.from({length:250},(_,i)=>({time:(i+1)*step,base:'10',mark:null,markAt:null}));
