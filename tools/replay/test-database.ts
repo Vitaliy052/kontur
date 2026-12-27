@@ -2,8 +2,7 @@ import {Pool} from 'pg';
 import {randomBytes} from 'node:crypto';
 import {migrate} from '../../apps/server/src/storage/migrate.ts';
 
-export async function testDatabase(label:string) {
-  const url=process.env.TEST_DATABASE_URL;
+export async function testDatabase(label:string,url=process.env.TEST_DATABASE_URL) {
   if(!url || !/^kontur_scaling_test(?:_|$)/.test(new URL(url).pathname.slice(1)))
     throw Error('TEST_DATABASE_URL must name a separate kontur_scaling_test_* database');
   if(url===process.env.DATABASE_URL) throw Error('Test and owner database must differ');

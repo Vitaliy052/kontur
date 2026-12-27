@@ -1,11 +1,11 @@
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import Fastify from 'fastify';
-import {Pool} from 'pg';
+import type {Pool} from 'pg';
 import {normalizeBybit,normalizeBybitIndex,officialAnnouncementUrl} from '../../apps/server/src/listings/normalize.ts';
 import {readBybitListings} from '../../apps/server/src/listings/bybit.ts';
 import {registerListings} from '../../apps/server/src/listings/index.ts';
 import {ListingStore} from '../../apps/server/src/listings/store.ts';
-import {migrate} from '../../apps/server/src/storage/migrate.ts';
+import {testDatabase} from '../../tools/replay/test-database.ts';
 import {createApp} from '../../apps/server/src/api/app.ts';
 import {hashPassword} from '../../apps/server/src/auth/hash.ts';
 import {Store} from '../../apps/server/src/storage/store.ts';
@@ -184,17 +184,17 @@ it('keeps announcement reading separate from saved-instrument trading reconcilia
 
 const database=process.env.TEST_LISTINGS_DATABASE_URL??process.env.TEST_DATABASE_URL;
 describe.skipIf(!database)('persistent calendar',()=>{
-  const pool=new Pool({connectionString:database});
+  let pool:Pool,store:ListingStore;
   const app=Fastify();
-  const store=new ListingStore(pool);
   const now=Date.UTC(2026,10,25);
   beforeAll(async()=>{
-    await migrate(pool);
+    ({pool}=await testDatabase('listings',database));
+    store=new ListingStore(pool);
     registerListings(app,pool);
   });
   afterAll(async()=>{
     await app.close();
-    await pool.end();
+    await pool?.end();
   });
   it('imports official Binance events without duplicates and keeps their source status independent of Bybit',async()=>{
     const seed=Date.now().toString(16);
