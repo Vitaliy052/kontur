@@ -5,7 +5,7 @@ import type {DrawingControls} from '../chart/DrawingTools.tsx';
 import {RulerOverlay} from '../chart/MarketChart.tsx';
 import {bindPriceRuler,type PriceMeasurement} from '../chart/price-ruler.ts';
 import {createInteraction} from './interaction.ts';
-import {clock,clamp,dateLabel,type Range,type View} from './timeline.ts';
+import {clockFor,clamp,dateLabel,type Range,type View} from './timeline.ts';
 
 type Props={
   controls:DrawingControls;pan:(from:number)=>void;pause:()=>void;
@@ -18,6 +18,7 @@ const axis=(width:number)=>width<550?78:100;
 
 export function Plot(props:Props){
   const {position,range}=props;
+  const clock=clockFor(range.step);
   const [measurement,setMeasurement]=useState<PriceMeasurement|null>(null);
   const timeTag=useRef<HTMLSpanElement>(null);
   const priceTag=useRef<HTMLSpanElement>(null);
@@ -58,8 +59,10 @@ export function Plot(props:Props){
       const {barAt,view,range,position,format,controls,latest}=current.current;
       const right=width-axis(width),bottom=height-34,unit=(right-margin)/view.span;
       const x=(index:number)=>margin+(index-view.from)*unit;
-      const edge=x(position),first=Math.floor(view.from),end=Math.min(Math.ceil(position),Math.ceil(view.from+view.span));
-      const progress=edge>right?0:position-Math.floor(position);
+      // In second replay never paint a close, high or low ahead of its cutoff.
+      const seconds=range.step<60000;
+      const edge=x(position),first=Math.floor(view.from),end=Math.min(seconds?Math.floor(position):Math.ceil(position),Math.ceil(view.from+view.span));
+      const progress=seconds||edge>right?0:position-Math.floor(position);
       const line=(x1:number,y1:number,x2:number,y2:number,color:string)=>{
         ctx.strokeStyle=color;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
       };
@@ -125,7 +128,8 @@ export function Plot(props:Props){
       }
       pointer.paint(ctx,{view,range,position,latest,right,bottom,unit,edge,x,y,price,controls,colors:palette.drawings});
       const cross=pointer.cross;
-      const labelX=clamp(edge,31,right-30);
+      const halfLabel=seconds?37:29;
+      const labelX=clamp(edge,halfLabel+2,right-halfLabel-1);
       const stamp=timeTag.current!,quote=priceTag.current!;
       const show=!!cross&&cross.x<=right&&cross.y<=bottom;
       stamp.hidden=!show;quote.hidden=!show||!Number.isFinite(mid);
@@ -134,10 +138,11 @@ export function Plot(props:Props){
         const {x:cx,y:cy}=cross;
         const interval=Math.floor(view.from+(cx-margin)/unit);
         const time=range.start+interval*range.step;
-        const tagX=clamp(cx,77,right-77);
+        const inset=seconds?90:77;
+        const tagX=clamp(cx,inset,right-inset);
         stamp.textContent=dateLabel.format(time).replace(' г.','')+'  '+clock.format(time);
         stamp.style.left=tagX+'px';
-        overlap=Math.abs(tagX-labelX)<107;
+        overlap=Math.abs(tagX-labelX)<inset+halfLabel+1;
         if(!quote.hidden){
           quote.textContent=format(price(cy));
           quote.style.top=clamp(cy,12,bottom-12)+'px';
@@ -154,7 +159,7 @@ export function Plot(props:Props){
       ctx.fillStyle='#fff';ctx.shadowColor='#0009';ctx.shadowBlur=3;
       ctx.fillRect(edge-1,0,2,bottom+1);
       if(overlap){ctx.shadowBlur=0;return}
-      ctx.beginPath();ctx.roundRect(labelX-29,bottom+4,58,24,5);ctx.fill();
+      ctx.beginPath();ctx.roundRect(labelX-halfLabel,bottom+4,halfLabel*2,24,5);ctx.fill();
       ctx.shadowBlur=0;
       ctx.fillStyle='#10151b';ctx.font='600 12px "Segoe UI", sans-serif';
       ctx.fillText(clock.format(range.start+Math.floor(position)*range.step),labelX,bottom+16);

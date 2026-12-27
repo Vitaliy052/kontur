@@ -1,15 +1,22 @@
 import {useEffect,useState} from 'react';
 import type {Bar} from '../../../../../packages/contracts/src/market.ts';
-import type {ChartFrame} from '../../../../../packages/contracts/src/time.ts';
+import {isSeconds,utcDay,type PlaybookFrame,type SecondFrame,type SecondPage} from '../../../../../packages/contracts/src/playbook.ts';
+import {api} from '../../api.ts';
 import {withTimeout} from '../../request-signal.ts';
 import {fetchChartArchive} from '../chart/chart-data.ts';
 import {batch,closedSlots,count,latestIndex,type Range,type View} from './timeline.ts';
 
-type Query={id:string;frame:ChartFrame;range:Range};
+type Query={id:string;frame:PlaybookFrame;range:Range};
+async function seconds(id:string,frame:SecondFrame,end:number,length:number,signal:AbortSignal){
+  const params=new URLSearchParams({instrumentId:id,frame,before:String(end),limit:String(length)});
+  const page=await api<SecondPage>('playbook/seconds?'+params,{signal});
+  if(page.instrumentId!==id||!Array.isArray(page.bars))throw Error('Получена история другого инструмента.');
+  return page;
+}
 type Block=(Bar|undefined)[];
 type Archive={
   query:Query;blocks:Map<number,Block>;oldest:number;exhausted:boolean;
-  sample?:Bar;tickSize?:string;error?:string;
+  sample?:Bar;tickSize?:string;errors?:Map<number,string>;
 };
 
 // Negative indices keep the original time origin stable as older pages arrive.
@@ -19,12 +26,14 @@ export function useArchive(query:Query,view:View,position:number,speed=0){
   const data=stored?.query===query?stored:undefined;
   const {id,frame,range}=query;
   const [,refresh]=useState(0);
+  const second=isSeconds(frame);
+  const unpublished=second&&range.end>utcDay(Date.now());
   const latest=latestIndex(range);
   useEffect(()=>{
-    const untilNext=range.start+(latest+1)*range.step-Date.now();
+    const untilNext=second?utcDay(Date.now())+86400000-Date.now():range.start+(latest+1)*range.step-Date.now();
     const timer=setTimeout(()=>refresh(n=>n+1),Math.max(100,untilNext+1000));
     return ()=>clearTimeout(timer);
-  },[range,latest]);
+  },[range,latest,second]);
   const oldest=data?.oldest??count;
   const ready=!!data?.blocks.size;
   const floor=data?.exhausted?oldest:oldest-batch;
@@ -37,22 +46,27 @@ export function useArchive(query:Query,view:View,position:number,speed=0){
   for(let i=visibleStart;i<=visibleEnd;i+=batch)needed.add(i);
   if(view.from-oldest<Math.min(96,view.span*.3))needed.add(oldest-batch);
   const blockLength=(i:number)=>Math.min(batch,latest-i);
-  const next=ready?[...needed].find(i=>i>=floor&&i<latest&&(data?.blocks.get(i)?.length??0)<blockLength(i)):count-batch;
-  const length=next===undefined?0:blockLength(next);
-  const request=data?.error?undefined:next;
+  const offsets=ready?[...needed]:[count-batch];
+  const failed=offsets.find(i=>data?.errors?.has(i));
+  const error=failed===undefined?undefined:data?.errors?.get(failed);
+  const request=unpublished?undefined:offsets.find(i=>!data?.errors?.has(i)&&i>=floor&&i<latest&&
+    (data?.blocks.get(i)?.length??0)<blockLength(i));
+  const length=request===undefined?0:blockLength(request);
   useEffect(()=>{
     if(request===undefined)return;
     const controller=new AbortController();
     const end=range.start+(request+length)*range.step;
-    const signal=withTimeout(controller.signal,30000);
+    const signal=withTimeout(controller.signal,second?135000:30000);
     // Each batch has its own historical cutoff, independent of today's archive window.
-    fetchChartArchive(id,end,signal,frame,end,length,false).then(chart=>{
+    const read:Promise<SecondPage&{history?:{unavailable?:boolean}}>=second
+      ?seconds(id,frame,end,length,signal):fetchChartArchive(id,end,signal,frame,end,length,false);
+    read.then(chart=>{
       if(controller.signal.aborted)return;
       const slots=closedSlots(chart.bars,range,request,length);
       const sample=slots.find(b=>b!==undefined);
       if(!sample&&chart.history?.unavailable)throw Error('Архив биржи недоступен.');
-      if(!sample&&!ready)throw Error('За этот период нет закрытых свечей.');
-      if(!sample&&request<oldest){
+      if(!sample&&!second&&!ready)throw Error('За этот период нет закрытых свечей.');
+      if(!sample&&!second&&request<oldest){
         setStored(prev=>prev?.query===query?{...prev,exhausted:true}:prev);
         return;
       }
@@ -65,14 +79,21 @@ export function useArchive(query:Query,view:View,position:number,speed=0){
           if(blocks.size<=16)break;
           if(!needed.has(offset)&&offset!==request)blocks.delete(offset);
         }
-        return {query,blocks,oldest:Math.min(oldest,request),sample:current?.sample??sample,
+        return {query,blocks,errors:current?.errors,oldest:Math.min(oldest,request),sample:current?.sample??sample,
           tickSize:chart.tickSize??current?.tickSize,exhausted:!!current?.exhausted||end<=batch*range.step};
       });
     }).catch(error=>{
       if(controller.signal.aborted)return;
-      const message=error.message==='За этот период нет закрытых свечей.'?error.message:'Не удалось получить историю.';
-      setStored(prev=>prev?.query===query?{...prev,error:message}:
-        {query,blocks:new Map(),oldest:count,exhausted:false,error:message});
+      const message=signal.aborted?'Загрузка истории заняла слишком много времени.':
+        second&&error.status===404&&error.message==='Ошибка запроса'?'Для секундных свечей нужен перезапуск сервера.':
+        (second&&error.status||error.message==='За этот период нет закрытых свечей.')?error.message:'Не удалось получить историю.';
+      setStored(prev=>{
+        const current=prev?.query===query?prev:{query,blocks:new Map<number,Block>(),oldest:count,exhausted:false,errors:undefined};
+        const errors=new Map(current.errors);
+        errors.set(request,message);
+        if(errors.size>16)errors.delete(errors.keys().next().value!);
+        return {...current,errors};
+      });
     });
     return ()=>controller.abort();
   },[query,request,length]);
@@ -80,10 +101,10 @@ export function useArchive(query:Query,view:View,position:number,speed=0){
     const start=blockAt(i);
     return data?.blocks.get(start)?.[i-start];
   };
-  const retry=()=>setStored(prev=>prev&&({...prev,error:undefined}));
+  const retry=()=>setStored(prev=>prev&&({...prev,errors:undefined}));
   const playBlock=blockAt(Math.floor(position));
   let buffered=playBlock+(data?.blocks.get(playBlock)?.length??0);
   if(buffered===playBlock+batch)buffered+=data?.blocks.get(buffered)?.length??0;
-  return {ready,floor,oldest,latest,buffered,barAt,loading:request!==undefined,retry,error:data?.error,
+  return {ready,floor,oldest,latest,buffered,barAt,loading:request!==undefined,retry,error,unpublished,
     exhausted:data?.exhausted,sample:data?.sample,tickSize:data?.tickSize};
 }

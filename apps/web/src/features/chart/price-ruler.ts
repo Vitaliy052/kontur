@@ -7,11 +7,13 @@ export type PriceMeasurement={from:Point;to:Point;change:string;count:number;lab
 const percent=new Intl.NumberFormat('ru-RU',{style:'percent',signDisplay:'exceptZero',minimumFractionDigits:2,maximumFractionDigits:2});
 const compact=new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:2});
 export const priceChangeLabel=(start:number,end:number)=>percent.format((end-start)/start);
-export function elapsedLabel(start:number,end:number) {
+export function elapsedLabel(start:number,end:number,showSeconds=false) {
   const minutes=Math.floor(Math.abs(end-start)/60_000);
   const hours=Math.floor(minutes/60),remaining=minutes%60;
-  if(!hours) return remaining+' мин';
-  return hours+' ч'+(remaining?' '+remaining+' мин':'');
+  const seconds=Math.floor(Math.abs(end-start)/1000)%60;
+  if(showSeconds&&!minutes)return seconds+' с';
+  const label=hours?hours+' ч'+(remaining?' '+remaining+' мин':''):remaining+' мин';
+  return showSeconds&&seconds?label+' '+seconds+' с':label;
 }
 
 export function rangeTurnover(bars:readonly Pick<Bar,'openAt'|'turnover'>[],start:number,end:number) {
@@ -80,7 +82,7 @@ export function bindPriceRuler(host:HTMLElement,plotBounds:()=>Plot|null,
     const delta=Number((endPrice-active.price).toFixed(digits));
     show({from,to,count,change:delta.toLocaleString('ru-RU',{signDisplay:'exceptZero',minimumFractionDigits:digits,maximumFractionDigits:digits}),
       label:priceChangeLabel(active.price,endPrice),
-      elapsed:elapsedLabel(0,count*interval),
+      elapsed:elapsedLabel(0,count*interval,interval<60000),
       turnover:turnover===null?'—':compact.format(turnover),
       direction:endPrice>active.price?'up':endPrice<active.price?'down':'flat',
       plot:{left:offsetX,top:offsetY,width:plot.width,height:plot.height},

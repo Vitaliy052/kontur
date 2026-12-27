@@ -5,7 +5,7 @@ import {normalizeSymbolQuery} from '../../../../../packages/contracts/src/symbol
 import {Icon} from '../../components/Icon.tsx';
 import {api} from '../../api.ts';
 import {calendarCells,listingDayKey,shiftListingMonth} from '../listings/listing-agenda.ts';
-import {clock,dateLabel} from './timeline.ts';
+import {clockFor,dateLabel} from './timeline.ts';
 
 function useDismiss(close:()=>void){
   const ref=useRef<HTMLDivElement>(null);
@@ -86,15 +86,16 @@ export function InstrumentPicker({id,select,pause}:{id:string;select:(id:string)
 
 const monthLabel=new Intl.DateTimeFormat('ru-RU',{month:'long',year:'numeric',timeZone:'UTC'});
 const first='2019-09-01';
-export function Calendar({at,jump,pause}:{at:number;jump:(time:number)=>void;pause:()=>void}){
+export function Calendar({at,jump,pause,seconds}:{at:number;jump:(time:number)=>void;pause:()=>void;seconds:boolean}){
+  const clock=clockFor(seconds?1000:60000);
   const [open,setOpen]=useState(false);
   const [day,setDay]=useState('');
   const [month,setMonth]=useState('');
   const [time,setTime]=useState('');
   const ref=useDismiss(useCallback(()=>setOpen(false),[]));
   const today=listingDayKey(Date.now());
-  const target=Date.parse(day+'T'+time+':00+03:00');
-  const valid=/^([01]\d|2[0-3]):[0-5]\d$/.test(time)&&target<=Date.now();
+  const target=Date.parse(day+'T'+time+(time.length===5?':00':'')+'+03:00');
+  const valid=/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(time)&&target<=Date.now();
   function pick(key:string){setDay(key);setMonth(key.slice(0,7))}
   return <div ref={ref} className="pb-calendar">
     <button className="pb-date" aria-expanded={open} aria-label="Дата и время" onClick={()=>{
@@ -119,10 +120,11 @@ export function Calendar({at,jump,pause}:{at:number;jump:(time:number)=>void;pau
       </div>
       <div className="pb-row pb-when">
         <button type="button" onClick={()=>{pick(today);setTime(clock.format(Date.now()))}}>Сегодня</button>
-        <label><input aria-label="Время МСК" maxLength={5} value={time} onFocus={e=>e.target.select()}
-          onChange={e=>setTime(e.target.value.replace(/[^0-9:]/g,'').replace(/^(\d\d)(\d)/,'$1:$2').slice(0,5))}/> МСК</label>
+        <label><input aria-label="Время МСК" maxLength={seconds?8:5} value={time} onFocus={e=>e.target.select()}
+          onChange={e=>setTime(e.target.value.replace(/[^0-9:]/g,'').replace(/^(\d\d)(\d)/,'$1:$2')
+            .replace(/^(\d\d:\d\d)(\d)/,'$1:$2').slice(0,seconds?8:5))}/> МСК</label>
       </div>
-      <button className="pb-submit" disabled={!valid}>{valid?'Перейти':target>Date.now()?'Время ещё не наступило':'Введите время ЧЧ:ММ'}</button>
+      <button className="pb-submit" disabled={!valid}>{valid?'Перейти':target>Date.now()?'Время ещё не наступило':seconds?'Введите время ЧЧ:ММ:СС':'Введите время ЧЧ:ММ'}</button>
     </form>}
   </div>;
 }

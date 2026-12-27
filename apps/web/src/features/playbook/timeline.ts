@@ -1,5 +1,5 @@
 import type {Bar} from '../../../../../packages/contracts/src/market.ts';
-import {frameBucket,frameMs,type ChartFrame} from '../../../../../packages/contracts/src/time.ts';
+import {isSeconds,playbookStep,utcDay,type PlaybookFrame} from '../../../../../packages/contracts/src/playbook.ts';
 
 export const batch=480;
 export const count=2*batch;
@@ -7,10 +7,14 @@ export const clamp=(n:number,min:number,max:number)=>Math.max(min,Math.min(n,max
 export const dateLabel=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'short',year:'numeric'});
 export const clock=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit'});
 
-export function windowFor(frame:ChartFrame,at?:number,now=Date.now()){
-  const step=frameMs(frame),latest=frameBucket(now,frame);
-  const target=at===undefined?latest-43*step:Math.min(latest,frameBucket(at,frame));
-  const end=Math.min(latest,target+180*step);
+export const secondClock=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+export const clockFor=(step:number)=>step<60000?secondClock:clock;
+export function windowFor(frame:PlaybookFrame,at?:number,now=Date.now()){
+  const step=playbookStep(frame),latest=Math.floor(now/step)*step;
+  const target=at===undefined?latest-43*step:Math.min(latest,Math.floor(at/step)*step);
+  // Every second page fits exactly inside one UTC trade file. Keep the
+  // cursor on the same instant even when a page ends at midnight.
+  const end=isSeconds(frame)?Math.ceil(target/(batch*step))*batch*step:Math.min(latest,target+180*step);
   const start=end-count*step;
   return {start,end,step,position:(target-start)/step};
 }
@@ -30,7 +34,8 @@ export type View={from:number;span:number};
 
 // count is the maximum visible span, not the end of the archive.
 export function latestIndex(range:Range,now=Date.now()){
-  return Math.floor((now-range.start)/range.step);
+  const before=range.step<60000?utcDay(now):now;
+  return Math.floor((before-range.start)/range.step);
 }
 export function panTimeline(view:View,from:number,position:number,floor:number,latest:number){
   const inset=Math.min(view.span*.25,Math.max(1,position-view.from));
