@@ -14,5 +14,4 @@ GRANT SELECT, INSERT, UPDATE ON listing_announcements, listing_events, listing_s
 GRANT SELECT, INSERT, UPDATE, DELETE ON instruments, detector_state, bars, oi_samples,
   liquidation_buckets, pump_episodes, drawings, price_alerts, price_alert_events TO kontur_app;
 GRANT USAGE ON SEQUENCE price_alert_events_seq_seq TO kontur_app;
-GRANT SELECT, INSERT, UPDATE, DELETE ON journal_accounts TO kontur_app;
-GRANT SELECT, INSERT ON journal_events TO kontur_app;
+REVOKE ALL ON journal_accounts, journal_events FROM kontur_app;

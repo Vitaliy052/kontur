@@ -142,12 +142,6 @@ try {
         throw 'Существующий .env не совпадает с конфигурацией локального Windows-стенда.'
     }
 
-    if (-not ($config -match '^JOURNAL_ENCRYPTION_KEY=')) {
-        $journalKey = & $node -p "require('node:crypto').randomBytes(32).toString('base64')"
-        if ($LASTEXITCODE -ne 0 -or $journalKey -notmatch '^[A-Za-z0-9+/]{43}=$') { throw 'Не удалось создать ключ шифрования дневника' }
-        [IO.File]::AppendAllText($envFile, [Environment]::NewLine + "JOURNAL_ENCRYPTION_KEY=$journalKey" + [Environment]::NewLine)
-    }
-
     if (-not $dbRunning) {
         if (Test-LocalDatabase) { throw "Порт $dbPort уже занят другим экземпляром PostgreSQL." }
         $dbStart = @{
@@ -159,14 +153,14 @@ try {
         if ($db.HasExited) { throw 'PostgreSQL завершилась при запуске. См. .pg/kontur-db.err.log.' }
     }
 
-    Write-Output 'Ожидаем готовности базы данных. После перезагрузки это может занять до двух минут.'
+    Write-Output 'Ожидаем готовности базы данных. После перезагрузки это может занять до пяти минут.'
     @'
 import {Pool} from 'pg';
 import {setTimeout} from 'node:timers/promises';
 const pool = new Pool({connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 1000});
 const retryable = ['ECONNREFUSED', 'ECONNRESET', '57P03'];
 try {
-    const deadline = Date.now() + 120000;
+    const deadline = Date.now() + 300000;
     for (;;) {
         try {
             await pool.query('SELECT 1');
@@ -177,7 +171,7 @@ try {
                 process.exitCode = 1;
                 break;
             }
-            await setTimeout(500);
+            await setTimeout(error.code === '57P03' ? 2000 : 500);
         }
     }
 } finally {

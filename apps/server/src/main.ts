@@ -4,7 +4,6 @@ import {fileURLToPath} from 'node:url';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {Pool} from 'pg';
 import {registerStatic} from './api/static.ts';
-import {registerJournalRoutes} from './journal/index.ts';
 import {createApp} from './api/app.ts';
 import {Store} from './storage/store.ts';
 import {schedulePrune} from './storage/pruning.ts';
@@ -143,7 +142,6 @@ registerOwnerRoutes(app,store,engine,createInstrumentMetrics(store,native,mode==
 if(local&&!process.env.TRUSTED_PROXY_IP&&['127.0.0.1','localhost','[::1]'].includes(new URL(origin).hostname)){
   registerVataga(app);
 }
-registerJournalRoutes(app,pool,mode==='live'?process.env.JOURNAL_ENCRYPTION_KEY:undefined);
 const listings=registerListings(app,pool);
 const webRoot=fileURLToPath(new URL('../../web/dist/',import.meta.url));
 await access(webRoot);

@@ -4,6 +4,24 @@ import {migrate} from '../../apps/server/src/storage/migrate.ts';
 import {listingExchanges} from '../../apps/server/src/listings/venues.ts';
 import {testDatabase} from '../../tools/replay/test-database.ts';
 
+it('retires only the empty chart cache and preserves legacy rows on upgrade and rollback',async()=>{
+  const {pool}=await testDatabase('retiredcache');
+  const rollback=await readFile(new URL('../../db/migrations/down/015_retire_empty_chart_candles.sql',import.meta.url),'utf8');
+  try{
+    const table=async()=>(await pool.query("SELECT to_regclass('chart_candles') AS name")).rows[0].name;
+    expect(await table()).toBeNull();
+    await pool.query(rollback);
+    expect(await table()).toBe('chart_candles');
+    await pool.query(`INSERT INTO chart_candles VALUES ('test','1m',0,60000,'{"openAt":0,"quality":"complete","final":true}')`);
+    await migrate(pool);
+    await migrate(pool);
+    const check=async()=>expect((await pool.query('SELECT instrument_id FROM chart_candles')).rows).toEqual([{instrument_id:'test'}]);
+    await check();
+    await pool.query(rollback);
+    await check();
+  }finally{await pool.end();}
+});
+
 it('rolls back 011, upgrades a legacy journal and detects checksum changes and missing files',async()=>{
   const {pool}=await testDatabase('migrations');
   try {

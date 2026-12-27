@@ -62,7 +62,6 @@ services:
       HOST: 0.0.0.0
       PORT: "4178"
       KONTUR_MODE: ${KONTUR_MODE:-live}
-      JOURNAL_ENCRYPTION_KEY: ${JOURNAL_ENCRYPTION_KEY:-}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       BINANCE_REST: ${BINANCE_REST:-https://fapi.binance.com}
       BINANCE_WS: ${BINANCE_WS:-wss://fstream.binance.com/market/stream}
