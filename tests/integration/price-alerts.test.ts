@@ -19,6 +19,52 @@ it('can create and edit alerts while a settings save holds its lock',async()=>{
  } finally {await client.query('ROLLBACK');client.release();await pool.end();}
 });
 const trade=(price:string,eventAt:number,tradeId=String(eventAt)):Trade=>({kind:'trade',instrumentId,price,eventAt,receivedAt:eventAt,tradeId,source:'aggTrade',quality:'complete',qtyBase:'1',quoteTurnover:price});
+it('keeps Bybit crossings moving while a Binance edit and its queued trades wait for a row lock',async()=>{
+ const {pool}=await testDatabase('alert_edit_overlap');
+ const other='bybit:usdt-perp:ETHUSDT';
+ const seen:string[]=[];
+ const service=new PriceAlertService(pool,{event:e=>seen.push(e.level)});
+ const lock=await pool.connect();
+ try{
+  const alert=await service.create({instrumentId,price:'100'});
+  await service.create({instrumentId:other,price:'200'});
+  await service.observe(trade('99',1));
+  await service.observe({...trade('198',1),instrumentId:other});
+  await lock.query('BEGIN');
+  await lock.query('SELECT id FROM price_alerts WHERE id=$1 FOR UPDATE',[alert.id]);
+  const edit=service.update(alert.id,1,{price:'105'});
+  const queued=[service.observe(trade('106',2)),service.reset([instrumentId]),service.observe(trade('103',3)),
+   service.observe(trade('107',4))];
+  const crossing=service.observe({...trade('201',5),instrumentId:other});
+  await expect.poll(()=>seen.slice(),{timeout:1500}).toEqual(['200']);
+  await lock.query('COMMIT');
+  await Promise.all([edit,crossing,...queued]);
+  await service.drain();
+  expect(seen).toEqual(['200','105']);
+  expect((await service.snapshot()).events.map(e=>e.marketAt)).toEqual([5,4]);
+ }finally{lock.release(true);await service.drain();await pool.end();}
+});
+
+it('retains the first baseline and crossing queued behind creation, even across a drain',async()=>{
+ const {pool}=await testDatabase('alert_create_queue');
+ const service=new PriceAlertService(pool);
+ const lock=await pool.connect();
+ try{
+  await lock.query('BEGIN');
+  await lock.query('SELECT pg_advisory_xact_lock(38482059)');
+  const created=service.create({instrumentId,price:'100'});
+  const baseline=service.observe(trade('99',1));
+  const drained=service.drain();
+  expect(service.watches(instrumentId)).toBe(true);
+  const crossed=service.observe(trade('101',2));
+  const snapshot=service.snapshot();
+  await lock.query('COMMIT');
+  await Promise.all([created,baseline,drained,crossed]);
+  expect((await snapshot).events.map(e=>e.marketAt)).toEqual([2]);
+  expect(service.watches(instrumentId)).toBe(false);
+ }finally{lock.release(true);await service.drain();await pool.end();}
+});
+
 it('persists exact one-shot crossings, baselines, gaps, rearm, concurrency and versions',async()=>{
  const {pool}=await testDatabase('price_alerts');
  const events:any[]=[]; const service=new PriceAlertService(pool,{event:e=>events.push(e)});
@@ -252,11 +298,12 @@ it('retries all levels crossed by one trade without committing a partial batch',
 it('reconciles an unknown commit outcome without sending or storing duplicate crossings',async()=>{
  const {pool}=await testDatabase('price_uncertain');
  const delivered:string[]=[];
- let injected=false;
+ let injected=false,discarded=0;
  const service=new PriceAlertService({
   connect:async()=>{
    const client=await pool.connect();
-   return {release:()=>client.release(),query:async(sql:string,args?:unknown[])=>{
+   return {release:(discard:boolean)=>{if(discard)discarded++;client.release(discard);},query:async(sql:string,args?:unknown[])=>{
+    if(injected&&sql==='ROLLBACK')throw Error('connection lost');
     const result=await client.query(sql,args);
     if(!injected&&sql==='COMMIT'){injected=true;throw Error('lost acknowledgement');}
     return result;
@@ -272,6 +319,7 @@ it('reconciles an unknown commit outcome without sending or storing duplicate cr
   await service.observe(trade('102',2));
   const snapshot=await service.snapshot();
   expect(injected).toBe(true);
+  expect(discarded).toBe(1);
   expect(delivered).toHaveLength(2);
   expect(snapshot.events.map(e=>e.id)).toEqual(delivered);
   expect(snapshot.alerts.every(a=>!a.enabled)).toBe(true);

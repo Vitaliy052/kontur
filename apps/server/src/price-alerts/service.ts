@@ -45,7 +45,27 @@ export class PriceAlertService {
   this.recovery=recovery;
   this.pool=pool;this.callbacks=callbacks;this.telegramDestination=telegramDestination;
  }
- private serial<T>(fn:()=>Promise<T>):Promise<T>{const next=this.operations.then(fn);this.operations=next.catch(()=>{});return next;}
+ // Ordinary trades share a short queue in arrival order. Only an edit and
+ // subsequent operations for that instrument wait for its database round trip.
+ private editing=new Map<string,Promise<void>>();
+ private pendingOperations(){
+  return this.editing.size?Promise.all([this.operations,...this.editing.values()]):this.operations;
+ }
+ private serial<T>(fn:()=>Promise<T>){
+  const next=this.pendingOperations().then(fn);
+  this.operations=next.catch(()=>{});
+  return next;
+ }
+ private enqueue<T>(id:string,action:()=>Promise<T>,edit=false){
+  const tail=this.editing.get(id);
+  const next=(tail?Promise.all([tail,this.operations]):this.operations).then(action);
+  if(edit||tail){
+   const release=()=>{if(this.editing.get(id)===done)this.editing.delete(id);};
+   const done=next.then(release,release);
+   this.editing.set(id,done);
+  }else this.operations=next.catch(()=>{});
+  return next;
+ }
  private writeInOrder(fn:()=>Promise<void>){
   const next=this.writes.then(fn);
   this.writes=next.catch(()=>{});
@@ -111,11 +131,11 @@ export class PriceAlertService {
   // A slow reader must not hold up crossings. Retry if an edit or crossing
   // committed during the read, including the gap between COMMIT and index().
   for(;;){
-   await this.operations;
+   await this.pendingOperations();
    await this.writes;
    const revision=this.revision;
    const result=await this.pool.query<EventRow>('SELECT * FROM price_alert_events ORDER BY seq DESC LIMIT 500');
-   await this.operations;
+   await this.pendingOperations();
    await this.writes;
    if(revision!==this.revision)continue;
    const events=result.rows.map(eventFrom).reverse();
@@ -123,17 +143,9 @@ export class PriceAlertService {
   }
  }
  instrumentIds(){return [...this.active.keys()];}
- private editing=new Map<string,number>();
  watches(id:string){return this.active.has(id)||this.editing.has(id);}
  private edit<T>(instrument:string|undefined,action:()=>Promise<T>){
-  // Include trades queued behind creation or rearming, without retaining
-  // unrelated instruments while a database write is slow.
-  if(!instrument)return this.serial(action);
-  this.editing.set(instrument,(this.editing.get(instrument)??0)+1);
-  return this.serial(action).finally(()=>{
-   const left=this.editing.get(instrument)!-1;
-   if(left)this.editing.set(instrument,left);else this.editing.delete(instrument);
-  });
+  return instrument?this.enqueue(instrument,action,true):this.serial(action);
  }
  create(input:z.input<typeof priceAlertInput>){return this.edit(input?.instrumentId,async()=>{
   const parsed=priceAlertInput.safeParse(input);if(!parsed.success)throw failure(400,'Некорректный уровень');const value=parsed.data;
@@ -163,22 +175,24 @@ export class PriceAlertService {
   }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
   this.alerts.set(id,alert);if(value.price!==undefined||value.enabled===true)this.unprimed.add(id);this.index();this.callbacks.change?.(id);return {...alert};
  });}
- remove(id:string,expectedVersion:number){return this.serial(async()=>{
+ remove(id:string,expectedVersion:number){return this.edit(this.alerts.get(id)?.instrumentId,async()=>{
   if(this.reserved.has(id))throw failure(503,'Пересечение уровня ещё сохраняется');
   const result=await this.pool.query('DELETE FROM price_alerts WHERE id=$1 AND version=$2 RETURNING id',[id,expectedVersion]);
   if(!result.rowCount)throw failure(409,'Уровень изменён или удалён');this.alerts.delete(id);this.index();this.callbacks.change?.(id);return {ok:true};
  });}
  reset(ids?:string[]|Exchange){
-  // A gap belongs between the trades already submitted and the next trade.
-  return this.serial(async()=>this.resetBaseline(ids));
+  // Place gaps behind earlier trades for the affected symbols only.
+  const affected=Array.isArray(ids)?ids.filter(id=>this.watches(id)):
+   [...new Set([...this.active.keys(),...this.editing.keys()])].filter(id=>!ids||id.startsWith(ids+':'));
+  return Promise.all(affected.map(id=>this.enqueue(id,async()=>this.resetBaseline(id)))).then(()=>{});
  }
- private resetBaseline(ids?:string[]|Exchange){
-  const affected=Array.isArray(ids)?ids:[...this.active.keys()].filter(id=>!ids||id.startsWith(ids+':'));
-  for(const id of affected){const previous=this.baselines.get(id);if(previous)this.baselines.set(id,{...previous,price:new Decimal(NaN)});}
+ private resetBaseline(id:string){
+  const previous=this.baselines.get(id);
+  if(previous)this.baselines.set(id,{...previous,price:new Decimal(NaN)});
  }
- observe(trade:Trade){return this.serial(async()=>{
+ observe(trade:Trade){return this.enqueue(trade.instrumentId,async()=>{
   const levels=this.active.get(trade.instrumentId);if(!levels?.length)return;
-  if(trade.quality!=='complete'||trade.receivedAt-trade.eventAt>20_000){this.resetBaseline([trade.instrumentId]);return;}
+  if(trade.quality!=='complete'||trade.receivedAt-trade.eventAt>20_000){this.resetBaseline(trade.instrumentId);return;}
   let previous=this.baselines.get(trade.instrumentId);
   if(previous&&(trade.eventAt<previous.at||(trade.eventAt===previous.at&&previous.ids.has(trade.tradeId))))return;
   // Deduplication is bounded per market timestamp. On overflow, discard coverage
@@ -209,6 +223,7 @@ export class PriceAlertService {
    now:number,target:TelegramDestination,savedKey?:string){
   const persist=async()=>{
    const client=await this.crossingPool.connect();
+   let discard=false;
    const updates=new Map<string,PriceAlert|undefined>();
    const events:PriceAlertEvent[]=[];
    try {
@@ -239,8 +254,8 @@ export class PriceAlertService {
     }
     await client.query('COMMIT');
     return {updates,events};
-   }catch(error){await client.query('ROLLBACK').catch(()=>{});throw error;}
-   finally{client.release();}
+   }catch(error){await client.query('ROLLBACK').catch(()=>{discard=true;});throw error;}
+   finally{client.release(discard);}
   };
   const finish=async({updates,events}:Awaited<ReturnType<typeof persist>>)=>{
    this.retries.delete(retry);
