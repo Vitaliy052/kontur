@@ -48,6 +48,7 @@ export class Engine {
   private instruments=new Map<string,Promise<void>>();
   private publication=Promise.resolve();
   private catchingUp?:Promise<void>;
+  private awaitingSequence=new Map<number,Signal>();
   private settingsWrites=Promise.resolve();
   private barWrites=new Set<Promise<void>>();
   private pendingAlerts=0;
@@ -430,12 +431,15 @@ export class Engine {
       try {
         if(receivedMono===undefined||this.trace)await this.publishCommitted();
         else if(signal.seq===this.published+1)this.deliver(signal);
-        else if(signal.seq>this.published&&!this.catchingUp){
-          // Concurrent commits can return in reverse order. Schedule one ordered
-          // read, leaving market processing free while the database catches up.
-          this.catchingUp=this.publishCommitted()
-            .catch(error=>console.error('Повтор публикации сохранённых сигналов',error))
-            .finally(()=>{this.catchingUp=undefined;});
+        else if(signal.seq>this.published){
+          // A delayed COMMIT reply can arrive before the fallback feed read.
+          // Keep a small window of confirmed payloads, with SQL as the fallback.
+          if(signal.seq-this.published<=64)this.awaitingSequence.set(signal.seq,signal);
+          if(!this.catchingUp){
+            this.catchingUp=this.publishCommitted()
+              .catch(error=>console.error('Повтор публикации сохранённых сигналов',error))
+              .finally(()=>{this.catchingUp=undefined;});
+          }
         }
       }
       catch(error){console.error('Повтор публикации сохранённых сигналов',error);}
@@ -455,8 +459,17 @@ export class Engine {
   }
   private deliver(event:Signal) {
     if(event.seq<=this.published)return;
-    this.output.publishSignal(event);
-    this.published=event.seq;
+    // A feed page may jump past records removed by retention.
+    if(event.seq>this.published+1){
+      for(const seq of this.awaitingSequence.keys())if(seq<event.seq)this.awaitingSequence.delete(seq);
+    }
+    let next:Signal|undefined=event;
+    while(next){
+      this.output.publishSignal(next);
+      this.published=next.seq;
+      this.awaitingSequence.delete(next.seq);
+      next=this.awaitingSequence.get(this.published+1);
+    }
   }
   private async transition(input:MarketObservation,state:InstrumentState,rule:RuleId,evidence:Evidence|null|undefined) {
     if(evidence===undefined) return;

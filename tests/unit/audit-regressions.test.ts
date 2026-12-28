@@ -42,6 +42,45 @@ it('delivers a live commit while a stale feed read is blocked and ignores its du
   }finally{gate.resolve();await pending;engine.clearOutput();}
 });
 
+it('publishes reversed venue commits without waiting for a blocked feed or duplicating the result',async()=>{
+  const gate=Promise.withResolvers<void>(),read=Promise.withResolvers<void>();
+  const first=Promise.withResolvers<void>(),started=Promise.withResolvers<void>();
+  const s=scenario('volume'),published:number[]=[],rows:Signal[]=[];
+  const other='bybit:usdt-perp:STAGEUSDT';
+  const store={saveBars:async()=>{},savePanels:async()=>{},
+    commit:async(c:Candidate)=>{
+      const seq=rows.length+1;
+      const signal={...c,id:String(seq),seq,createdAt:epoch,previousAt:null,count24h:1};
+      rows.push(signal);
+      if(seq===1){started.resolve();await first.promise;}
+      return signal;
+    },
+    feed:async(after:number)=>{
+      read.resolve();await gate.promise;
+      return rows.filter(s=>s.seq>after);
+    },
+  } as unknown as Store;
+  const engine=new Engine(store,{version:1,effectiveAt:epoch,value:s.value},
+    {publishBar(){},publishSignal(signal){published.push(signal.seq);},publishStatus(){}});
+  const run=async(id:string)=>{
+    engine.seed(id,history(),epoch);
+    for(const input of s.events)await engine.observe({...input,instrumentId:id,receivedMono:performance.now()});
+  };
+  const pending=run(instrument);
+  try{
+    await started.promise;
+    await run(other);
+    await read.promise;
+    expect(published).toEqual([]);
+    first.resolve();
+    await pending;
+    expect(published).toEqual([1,2]);
+    gate.resolve();
+    await engine.drainWrites();
+    expect(published).toEqual([1,2]);
+  }finally{first.resolve();gate.resolve();await pending;await engine.drainWrites();engine.clearOutput();}
+});
+
 it('catches up in order when the second commit returns first',async()=>{
   const gate=Promise.withResolvers<void>();
   const {engine,published,run}=liveFeed(2,async(after,rows)=>{
