@@ -3,6 +3,29 @@ import {marketAnalysis,type Sample} from '../../tools/replay/market-report.ts';
 import {MarketMetrics} from '../../apps/server/src/ops/metrics.ts';
 import {densityDefaults,type HiddenDensity} from '../../packages/contracts/src/density.ts';
 
+it('separates startup drops from later queue losses for each venue independently',()=>{
+  const report=marketAnalysis(),metrics=new MarketMetrics();
+  const live={state:'live' as const,active:100,selected:10,ready:0,unavailable:0};
+  const add=(now:number,unavailable:number)=>{
+    const sample:Sample={start:1000,now,end:8000,cores:4,cpu:{user:0,system:0},heap:0,version:1,
+      sources:{binance:{...live,unavailable},bybit:{...live,unavailable:3}},metrics:metrics.snapshot()};
+    report.add(sample);
+  };
+  metrics.drop('binance',9);
+  add(2000,1);
+  metrics.drop('binance',2);
+  metrics.queue('binance',10,40);
+  add(3000,0);
+  metrics.drop('binance',1);
+  metrics.queue('binance',0,0);
+  add(4000,1);
+  expect(report.result().queues).toMatchObject({
+    binance:{initialCoverageSec:2,droppedThroughCoverage:11,droppedAfterCoverage:1,
+      incompleteAfterCoverage:1,depth:{max:10},ageMs:{min:0}},
+    bybit:{initialCoverageSec:null,droppedAfterCoverage:null,depth:null},
+  });
+});
+
 it('distinguishes maker labels from actual exclusions and counts a price only once across lifetimes',()=>{
   const report=marketAnalysis(),instrument='binance:usdt-perp:AAAUSDT';
   const wall:HiddenDensity={id:instrument+'/ask/101/1000',instrument,side:'ask',price:101,score:75,distance:1,amount:200000,reason:'mirror'};

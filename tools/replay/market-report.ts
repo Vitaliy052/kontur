@@ -36,6 +36,21 @@ export function marketAnalysis(){
   const allReady=new Set<string>(),allSelected=new Set<string>();
   const observed=new Set<number>();
   const timeline:Point[]=[];
+  // Use the first fully subscribed sample on each venue. A live socket
+  // alone doesn't mean that all of its instruments have finished warming.
+  type QueuePoint={sec:number;covered:boolean;dropped:number;depth:number;ageMs:number};
+  const queues:{binance:QueuePoint[];bybit:QueuePoint[]}={binance:[],bybit:[]};
+  const queueReport=(points:QueuePoint[])=>{
+    const first=points.findIndex(p=>p.covered);
+    const after=first<0?[]:points.slice(first);
+    return {
+      initialCoverageSec:after[0]?.sec??null,
+      droppedThroughCoverage:after[0]?.dropped??null,
+      droppedAfterCoverage:after.length?after.at(-1)!.dropped-after[0].dropped:null,
+      incompleteAfterCoverage:after.length?after.filter(p=>!p.covered).length:null,
+      depth:stats(after.map(p=>p.depth)),ageMs:stats(after.map(p=>p.ageMs)),
+    };
+  };
   const issues=new Map<number,string>();
   const settings:{version:number;config:DensityConfig}[]=[];
   let first:Sample|undefined,previous:Sample|undefined,finish:number|undefined,skipped=0;
@@ -52,6 +67,12 @@ export function marketAnalysis(){
     outcomes.add(r);
     if(r.config)settings.push({version:r.version,config:r.config});
     const p=previous,d=r.feed,h=d?.health,b=r.sources.binance,y=r.sources.bybit;
+    for(const venue of ['binance','bybit'] as const){
+      const source=r.sources[venue],queue=r.metrics[venue]?.queue;
+      if(queue)queues[venue].push({sec:round((r.now-r.start)/1000),
+        covered:source?.state==='live'&&source.unavailable===0,
+        dropped:queue.dropped,depth:queue.depth,ageMs:queue.ageMs});
+    }
     const cpu=p&&r.now>p.now?(r.cpu.user+r.cpu.system-p.cpu.user-p.cpu.system)/(r.now-p.now)/10/r.cores:undefined;
     if(h?.lastIssue&&h.lastIssueAt)issues.set(h.lastIssueAt,h.lastIssue);
     const both=b?.state==='live'&&y?.state==='live';
@@ -107,6 +128,7 @@ export function marketAnalysis(){
     };
     const {summary,details}=outcomes.result();
     return {start,until:last.now,finish,skipped,plannedEnd:last.end,cores:last.cores,settings,comparisons,diffs,
+      queues:{binance:queueReport(queues.binance),bybit:queueReport(queues.bybit)},
       outcomes:summary,episodes:details,
       unique:Object.fromEntries([...prices].map(([key,v])=>[key,{prices:v.size,episodes:episodes.get(key)!.size}])),
       selectedUnique:allSelected.size,readyUnique:allReady.size,firstBothSec:firstBoth?round((firstBoth-start)/1000):null,
