@@ -1,4 +1,6 @@
-import {expect,it} from 'vitest';
+import {expect,it,vi} from 'vitest';
+import type {Adapter,MarketObservation} from '../../apps/server/src/exchanges/adapter.ts';
+import {supervise} from '../../apps/server/src/market/supervisor.ts';
 import {registerPriceAlertRoutes} from '../../apps/server/src/price-alerts/routes.ts';
 import {createApp} from '../../apps/server/src/api/app.ts';
 import {hashPassword} from '../../apps/server/src/auth/hash.ts';
@@ -21,6 +23,41 @@ it('protects price level routes with session/CSRF and validates exact input',asy
  expect((await app.inject({method:'DELETE',url:'/api/price-alerts/'+alert.id,headers,payload:{expectedVersion:2}})).statusCode).toBe(200);
  }finally{await app.close();await pool.end();}
 },20000);
+it('persists a real crossing before a stalled market batch finishes on the same connection',async()=>{
+ const {pool}=await testDatabase('price_market_pressure'),store=new Store(pool);
+ const service=new PriceAlertService(pool),id='binance:usdt-perp:SOLUSDT';
+ const engine=new Engine(store,await store.currentSettings(),{publishBar(){},publishSignal(){},publishStatus(){}});
+ engine.priceAlerts=service;
+ const stop=new AbortController(),gate=Promise.withResolvers<boolean>();
+ let send!:(event:MarketObservation)=>void;
+ const adapter:Adapter={exchange:'binance',loadHistory:async()=>[],loadFunding:async()=>new Map(),
+  loadUniverse:async()=>[{id,exchange:'binance',symbol:'SOLUSDT',base:'SOL',tickSize:'0.01',qtyStep:'1',
+   price:'99',turnover24h:'9000000',updatedAt:Date.now()}],
+  subscribe(_symbols,observe){
+   send=observe;
+   const done=Promise.withResolvers<string>();
+   return {ready:Promise.resolve(),done:done.promise,close:()=>done.resolve('closed')};
+  }};
+ const ready=vi.spyOn(engine,'announceSeed');
+ const observe=vi.spyOn(engine,'observe').mockReturnValueOnce(gate.promise);
+ let task:Promise<void>|undefined;
+ try{
+  await service.create({instrumentId:id,price:'100'});
+  task=supervise(adapter,engine,stop.signal);
+  await expect.poll(()=>ready.mock.calls.length).toBe(1);
+  send({kind:'mark',instrumentId:id,price:'99',eventAt:Date.now(),receivedAt:Date.now()});
+  await expect.poll(()=>observe.mock.calls.length).toBe(1);
+  const at=Date.now();
+  for(const [i,price] of ['99','101'].entries())send({kind:'trade',instrumentId:id,price,eventAt:at+i,receivedAt:at+i,
+   tradeId:String(i),source:'aggTrade',quality:'complete',qtyBase:'1',quoteTurnover:price});
+  await expect.poll(async()=>(await service.snapshot()).events.map(e=>e.price)).toEqual(['101']);
+  expect(observe).toHaveBeenCalledTimes(1);
+  gate.resolve(true);
+  await expect.poll(()=>observe.mock.calls.length).toBe(3);
+  expect((await service.snapshot()).events).toHaveLength(1);
+ }finally{gate.resolve(true);stop.abort();await task;await engine.drainWrites();engine.clearOutput();await pool.end();}
+},15000);
+
 it('observes price alerts before state and screener filters, resets on drop and gaps',async()=>{
  const {pool}=await testDatabase('price_engine'),service=new PriceAlertService(pool);const store=new Store(pool);
  const engine=new Engine(store,await store.currentSettings(),{publishBar(){},publishSignal(){},publishStatus(){}});engine.priceAlerts=service;

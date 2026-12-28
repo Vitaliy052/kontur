@@ -1,6 +1,6 @@
 import {setTimeout as sleep} from 'node:timers/promises';
 import {bucket} from '../../../../packages/contracts/src/market.ts';
-import type {Instrument,SourceState} from '../../../../packages/contracts/src/market.ts';
+import type {Instrument,SourceState,Trade} from '../../../../packages/contracts/src/market.ts';
 import type {Adapter,MarketObservation} from '../exchanges/adapter.ts';
 import {manageStream} from '../exchanges/handover.ts';
 import {checkCatalogue,eligible} from './universe.ts';
@@ -263,9 +263,31 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
       measure();
     }
     let lastTrade=0;
-    const lost=new Map<string,number>();
+    // Checked trades keep their identity when they enter the market queue.
+    // Use the same short sorting window, independent of slow detector writes.
+    const watched:Trade[]=[];
+    let priceWake:NodeJS.Timeout|undefined,pricesInline=false;
+    function flushPrices(){
+      clearTimeout(priceWake);
+      priceWake=undefined;
+      if(canProcess()){
+        watched.sort((a,b)=>a.eventAt-b.eventAt);
+        for(const trade of watched){
+          if(!group.desired.has(trade.instrumentId)||!engine.priceAlerts?.watches(trade.instrumentId))continue;
+          // If the bounded alert queue fills, stay on the ordered market
+          // path until it drains. Never let a later trade overtake this one.
+          if(!engine.observePriceEarly(trade)){pricesInline=true;break;}
+        }
+      }
+      watched.length=0;
+    }
+    type Loss={at:number;tradeGap:boolean};
+    const lost=new Map<string,Loss>();
     function discard(event:MarketObservation,loss=lost) {
-      loss.set(event.instrumentId,Math.min(loss.get(event.instrumentId)??Infinity,event.eventAt));
+      if(event.kind==='trade'&&watched.length)flushPrices();
+      const previous=loss.get(event.instrumentId);
+      loss.set(event.instrumentId,{at:Math.min(previous?.at??Infinity,event.eventAt),
+        tradeGap:!!previous?.tradeGap||(event.kind==='trade'&&(!engine.priceAlerts||!engine.priceChecked(event)))});
       engine.metrics.drop(exchange,1);
     }
     // Reset detectors immediately. A slow diagnostic INSERT must not age out
@@ -286,13 +308,14 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
       const ids=[...loss.keys()].filter(id=>group.desired.has(id));
       const at=Date.now();
       for(const id of ids){
-        gapStart=Math.min(gapStart,loss.get(id)!,at);
+        gapStart=Math.min(gapStart,loss.get(id)!.at,at);
         pendingGaps.add(id);
       }
+      const priceIds=ids.filter(id=>loss.get(id)!.tradeGap);
       loss.clear();
       if(!ids.length)return;
       gapEnd=at;
-      engine.reset(exchange,at,ids);
+      engine.reset(exchange,at,ids,priceIds);
       gapWrite??=Promise.resolve().then(flushGaps);
     }
 
@@ -305,7 +328,7 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
     async function processOrdered(events:MarketObservation[]) {
       // A new overflow belongs after the current batch. An expired event
       // inside it must instead reset its detector before the next fresh one.
-      let expired:Map<string,number>|undefined;
+      let expired:Map<string,Loss>|undefined;
       for(const event of events){
         if(!canProcess())break;
         if(!group.desired.has(event.instrumentId)){inFlight--;continue;}
@@ -349,6 +372,7 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
       if(pumping||!queue.length||!canProcess()) return;
       pumping=(async ()=>{
         while(queue.length&&canProcess()) {
+          if(watched.length)flushPrices();
           const now=Date.now();
           while(queue.first && now-queue.first.receivedAt>maxLag) discard(queue.shift());
           if(lost.size) recordLoss();
@@ -366,6 +390,7 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
         measure();
       })().catch(error=>{processingFailed=true;failure=String(error);controller.abort();}).finally(()=>{
         pumping=undefined;
+        if(!queue.length)pricesInline=false;
         if(queue.length) schedule();
       });
     }
@@ -381,10 +406,15 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
       if(!selectedMap.has(event.instrumentId)||!group.desired.has(event.instrumentId)||signal.aborted)return;
       event={...event,receivedMono:performance.now()};
       const ready=warmed.has(event.instrumentId);
-      if(!ready){
-        if(event.kind==='trade'&&engine.priceAlerts)engine.observeDuringWarmup(event);
-        if(deferred.has(event.instrumentId)){engine.metrics.drop(exchange,1);return;}
+      if(event.kind==='trade'&&engine.priceAlerts?.watches(event.instrumentId)){
+        if(!ready)engine.observePriceEarly(event);
+        else if(!pricesInline&&!engine.trace){
+          watched.push(event);
+          if(watched.length>=256)flushPrices();
+          else priceWake??=setTimeout(flushPrices,70);
+        }
       }
+      if(!ready&&deferred.has(event.instrumentId)){engine.metrics.drop(exchange,1);return;}
       const pending=ready?undefined:loading.get(event.instrumentId)??[];
       const full=buffered+queue.length+inFlight>=limit;
       // One slot satisfies both limits. Keep an overflow local to the warming
@@ -574,6 +604,7 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
     } finally {
       controller.abort();
       clearTimeout(wake);
+      if(watched.length)flushPrices();
       stream?.close();
       warmed.clear();
       group.lastTrade=0;

@@ -168,9 +168,9 @@ export class Engine {
     if(pending) clearTimeout(pending.timer);
     this.barOutput.delete(id);
   }
-  reset(exchange:Exchange,at:number,ids?:string[]) {
+  reset(exchange:Exchange,at:number,ids?:string[],priceIds=ids) {
     if(!ids||ids.includes(exchange+':usdt-perp:BTCUSDT')) this.btcGuard.reset(exchange,at);
-    this.priceAlerts?.reset(ids??exchange);
+    if(!priceIds||priceIds.length)this.priceAlerts?.reset(priceIds??exchange);
     this.trace?.write({kind:'gap',at,exchange,ids});
     const affected=ids?new Set(ids):undefined;
     for(const [id,state] of this.states) if(id.startsWith(exchange+':')&&(!affected||affected.has(id))) {
@@ -338,8 +338,10 @@ export class Engine {
       .catch(error=>console.error('Ошибка обработки ценового алерта',input.instrumentId,error))
       .finally(()=>{this.pendingAlerts--;});
   }
-  observeDuringWarmup(input:Trade){
-    // Price levels need only consecutive trades, even if REST candles are down.
+  priceChecked(input:Trade){return this.earlyAlerts.has(input);}
+  observePriceEarly(input:Trade){
+    // Price levels need only consecutive trades, even during REST warmup
+    // or a blocked candle calculation.
     if(!this.priceAlerts?.watches(input.instrumentId)||this.pendingAlerts>=8192)return false;
     this.earlyAlerts.add(input);
     void this.checkPrice(input);

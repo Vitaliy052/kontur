@@ -377,6 +377,60 @@ it('evaluates a watched trade once while its history is pending and during a RES
   }finally{gate.resolve([]);stop.abort();await task;engine.clearOutput();}
 });
 
+it('falls back to ordered processing when the early price queue fills, resetting on a real missing trade',async()=>{
+  vi.useFakeTimers();
+  const {engine,adapter,stop,connections,items}=fixture(),id=items[0].id;
+  const seen:string[]=[];
+  engine.priceAlerts={revision:1,watches:(s:string)=>s===id,instrumentIds:()=>[id],
+    observe:async(event:{tradeId:string})=>{seen.push(event.tradeId);},
+    reset:(ids:string[])=>{if(ids.includes(id))seen.push('gap');}} as unknown as Engine['priceAlerts'];
+  const early=vi.spyOn(engine,'observePriceEarly').mockReturnValueOnce(false);
+  const task=supervise(adapter,engine,stop.signal);
+  try{
+    await vi.advanceTimersByTimeAsync(0);
+    for(const n of [1,2,3]){
+      const at=Date.now()-(n===1?21_000:0);
+      connections[0].send({kind:'trade',instrumentId:id,receivedAt:at,eventAt:at,price:'1',qtyBase:'1',
+        quoteTurnover:'1',source:'aggTrade',quality:'complete',tradeId:String(n)});
+    }
+    await vi.advanceTimersByTimeAsync(100);
+    expect(early).toHaveBeenCalledTimes(1);
+    expect(seen).toEqual(['gap','2','3']);
+  }finally{stop.abort();await task;engine.clearOutput();}
+});
+
+it('checks watched trades during a blocked calculation and preserves their baseline after eviction',async()=>{
+  vi.useFakeTimers();
+  const {engine,adapter,stop,connections,items,mark}=fixture();
+  const id=items[0].id,gate=Promise.withResolvers<boolean>();
+  const seen:string[]=[],resets:string[][]=[];
+  engine.priceAlerts={revision:1,watches:(s:string)=>s===id,instrumentIds:()=>[id],
+    observe:async(event:{tradeId:string})=>{seen.push(event.tradeId);},
+    reset:(ids:string[])=>{if(ids.includes(id))resets.push(ids);}} as unknown as Engine['priceAlerts'];
+  vi.spyOn(engine,'observe').mockReturnValueOnce(gate.promise);
+  const task=supervise(adapter,engine,stop.signal);
+  const send=(n:number)=>connections[0].send({kind:'trade',instrumentId:id,receivedAt:Date.now(),
+    eventAt:Date.now()-10+n,price:String(99+n),qtyBase:'1',quoteTurnover:'1',source:'aggTrade',
+    quality:'complete',tradeId:String(n)});
+  try{
+    await vi.advanceTimersByTimeAsync(0);
+    mark(0);
+    await vi.advanceTimersByTimeAsync(80);
+    send(2);send(1);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(seen).toEqual(['1','2']);
+    for(let i=0;i<29_998;i++)mark(0);
+    gate.resolve(true);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(engine.metrics.snapshot().binance.queue).toMatchObject({dropped:1,depth:0});
+    expect(seen).toEqual(['1','2']);
+    expect(resets).toHaveLength(0);
+    connections[0].close();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(resets).toHaveLength(1);
+  }finally{gate.resolve(true);stop.abort();await task;engine.clearOutput();}
+},15000);
+
 it('retries one broken history without restarting the healthy subscription',async()=>{
   vi.useFakeTimers();
   const {engine,adapter,stop,store,connections,items}=fixture();
