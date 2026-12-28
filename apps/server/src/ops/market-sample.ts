@@ -11,7 +11,9 @@ export function startMarketSample(engine:Engine,minutes:number,stop:AbortSignal,
   const out=createWriteStream('output/market-'+start+'.jsonl',{flags:'wx',highWaterMark:1048576});
   let version=-1,skipped=0;
   if(engine.density)engine.density.sampleUntil=end;
+  engine.metrics.sampleTrades(true);
   const finish=()=>{
+    engine.metrics.sampleTrades(false);
     clearInterval(timer);
     stop.removeEventListener('abort',finish);
     if(!out.destroyed)out.end(JSON.stringify({finished:Date.now(),skipped})+'\n');

@@ -19,6 +19,22 @@ export class MarketMetrics {
     binance:{market:[],processing:[],cursor:0,signals:0,queue:0,peak:0,age:0},
     bybit:{market:[],processing:[],cursor:0,signals:0,queue:0,peak:0,age:0},
   };
+  // Sample at most one completed trade per venue per 100 ms. Keep trade
+  // timing separate from actual signals, including in quiet markets.
+  private tradeDelay?:Record<Exchange,{next:number;market:number[];processing:number[];count:number}>;
+  sampleTrades(enabled:boolean){
+    const empty=()=>({next:0,market:[],processing:[],count:0});
+    this.tradeDelay=enabled?{binance:empty(),bybit:empty()}:undefined;
+  }
+  get samplingTrades(){return !!this.tradeDelay;}
+  trade(exchange:Exchange,marketDelay:number,receivedMono:number){
+    const d=this.tradeDelay?.[exchange];
+    if(!d||receivedMono<d.next)return;
+    d.next=receivedMono+100;
+    const i=d.count++%4096;
+    d.market[i]=marketDelay;
+    d.processing[i]=performance.now()-receivedMono;
+  }
   private eventLoop=monitorEventLoopDelay({resolution:20});
   private started=false;
   enable(){
@@ -51,10 +67,11 @@ export class MarketMetrics {
   snapshot() {
     const exchange=(key:Exchange)=>{
       const d=this.delays[key];
-      const loss=this.losses[key];
+      const loss=this.losses[key],trades=this.tradeDelay?.[key];
       const now=Date.now();
       d.age=Math.max(0,...Array.from(this.queues[key].values(),q=>now-q.since));
       return {signals:d.signals,exchangeToServerMs:summary(d.market),serverProcessingMs:summary(d.processing),
+        tradeSample:trades?{count:trades.count,exchangeToServerMs:summary(trades.market),serverProcessingMs:summary(trades.processing)}:undefined,
         badFrames:loss.badFrames,dedupOverflows:loss.dedupOverflows,droppedPanels:{...loss.droppedPanels},
         queue:{depth:d.queue,peak:d.peak,ageMs:d.age,dropped:loss.dropped}};
     };

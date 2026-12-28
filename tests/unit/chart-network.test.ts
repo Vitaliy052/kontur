@@ -6,6 +6,29 @@ import {bybitAdapter} from '../../apps/server/src/exchanges/bybit/adapter.ts';
 
 afterEach(()=>{vi.useRealTimers();vi.unstubAllGlobals();});
 const signal=new AbortController().signal;
+it('retries a live OI connection timeout once through the same budget and limits repeated failures',async()=>{
+  const network=new ChartNetwork(),client=new RestClient('https://test.example',1000,network);
+  const timeout=new TypeError('fetch failed',{cause:{code:'UND_ERR_CONNECT_TIMEOUT'}});
+  const fetcher=vi.fn().mockRejectedValueOnce(timeout).mockResolvedValueOnce(Response.json({openInterest:'1'}))
+    .mockRejectedValue(timeout);
+  vi.stubGlobal('fetch',fetcher);
+  const path='/fapi/v1/openInterest?symbol=BTCUSDT';
+  await expect(client.get(path,1,signal)).resolves.toEqual({openInterest:'1'});
+  await expect(client.get(path,1,signal)).rejects.toThrow('UND_ERR_CONNECT_TIMEOUT');
+  await expect(client.get('/fapi/v1/klines',1,signal)).rejects.toThrow('UND_ERR_CONNECT_TIMEOUT');
+  expect(fetcher).toHaveBeenCalledTimes(4);
+  expect(network.stats().traffic.liveOi).toMatchObject({requests:3,errors:2});
+});
+
+it('does not retry a live OI rate limit or a cancelled request',async()=>{
+  const fetcher=vi.fn().mockResolvedValueOnce(new Response(null,{status:429}));
+  vi.stubGlobal('fetch',fetcher);
+  const client=new RestClient('https://test.example',1000);
+  await expect(client.get('/fapi/v1/openInterest',1,signal)).rejects.toThrow('429');
+  await expect(client.get('/fapi/v1/openInterest',1,AbortSignal.abort())).rejects.toMatchObject({name:'AbortError'});
+  expect(fetcher).toHaveBeenCalledOnce();
+});
+
 it('counts live Binance OI separately from scanner history even with charts paused',async()=>{
   const network=new ChartNetwork();
   network.setLocalOnly(true);

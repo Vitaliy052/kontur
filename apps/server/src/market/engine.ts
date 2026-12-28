@@ -293,7 +293,11 @@ export class Engine {
         const {receivedMono:_receivedMono,...event}=input;
         this.trace.write({kind:'input',at:Date.now(),event});
       }
-      return this.process(input).then(()=>true);
+      return this.process(input).then(()=>{
+        if(input.kind==='trade'&&input.receivedMono!==undefined&&this.metrics.samplingTrades)
+          this.metrics.trade(input.instrumentId.startsWith('binance:')?'binance':'bybit',input.receivedAt-input.eventAt,input.receivedMono);
+        return true;
+      });
     };
     return this.forInstrument(input.instrumentId,run,input.kind==='trade'&&input.instrumentId.endsWith(':BTCUSDT'));
   }

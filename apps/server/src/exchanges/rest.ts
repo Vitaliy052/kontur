@@ -104,7 +104,24 @@ export class RestClient {
       }
     } finally {this.running=false;}
   }
+  private nextOiRetry=0;
   async get<T>(path:string,weight:number,signal:AbortSignal,chart?:ChartRequest):Promise<T> {
+    const liveOi=!chart&&path.split('?',1)[0]==='/fapi/v1/openInterest';
+    if(!liveOi)return this.attempt<T>(path,weight,signal,chart);
+    try{return await this.attempt<T>(path,weight,signal,chart,5000);}
+    catch(error){
+      const cause=error instanceof TemporaryRestError?error.cause:undefined;
+      const code=cause instanceof TypeError?(cause.cause as {code?:string})?.code:undefined;
+      const timeout=cause instanceof DOMException&&cause.name==='TimeoutError';
+      // Each retry is charged again. Limit extra traffic across all groups
+      // sharing this venue client, and never retry HTTP errors or aborts.
+      if(signal.aborted||Date.now()<this.nextOiRetry||
+        (!timeout&&code!=='UND_ERR_CONNECT_TIMEOUT'&&code!=='ETIMEDOUT'))throw error;
+      this.nextOiRetry=Date.now()+2000;
+      return this.attempt<T>(path,weight,signal,chart,5000);
+    }
+  }
+  private async attempt<T>(path:string,weight:number,signal:AbortSignal,chart?:ChartRequest,timeoutMs=12_000):Promise<T> {
     const url=new URL(path,this.base),queued=performance.now();
     const network=this.network;
     if(network&&chart)signal=AbortSignal.any([signal,network.signal,AbortSignal.timeout(25_000)]);
@@ -141,7 +158,7 @@ export class RestClient {
       if(budget.pausedUntil>Date.now())throw new TemporaryRestError('REST 429 · пауза биржи');
       chart?.onDispatch?.(start-queued);
       if(metric){metric.requests++;metric.waitMs+=start-queued;}
-      const timeout=AbortSignal.any([signal,AbortSignal.timeout(12_000)]);
+      const timeout=AbortSignal.any([signal,AbortSignal.timeout(timeoutMs)]);
       const response=await fetch(url,{signal:timeout}).catch(networkFailure);
       account(budget,response);
       const readBody=async()=>{

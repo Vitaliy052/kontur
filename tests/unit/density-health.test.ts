@@ -126,6 +126,20 @@ it('resumes a fresh tape in a free slot without extending the original grace dea
   }finally{service.close();}
 });
 
+it('bounds live trade timing by venue and keeps it separate from signal delivery',()=>{
+ const m=new MarketMetrics();
+ expect(m.snapshot().binance.tradeSample).toBeUndefined();
+ m.sampleTrades(true);
+ const start=performance.now();
+ m.trade('binance',300,start);
+ m.trade('binance',600,start+1);
+ m.trade('bybit',400,start);
+ expect(m.snapshot().binance).toMatchObject({signals:0,tradeSample:{count:1,exchangeToServerMs:{p50:300}}});
+ expect(m.snapshot().bybit.tradeSample?.exchangeToServerMs.p50).toBe(400);
+ m.sampleTrades(false);
+ expect(m.snapshot().binance.tradeSample).toBeUndefined();
+});
+
 it('does not hide queued work when a different channel drains',()=>{
  const m=new MarketMetrics(), a={}, b={};
  m.queue('binance',100,5000,a);m.queue('binance',25,20,b);
