@@ -382,7 +382,8 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
       if(!selectedMap.size) break;
       update('subscribing');
       const symbols=()=>[...selectedMap.values()];
-      stream=manageStream((ids,deliver)=>adapter.subscribe(ids,deliver,signal,true,()=>engine.metrics.badFrame(exchange)),symbols().map(item=>item.symbol),observe);
+      stream=manageStream((ids,deliver)=>adapter.subscribe(ids,deliver,signal,true,()=>engine.metrics.badFrame(exchange)),
+        symbols().map(item=>item.symbol),observe,event=>Date.now()-event.eventAt<=maxLag);
       void stream.done.then(reason=>{
         if(!signal.aborted)disconnectedAt=Date.now();
         streamEnd=reason;failure??=reason;controller.abort();

@@ -2,6 +2,7 @@ import {afterEach,expect,it,vi} from 'vitest';
 import {Engine} from '../../apps/server/src/market/engine.ts';
 import {DensityService} from '../../apps/server/src/market/density/service.ts';
 import {binanceAdapter} from '../../apps/server/src/exchanges/binance/adapter.ts';
+import {bybitAdapter} from '../../apps/server/src/exchanges/bybit/adapter.ts';
 import {checkMarketHealth,gracefulMarketStop,supervise} from '../../apps/server/src/market/supervisor.ts';
 import {createApp} from '../../apps/server/src/api/app.ts';
 import type {Adapter,MarketObservation} from '../../apps/server/src/exchanges/adapter.ts';
@@ -200,6 +201,54 @@ it.each([true,false])('drains only fresh accepted observations on a requested st
     await task;
     expect(observe.mock.calls.map(([event])=>event.instrumentId).sort()).toEqual(graceful?items.map(item=>item.id).sort():[]);
     if(graceful)expect(engine.metrics.snapshot().binance.queue).toMatchObject({dropped:1,depth:0});
+  }finally{stop.abort();await task;engine.clearOutput();}
+});
+
+it.each(['binance','bybit'] as const)('keeps %s live through a stale replacement and three scheduled rotations',async exchange=>{
+  vi.useFakeTimers();
+  vi.spyOn(Math,'random').mockReturnValue(0);
+  const {engine,adapter,stop,connections,items,store}=fixture();
+  const grouping=(exchange==='binance'?binanceAdapter():bybitAdapter()).grouping!;
+  const item={...items[0],exchange,id:exchange+':usdt-perp:SOLUSDT'};
+  const observed:string[]=[];
+  vi.spyOn(engine,'observe').mockImplementation(async event=>{
+    if(event.kind==='trade')observed.push(event.tradeId);
+    return true;
+  });
+  const task=supervise({...adapter,exchange,grouping,loadUniverse:async()=>[item]},engine,stop.signal);
+  const send=(i:number,tradeId:string,lag=0)=>connections[i].send({kind:'trade',instrumentId:item.id,
+    receivedAt:Date.now(),eventAt:Date.now()-lag,price:'1',qtyBase:'1',quoteTurnover:'1',
+    source:exchange==='binance'?'aggTrade':'publicTrade',quality:'complete',tradeId});
+  try {
+    await vi.advanceTimersByTimeAsync(0);
+    expect(connections).toHaveLength(1);
+    let active=0;
+    for(let day=1;day<=3;day++){
+      // Jump the wall clock past the rotation deadline, then run a supervisor tick.
+      vi.setSystemTime(Date.now()+grouping.rotationMs);
+      await vi.advanceTimersByTimeAsync(2000);
+      if(day===1){
+        send(1,'stale',21000);
+        await vi.advanceTimersByTimeAsync(20001);
+        expect(connections[1].close).toHaveBeenCalled();
+        expect(connections[0].close).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(16000);
+      }
+      const candidate=day+1;
+      expect(connections).toHaveLength(candidate+1);
+      send(active,'before'+day);
+      send(candidate,'switch'+day);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(connections[active].close).toHaveBeenCalledOnce();
+      send(active,'obsolete');
+      send(candidate,'after'+day);
+      await vi.advanceTimersByTimeAsync(100);
+      active=candidate;
+    }
+    expect(observed).toEqual([1,2,3].flatMap(n=>['before'+n,'switch'+n,'after'+n]));
+    expect(store.groupGap).toHaveBeenCalledTimes(3);
+    expect(store.saveBars).toHaveBeenCalledTimes(1);
+    expect(engine.metrics.snapshot()[exchange].queue).toMatchObject({dropped:0,depth:0});
   }finally{stop.abort();await task;engine.clearOutput();}
 });
 
