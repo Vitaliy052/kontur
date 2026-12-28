@@ -7,6 +7,9 @@ import {checkCatalogue,eligible} from './universe.ts';
 import type {Engine} from './engine.ts';
 import {defaultBtcGuard} from '../../../../packages/contracts/src/btc-guard.ts';
 
+// Only a requested shutdown may finish queued work after a global abort.
+// In particular, losing the database lease must stop processing immediately.
+export const gracefulMarketStop=new DOMException('Market shutdown','AbortError');
 const refreshMs=300_000;
 const limit=30_000;
 const maxLag=20_000;
@@ -250,6 +253,7 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
       engine.metrics.queue(exchange,depth,depth?Date.now()-oldest:0,group);
       // Only a drainable live queue may pause a socket. Waiting for REST
       // history must never prevent subscription acknowledgements.
+      if(signal.aborted)return;
       if(!paused&&queue.length>=limit*.75){paused=true;stream?.setPaused(true);}
       else if(paused&&queue.length<=limit*.25){paused=false;stream?.setPaused(false);}
     }
@@ -295,10 +299,13 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
     function schedule() {
       if(!wake&&!pumping&&!signal.aborted) wake=setTimeout(()=>{wake=undefined;pump();},70);
     }
+    let disconnectedAt:number|undefined,processingFailed=false;
+    const canProcess=()=>!signal.aborted||(!processingFailed&&
+      (outer.aborted?outer.reason===gracefulMarketStop:disconnectedAt!==undefined));
     function pump() {
-      if(pumping||!queue.length||signal.aborted) return;
+      if(pumping||!queue.length||!canProcess()) return;
       pumping=(async ()=>{
-        while(queue.length&&!signal.aborted) {
+        while(queue.length&&canProcess()) {
           const now=Date.now();
           while(queue.first && now-queue.first.receivedAt>maxLag) discard(queue.shift());
           if(lost.size) recordLoss();
@@ -312,11 +319,10 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
             const event=batch[index];
             inFlight=batch.length-index;
             batchSince=event.receivedAt;
-            if(signal.aborted) break;
+            if(!canProcess()) break;
             if(!group.desired.has(event.instrumentId)) continue;
             const deadline=event.receivedAt+maxLag;
             if(lost.size && Date.now()<=deadline) recordLoss();
-            if(signal.aborted) break;
             if(Date.now()>deadline || await engine.observe(event,deadline)===false) {
               discard(event);
               continue;
@@ -332,7 +338,7 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
         }
         if(lost.size) recordLoss();
         measure();
-      })().catch(error=>{failure=String(error);controller.abort();}).finally(()=>{
+      })().catch(error=>{processingFailed=true;failure=String(error);controller.abort();}).finally(()=>{
         pumping=undefined;
         if(queue.length) schedule();
       });
@@ -377,7 +383,10 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
       update('subscribing');
       const symbols=()=>[...selectedMap.values()];
       stream=manageStream((ids,deliver)=>adapter.subscribe(ids,deliver,signal,true,()=>engine.metrics.badFrame(exchange)),symbols().map(item=>item.symbol),observe);
-      void stream.done.then(reason=>{streamEnd=reason;failure??=reason;controller.abort();});
+      void stream.done.then(reason=>{
+        if(!signal.aborted)disconnectedAt=Date.now();
+        streamEnd=reason;failure??=reason;controller.abort();
+      });
       await stream.ready.catch(error=>{
         streamEnd=error instanceof Error?error.message:'Ошибка открытия WebSocket';
         throw error;
@@ -551,7 +560,11 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
           reason:streamEnd?.replace(/wss?:\/\/\S+/gi,'WS').slice(0,160)??'Сбой запуска или обработки группы'},'Переподключение группы рынка');
         update('recovering',failure);
       }
+      // Intake has stopped. Process the tail even if the 70 ms wake-up
+      // hasn't fired yet. Keep the same freshness and subscription checks.
+      pump();
       await pumping;
+      group.lastTrade=0;
       await gapWrite;
       engine.metrics.queue(exchange,0,0,group);
       await Promise.allSettled([polling,warmingOi,repair,warmRetry,replacement]);
@@ -562,7 +575,7 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
           if(from!==undefined&&from<at) await engine.store.gap(exchange,from,at,'Пропуск при догрузке истории после сбоя REST',id);
         }).catch(error=>console.warn(exchange,'запись пропусков:',error));
         const affected=[...selectedMap.keys()].filter(id=>group.desired.has(id));
-        gaps??={at:lastTrade||at,ids:affected};
+        gaps??={at:lastTrade||disconnectedAt||at,ids:affected};
         gapReason=failure??gapReason;
         engine.reset(exchange,at,affected);
         for(const id of affected) engine.setScanning(id,false);

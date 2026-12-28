@@ -12,7 +12,7 @@ import {Engine} from './market/engine.ts';
 import {SharedRead} from './market/shared-read.ts';
 import {binanceAdapter,binanceTransport} from './exchanges/binance/adapter.ts';
 import {ChartNetwork,registerChartNetwork} from './exchanges/chart-network.ts';
-import {checkMarketHealth,supervise} from './market/supervisor.ts';
+import {checkMarketHealth,gracefulMarketStop,supervise} from './market/supervisor.ts';
 import {registerOwnerRoutes} from './api/owner.ts';
 import {registerWatchlistRoutes} from './api/watchlist.ts';
 import {registerVataga} from './api/vataga.ts';
@@ -187,9 +187,9 @@ const ticker=setInterval(()=>{
   maintenance=engine.maintenance(now,mode==='live')
     .catch(err=>app.log.error({err},'Ошибка хранилища')).finally(()=>{maintaining=false;});
 },1000).unref();
-async function shutdown() {
+async function shutdown(reason:unknown=gracefulMarketStop) {
   if(stop.signal.aborted) return;
-  stop.abort();
+  stop.abort(reason);
   clearInterval(ticker);
   engine.density?.close();
   await background.catch(()=>{});
@@ -204,6 +204,6 @@ async function shutdown() {
   await pool.end();
   app.log.warn({event:'stopped'},'Контур остановлен');
 }
-lease.on('error',err=>{app.log.error({err},'Потеря блокировки сканера');void shutdown();});
+lease.on('error',err=>{app.log.error({err},'Потеря блокировки сканера');void shutdown(err);});
 process.once('SIGINT',()=>void shutdown());
 process.once('SIGTERM',()=>void shutdown());

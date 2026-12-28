@@ -2,7 +2,7 @@ import {afterEach,expect,it,vi} from 'vitest';
 import {Engine} from '../../apps/server/src/market/engine.ts';
 import {DensityService} from '../../apps/server/src/market/density/service.ts';
 import {binanceAdapter} from '../../apps/server/src/exchanges/binance/adapter.ts';
-import {checkMarketHealth,supervise} from '../../apps/server/src/market/supervisor.ts';
+import {checkMarketHealth,gracefulMarketStop,supervise} from '../../apps/server/src/market/supervisor.ts';
 import {createApp} from '../../apps/server/src/api/app.ts';
 import type {Adapter,MarketObservation} from '../../apps/server/src/exchanges/adapter.ts';
 import type {Store} from '../../apps/server/src/storage/store.ts';
@@ -183,6 +183,64 @@ it('keeps subscriptions and the last good catalogue across partial or empty refr
     expect(store.saveInstruments).toHaveBeenCalledTimes(1);
     expect(connections.every(c=>!c.close.mock.calls.length)).toBe(true);
   }finally{stop.abort();await task;engine.clearOutput();}
+});
+
+it.each([true,false])('drains only fresh accepted observations on a requested stop (graceful=%s)',async graceful=>{
+  vi.useFakeTimers();
+  const {engine,adapter,stop,connections,items,mark}=fixture();
+  const task=supervise(adapter,engine,stop.signal);
+  const observe=vi.spyOn(engine,'observe');
+  try{
+    await vi.advanceTimersByTimeAsync(0);
+    const old=Date.now()-21_000;
+    connections[0].send({kind:'mark',instrumentId:items[0].id,eventAt:old,receivedAt:old,price:'1'});
+    mark(0);mark(1);
+    stop.abort(graceful?gracefulMarketStop:Error('Database lease lost'));
+    mark(0);
+    await task;
+    expect(observe.mock.calls.map(([event])=>event.instrumentId).sort()).toEqual(graceful?items.map(item=>item.id).sort():[]);
+    if(graceful)expect(engine.metrics.snapshot().binance.queue).toMatchObject({dropped:1,depth:0});
+  }finally{stop.abort();await task;engine.clearOutput();}
+});
+
+it('processes the last received trade before resetting a disconnected socket',async()=>{
+  vi.useFakeTimers();
+  const {engine,adapter,stop,connections,items,store}=fixture();
+  const task=supervise(adapter,engine,stop.signal);
+  const observe=vi.spyOn(engine,'observe'),reset=vi.spyOn(engine,'reset');
+  try{
+    await vi.advanceTimersByTimeAsync(0);
+    const at=Date.now()-50;
+    connections[0].send({kind:'trade',instrumentId:items[0].id,eventAt:at,receivedAt:Date.now(),
+      price:'1',qtyBase:'1',quoteTurnover:'1',source:'aggTrade',quality:'complete',tradeId:'last'});
+    connections[0].close();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(observe).toHaveBeenCalledTimes(1);
+    expect(observe.mock.invocationCallOrder[0]).toBeLessThan(reset.mock.invocationCallOrder[0]);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(store.groupGap).toHaveBeenCalledWith('binance',at,expect.any(Number),expect.any(String),[items[0].id]);
+    expect(observe).toHaveBeenCalledTimes(1);
+    expect(engine.metrics.snapshot().binance.queue).toMatchObject({depth:0,dropped:0});
+  }finally{stop.abort();await task;engine.clearOutput();}
+});
+
+it('finishes the current batch and the next one after a socket disconnects mid-write',async()=>{
+  vi.useFakeTimers();
+  const {engine,adapter,stop,connections,mark}=fixture();
+  const gate=Promise.withResolvers<boolean>();
+  const observe=vi.spyOn(engine,'observe').mockResolvedValue(true).mockReturnValueOnce(gate.promise);
+  const task=supervise(adapter,engine,stop.signal);
+  try{
+    await vi.advanceTimersByTimeAsync(0);
+    for(let i=0;i<300;i++)mark(0);
+    await vi.advanceTimersByTimeAsync(75);
+    expect(observe).toHaveBeenCalledTimes(1);
+    connections[0].close();
+    await vi.advanceTimersByTimeAsync(0);
+    gate.resolve(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(observe).toHaveBeenCalledTimes(300);
+  }finally{gate.resolve(true);stop.abort();await task;engine.clearOutput();}
 });
 
 it('backs off after repeated post-warmup failures until a full stable minute',async()=>{
