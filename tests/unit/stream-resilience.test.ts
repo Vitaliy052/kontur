@@ -436,6 +436,33 @@ it('keeps both sockets processing without loss during a blocked live panel write
   } finally {gate.resolve();stop.abort();await task;engine.clearOutput();}
 });
 
+it.each([10,512])('keeps overflow local to the warming symbol with %i events in a full group',async count=>{
+  vi.useFakeTimers();
+  const {engine,adapter,stop,connections,items,mark,store}=fixture();
+  const gate=Promise.withResolvers<[]>();
+  const task=supervise({...adapter,grouping:{size:2,rotationMs:Infinity},
+    loadHistory:async symbol=>symbol===items[1].symbol?gate.promise:[]},engine,stop.signal);
+  const seen:string[]=[];
+  vi.spyOn(engine,'observe').mockImplementation(async event=>{
+    if(event.instrumentId===items[1].id&&event.kind==='mark')seen.push(event.price);
+    return true;
+  });
+  try{
+    await vi.advanceTimersByTimeAsync(0);
+    for(let i=0;i<30_000-count;i++)mark(0);
+    for(let i=1;i<=count+1;i++)connections[0].send({kind:'mark',instrumentId:items[1].id,
+      eventAt:Date.now(),receivedAt:Date.now(),price:String(i)});
+    expect(engine.metrics.snapshot().binance.queue).toMatchObject({dropped:1,depth:30_000});
+    gate.resolve([]);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(seen).toEqual(Array.from({length:count},(_,i)=>String(i+2)));
+    expect(engine.metrics.snapshot().binance.queue).toMatchObject({dropped:1,depth:0});
+    expect(store.groupGap).not.toHaveBeenCalled();
+    expect(store.gap).toHaveBeenCalledTimes(1);
+    expect(store.gap.mock.calls[0].at(-1)).toBe(items[1].id);
+  }finally{gate.resolve([]);stop.abort();await task;engine.clearOutput();}
+},15000);
+
 it('bounds a single overflowing group without another REST warmup',async()=>{
   vi.useFakeTimers();
   const {engine,adapter,stop,connections,mark,store}=fixture();

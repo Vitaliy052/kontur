@@ -343,35 +343,32 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
         if(queue.length) schedule();
       });
     }
+    function discardBuffered(pending:MarketObservation[]) {
+      const old=pending.shift()!;
+      if(!pending.length)loading.delete(old.instrumentId);
+      if(!skipped.has(old.instrumentId))skipped.set(old.instrumentId,old.eventAt);
+      buffered--;
+      refreshBuffered();
+      engine.metrics.drop(exchange,1);
+    }
     function observe(event:MarketObservation) {
       if(!selectedMap.has(event.instrumentId)||!group.desired.has(event.instrumentId)||signal.aborted)return;
       event={...event,receivedMono:performance.now()};
-      if(!warmed.has(event.instrumentId)){
+      const ready=warmed.has(event.instrumentId);
+      if(!ready){
         if(event.kind==='trade'&&engine.priceAlerts)engine.observeDuringWarmup(event);
         if(deferred.has(event.instrumentId)){engine.metrics.drop(exchange,1);return;}
       }
-      if(buffered+queue.length+inFlight>=limit) {
-        if(queue.length) {
-          discard(queue.shift());
-        } else {
-          const pending=loading.values().next().value!;
-          const old=pending.shift()!;
-          if(!pending.length) loading.delete(old.instrumentId);
-          if(!skipped.has(old.instrumentId)) skipped.set(old.instrumentId,old.eventAt);
-          buffered--;
-          refreshBuffered();
-          engine.metrics.drop(exchange,1);
-        }
+      const pending=ready?undefined:loading.get(event.instrumentId)??[];
+      const full=buffered+queue.length+inFlight>=limit;
+      // One slot satisfies both limits. Keep an overflow local to the warming
+      // instrument when possible, without resetting another live detector.
+      if(pending?.length&&(pending.length>=512||full))discardBuffered(pending);
+      else if(full){
+        if(queue.length)discard(queue.shift());
+        else discardBuffered(loading.values().next().value!);
       }
-      if(warmed.has(event.instrumentId)){queue.push(event);measure();schedule();return;}
-      const pending=loading.get(event.instrumentId)??[];
-      if(pending.length>=512) {
-        if(!skipped.has(event.instrumentId)) skipped.set(event.instrumentId,pending[0].eventAt);
-        pending.shift();
-        buffered--;
-        refreshBuffered();
-        engine.metrics.drop(exchange,1);
-      }
+      if(!pending){queue.push(event);measure();schedule();return;}
       pending.push(event);
       loading.set(event.instrumentId,pending);
       buffered++;
