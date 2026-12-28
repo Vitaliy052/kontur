@@ -413,6 +413,57 @@ it('pauses and resumes just the congested socket before reaching capacity',async
   }finally{stop.abort();await task;engine.clearOutput();}
 },15000);
 
+it.each(['btc','trace'])('keeps the %s ordering barrier across symbols on one socket',async mode=>{
+  vi.useFakeTimers();
+  const {engine,adapter,stop,connections,items}=fixture();
+  const gate=Promise.withResolvers<boolean>(),seen:string[]=[];
+  if(mode==='btc')Object.assign(items[1],{id:'binance:usdt-perp:BTCUSDT',base:'BTC',symbol:'BTCUSDT'});
+  if(mode==='trace')engine.trace={write:vi.fn()} as unknown as Engine['trace'];
+  vi.spyOn(engine,'observe').mockImplementation(async event=>{
+    if(event.kind!=='trade')return true;
+    seen.push(event.tradeId);
+    return event.tradeId==='1'?gate.promise:true;
+  });
+  const task=supervise({...adapter,grouping:{size:2,rotationMs:Infinity}},engine,stop.signal);
+  try{
+    await vi.advanceTimersByTimeAsync(0);
+    for(const [index,symbol] of [0,1,0].entries()){
+      connections[0].send({kind:'trade',instrumentId:items[symbol].id,eventAt:Date.now(),receivedAt:Date.now(),
+        price:'1',qtyBase:'1',quoteTurnover:'1',source:'aggTrade',quality:'complete',tradeId:String(index+1)});
+    }
+    await vi.advanceTimersByTimeAsync(100);
+    expect(seen).toEqual(['1']);
+    gate.resolve(true);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(seen).toEqual(['1','2','3']);
+  }finally{gate.resolve(true);stop.abort();await task;engine.clearOutput();}
+});
+
+it('processes another symbol on the same socket before a stalled write ages out the batch',async()=>{
+  vi.useFakeTimers();
+  const {engine,adapter,stop,connections,items,store}=fixture();
+  const gate=Promise.withResolvers<boolean>(),seen:string[]=[];
+  vi.spyOn(engine,'observe').mockImplementation(async event=>{
+    if(event.kind!=='mark')return true;
+    seen.push(event.price);
+    return event.price==='1'?gate.promise:true;
+  });
+  const task=supervise({...adapter,grouping:{size:2,rotationMs:Infinity}},engine,stop.signal);
+  try{
+    await vi.advanceTimersByTimeAsync(0);
+    for(const [i,price] of [[0,'1'],[0,'2'],[1,'3'],[1,'4']] as const){
+      connections[0].send({kind:'mark',instrumentId:items[i].id,eventAt:Date.now(),receivedAt:Date.now(),price});
+    }
+    await vi.advanceTimersByTimeAsync(21_000);
+    expect(seen).toEqual(['1','3','4']);
+    gate.resolve(true);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(engine.metrics.snapshot().binance.queue).toMatchObject({dropped:1,depth:0});
+    expect(store.groupGap).toHaveBeenCalledWith('binance',expect.any(Number),expect.any(Number),
+      expect.any(String),[items[0].id]);
+  }finally{gate.resolve(true);stop.abort();await task;engine.clearOutput();}
+});
+
 it('keeps both sockets processing without loss during a blocked live panel write',async()=>{
   vi.useFakeTimers();
   const {engine,adapter,stop,store,connections,mark}=fixture();

@@ -264,8 +264,8 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
     }
     let lastTrade=0;
     const lost=new Map<string,number>();
-    function discard(event:MarketObservation) {
-      lost.set(event.instrumentId,Math.min(lost.get(event.instrumentId)??Infinity,event.eventAt));
+    function discard(event:MarketObservation,loss=lost) {
+      loss.set(event.instrumentId,Math.min(loss.get(event.instrumentId)??Infinity,event.eventAt));
       engine.metrics.drop(exchange,1);
     }
     // Reset detectors immediately. A slow diagnostic INSERT must not age out
@@ -282,14 +282,14 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
       }
       gapWrite=undefined;
     }
-    function recordLoss() {
-      const ids=[...lost.keys()].filter(id=>group.desired.has(id));
+    function recordLoss(loss=lost) {
+      const ids=[...loss.keys()].filter(id=>group.desired.has(id));
       const at=Date.now();
       for(const id of ids){
-        gapStart=Math.min(gapStart,lost.get(id)!,at);
+        gapStart=Math.min(gapStart,loss.get(id)!,at);
         pendingGaps.add(id);
       }
-      lost.clear();
+      loss.clear();
       if(!ids.length)return;
       gapEnd=at;
       engine.reset(exchange,at,ids);
@@ -302,6 +302,49 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
     let disconnectedAt:number|undefined,processingFailed=false;
     const canProcess=()=>!signal.aborted||(!processingFailed&&
       (outer.aborted?outer.reason===gracefulMarketStop:disconnectedAt!==undefined));
+    async function processOrdered(events:MarketObservation[]) {
+      // A new overflow belongs after the current batch. An expired event
+      // inside it must instead reset its detector before the next fresh one.
+      let expired:Map<string,number>|undefined;
+      for(const event of events){
+        if(!canProcess())break;
+        if(!group.desired.has(event.instrumentId)){inFlight--;continue;}
+        const deadline=event.receivedAt+maxLag;
+        if(expired?.size&&Date.now()<=deadline)recordLoss(expired);
+        if(Date.now()>deadline||await engine.observe(event,deadline)===false){
+          discard(event,expired??=new Map());
+        }else if(event.kind==='trade'){
+          group.lastTrade=lastTrade=Math.max(lastTrade,event.eventAt);
+          if(!signal.aborted&&group.awaitingTrade){
+            group.awaitingTrade=false;
+            report();
+          }
+        }
+        inFlight--;
+      }
+      if(expired?.size)recordLoss(expired);
+    }
+    async function processBatch(batch:MarketObservation[]){
+      // Trace and BTC guard transitions require the original market order.
+      if(engine.trace||batch.length<2||group.desired.size===1)return processOrdered(batch);
+      const lanes=new Map<string,MarketObservation[]>();
+      const flush=async()=>{
+        if(lanes.size===1)await processOrdered(lanes.values().next().value!);
+        else if(lanes.size)await distribute([...lanes.values()],processOrdered);
+        lanes.clear();
+      };
+      for(const event of batch){
+        if(event.kind==='trade'&&event.instrumentId.endsWith(':BTCUSDT')){
+          await flush();
+          await processOrdered([event]);
+          continue;
+        }
+        let lane=lanes.get(event.instrumentId);
+        if(!lane)lanes.set(event.instrumentId,lane=[]);
+        lane.push(event);
+      }
+      await flush();
+    }
     function pump() {
       if(pumping||!queue.length||!canProcess()) return;
       pumping=(async ()=>{
@@ -315,24 +358,7 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
           inFlight=batch.length;
           measure();
           batch.sort((a,b)=>a.eventAt-b.eventAt);
-          for(let index=0;index<batch.length;index++) {
-            const event=batch[index];
-            inFlight=batch.length-index;
-            batchSince=event.receivedAt;
-            if(!canProcess()) break;
-            if(!group.desired.has(event.instrumentId)) continue;
-            const deadline=event.receivedAt+maxLag;
-            if(lost.size && Date.now()<=deadline) recordLoss();
-            if(Date.now()>deadline || await engine.observe(event,deadline)===false) {
-              discard(event);
-              continue;
-            }
-            if(event.kind==='trade') group.lastTrade=lastTrade=Math.max(lastTrade,event.eventAt);
-            if(!signal.aborted&&event.kind==='trade'&&group.awaitingTrade) {
-              group.awaitingTrade=false;
-              report();
-            }
-          }
+          await processBatch(batch);
           inFlight=0;batchSince=Infinity;
           measure();
         }
