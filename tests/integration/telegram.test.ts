@@ -229,6 +229,58 @@ it('sends while a long poll stays unresolved and aborts both workers cleanly',as
   await service.initialize();start(service);const id=await event();
   await expect.poll(async()=>(await delivery(id)).telegram_status).toBe('sent');expect(polling).toBe(true);
 });
+it('waits for the reply to an in-flight send on shutdown without starting another send',async()=>{
+  const {api}=await paired();
+  running[0].stop.abort();await running[0].task;
+  const gate=Promise.withResolvers<void>();
+  const service=new TelegramService(pool,token,{fetch:async(url,init)=>{
+    const response=await api.request(url,init);
+    if(String(url).endsWith('/sendMessage')){
+      await gate.promise;
+      init?.signal?.throwIfAborted();
+    }
+    return response;
+  }});
+  await service.initialize();
+  const first=await event(),second=await event();
+  const stop=start(service);
+  try{
+    await expect.poll(()=>api.sends.length).toBe(1);
+    stop.abort();
+  }finally{gate.resolve();}
+  await running[1].task;
+  expect(await delivery(first)).toMatchObject({telegram_status:'sent',telegram_attempts:1});
+  expect(await delivery(second)).toMatchObject({telegram_status:'pending',telegram_attempts:0});
+  expect(api.sends).toHaveLength(1);
+});
+
+it('returns a claimed final attempt when shutdown arrives before the network call',async()=>{
+  const {api}=await paired();
+  running[0].stop.abort();await running[0].task;
+  const stop=new AbortController();
+  const db={
+    connect:pool.connect.bind(pool),
+    query:async(sql:string,args?:unknown[])=>{
+      const result=await pool.query(sql,args);
+      if(sql.includes('FOR UPDATE SKIP LOCKED')&&result.rowCount)stop.abort();
+      return result;
+    },
+  } as unknown as Pool;
+  const service=new TelegramService(db,token,{fetch:api.request});
+  await service.initialize();
+  const id=await event('42',0,4);
+  const task=service.start(stop.signal);
+  running.push({stop,task});
+  await expect.poll(()=>stop.signal.aborted).toBe(true);
+  await task;
+  expect(api.sends).toHaveLength(0);
+  expect(await delivery(id)).toMatchObject({telegram_status:'pending',telegram_attempts:4,telegram_next_at:'0'});
+  const restart=new TelegramService(pool,token,{fetch:api.request});
+  await restart.initialize();start(restart);
+  await expect.poll(async()=>(await delivery(id)).telegram_status).toBe('sent');
+  expect(api.sends).toHaveLength(1);
+});
+
 it('retries network timeouts with scrubbed errors and stops at five attempts',async()=>{
   const {service,api,advance}=await paired();
   for(const r of running){r.stop.abort();await r.task;}running.length=0;

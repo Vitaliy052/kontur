@@ -198,14 +198,25 @@ export class TelegramService {
       const exhausted=await this.pool.query(`UPDATE price_alert_events SET telegram_status='failed',telegram_error='Лимит попыток Telegram исчерпан'
         WHERE telegram_status='pending' AND telegram_attempts>=$1 AND telegram_next_at<=$2`,[maxAttempts,this.now()]);
       if(exhausted.rowCount)this.counts=undefined;
+      if(stop.aborted)return;
       const {rows:[row]}=await this.pool.query(`UPDATE price_alert_events SET telegram_attempts=telegram_attempts+1,telegram_next_at=$2
         WHERE seq=(SELECT seq FROM price_alert_events WHERE telegram_status='pending' AND telegram_chat_id=$1
           AND telegram_generation=$4 AND telegram_next_at<=$3 AND telegram_attempts<5 ORDER BY seq LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING *`,[this.chat,this.now()+60_000,this.now(),this.generation]);
       if(!row)return;
+      if(stop.aborted){
+        // No network call was made. Release only this delivery lease, even
+        // when it would have consumed the last allowed attempt.
+        await this.pool.query(`UPDATE price_alert_events SET telegram_attempts=telegram_attempts-1,telegram_next_at=0
+          WHERE id=$1 AND telegram_status='pending' AND telegram_attempts=$2 AND telegram_next_at=$3`,
+          [row.id,row.telegram_attempts,row.telegram_next_at]);
+        return;
+      }
       try {
         const [exchange,,symbol]=String(row.instrument_id).split(':');
         const text=`${symbol} · ${exchange}\nСигнальный уровень: ${row.level}\nЦена: ${row.price} ${row.direction==='up'?'↑':'↓'}\n${new Date(Number(row.market_at)).toISOString()}\nСобытие: ${row.id}`;
-        await this.api('sendMessage',{chat_id:row.telegram_chat_id,text},stop);
+        // Once dispatched, keep the 10 s API timeout but let a normal stop
+        // collect the reply. Aborting here could duplicate a delivered message.
+        await this.api('sendMessage',{chat_id:row.telegram_chat_id,text});
       }catch(error){
         const failure=error instanceof BotError?error:new BotError(0);
         const permanent=[400,401,403,404].includes(failure.code)||row.telegram_attempts>=maxAttempts;
