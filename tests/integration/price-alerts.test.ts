@@ -96,6 +96,44 @@ it('retains the original crossing across repeated write failures and recovery wi
  expect((await service.snapshot()).events).toMatchObject([{price:'101',direction:'up',marketAt:2}]);
  }finally{await pool.end();}
 },20000);
+it('journals later crossings on both venues while a previous level is locked, then publishes in order',async()=>{
+ const {pool}=await testDatabase('price_parallel_journal');
+ const recovery=new AlertRecovery('output/recovery-'+randomUUID());
+ const published:string[]=[];
+ const service=new PriceAlertService(pool,{event:e=>published.push(e.level)},()=>null,recovery);
+ const other='bybit:usdt-perp:ETHUSDT';
+ const lock=await pool.connect();
+ const writes:Promise<void>[]=[];
+ try{
+  const first=await service.create({instrumentId,price:'100'});
+  const next=await service.create({instrumentId,price:'105'});
+  await service.create({instrumentId:other,price:'200'});
+  await service.observe(trade('99',1));
+  await service.observe({...trade('198',1),instrumentId:other});
+  await lock.query('BEGIN');
+  await lock.query('SELECT id FROM price_alerts WHERE id=$1 FOR UPDATE',[first.id]);
+  writes.push(service.observe(trade('101',2)));
+  await expect.poll(()=>recovery.pending()).toHaveLength(1);
+  writes.push(service.observe({...trade('201',3),instrumentId:other}),service.observe(trade('106',4)));
+  await expect.poll(()=>recovery.pending(),{timeout:2500}).toHaveLength(3);
+  expect(service.pendingCrossings).toBe(3);
+  expect(published).toEqual([]);
+  await service.observe(trade('98',5));
+  await expect(service.remove(next.id,next.version)).rejects.toMatchObject({statusCode:503});
+  expect(await recovery.pending()).toHaveLength(3);
+  await lock.query('COMMIT');
+  await service.drain();
+  expect(published).toEqual(['100','200','105']);
+  expect(service.pendingCrossings).toBe(0);
+  expect(await recovery.pending()).toEqual([]);
+  expect((await service.snapshot()).events.map(e=>e.marketAt)).toEqual([2,3,4]);
+ }finally{
+  lock.release(true);
+  await Promise.allSettled(writes);
+  await pool.end();
+ }
+},15000);
+
 it('journals only actual crossings before a blocked UPDATE and never erases a simultaneous receipt',async()=>{
  const {pool}=await testDatabase('price_journal');
  const root='output/journal-'+randomUUID(),recovery=new AlertRecovery(root);
@@ -157,6 +195,35 @@ it('recovers failed crossings after restart without leaking a chat or reviving a
   expect((await restarted.snapshot()).events).toHaveLength(2);
  }finally{await pool.end();}
 },20000);
+it('retries a missing journal and finishes other pending writes even when one level still fails at shutdown',async()=>{
+ const {pool}=await testDatabase('price_drain');
+ const recovery=new AlertRecovery('output/recovery-'+randomUUID());
+ const save=recovery.save.bind(recovery);
+ let diskReady=false;
+ recovery.save=(key,record)=>diskReady?save(key,record):Promise.resolve(false);
+ const service=new PriceAlertService(pool,{},()=>null,recovery);
+ try{
+  await service.create({instrumentId,price:'100'});
+  await service.create({instrumentId,price:'105'});
+  await service.observe(trade('99',1));
+  await pool.query("ALTER TABLE price_alert_events ADD CONSTRAINT unavailable CHECK (level='0')");
+  await expect(service.observe(trade('102',2))).rejects.toMatchObject({code:'23514'});
+  await expect(service.observe(trade('106',3))).rejects.toMatchObject({code:'23514'});
+  expect(service.pendingCrossings).toBe(2);
+  expect(await recovery.pending()).toEqual([]);
+  diskReady=true;
+  await pool.query("ALTER TABLE price_alert_events DROP CONSTRAINT unavailable, ADD CONSTRAINT locked CHECK (level<>'100')");
+  await expect(service.drain()).rejects.toMatchObject({code:'23514'});
+  expect(await recovery.pending()).toMatchObject([{trade:{price:'102',eventAt:2}}]);
+  expect((await service.snapshot()).events.map(e=>e.level)).toEqual(['105']);
+  await pool.query('ALTER TABLE price_alert_events DROP CONSTRAINT locked');
+  await service.drain();
+  expect(service.pendingCrossings).toBe(0);
+  expect(await recovery.pending()).toEqual([]);
+  expect((await service.snapshot()).events.map(e=>e.level)).toEqual(['105','100']);
+ }finally{await pool.end();}
+},15000);
+
 it('retries all levels crossed by one trade without committing a partial batch',async()=>{
  const {pool}=await testDatabase('price_batch');
  const delivered:string[]=[];

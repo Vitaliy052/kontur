@@ -23,6 +23,10 @@ export class PriceAlertService {
  private baselines=new Map<string,Baseline>();
  private unprimed=new Set<string>();
  private operations:Promise<unknown>=Promise.resolve();
+ // Reserve crossings in trade order. A stalled database must not delay the
+ // next journal entry, and concurrent SQL commits must not reorder event seq.
+ private journals=Promise.resolve();
+ private writes=Promise.resolve();
  // Reserve each crossed version until its original transaction is reconciled.
  // At most one reservation per active alert, never a queue of incoming trades.
  private reserved=new Set<string>();
@@ -40,6 +44,11 @@ export class PriceAlertService {
   this.pool=pool;this.callbacks=callbacks;this.telegramDestination=telegramDestination;
  }
  private serial<T>(fn:()=>Promise<T>):Promise<T>{const next=this.operations.then(fn);this.operations=next.catch(()=>{});return next;}
+ private writeInOrder(fn:()=>Promise<void>){
+  const next=this.writes.then(fn);
+  this.writes=next.catch(()=>{});
+  return next;
+ }
  private index(){
   this.active.clear();
   for(const a of this.alerts.values())if(a.enabled){const list=this.active.get(a.instrumentId)??[];list.push(a);this.active.set(a.instrumentId,list);}
@@ -49,6 +58,7 @@ export class PriceAlertService {
   this.revision++;
  }
  recover(){return this.serial(async()=>{
+  await this.writes;
   const result=await this.pool.query<AlertRow>('SELECT * FROM price_alerts ORDER BY created_at,id LIMIT 1000');
   this.alerts=new Map(result.rows.map(r=>{const a=alertFrom(r);return [a.id,a];}));
   this.baselines.clear();this.unprimed.clear();this.index();
@@ -75,7 +85,7 @@ export class PriceAlertService {
   this.retrying=true;
   try{
    for(const retry of [...this.retries]){
-    try{await this.serial(retry);}
+    try{await this.writeInOrder(retry);}
     catch(error){
      // A failing batch must not head the queue forever.
      if(this.retries.delete(retry))this.retries.add(retry);
@@ -89,15 +99,22 @@ export class PriceAlertService {
    throw error;
   }finally{this.retrying=false;}
  }
- drain(){return this.serial(async()=>{for(const retry of this.retries)await retry();});}
+ drain(){return this.serial(async()=>{
+  await this.writes;
+  const results=await Promise.allSettled([...this.retries].map(retry=>this.writeInOrder(retry)));
+  const failed=results.find(result=>result.status==='rejected');
+  if(failed)throw failed.reason;
+ });}
  async snapshot():Promise<PriceAlertSnapshot>{
   // A slow reader must not hold up crossings. Retry if an edit or crossing
   // committed during the read, including the gap between COMMIT and index().
   for(;;){
    await this.operations;
+   await this.writes;
    const revision=this.revision;
    const result=await this.pool.query<EventRow>('SELECT * FROM price_alert_events ORDER BY seq DESC LIMIT 500');
    await this.operations;
+   await this.writes;
    if(revision!==this.revision)continue;
    const events=result.rows.map(eventFrom).reverse();
    return {alerts:[...this.alerts.values()].map(a=>({...a})),events,cursor:events.at(-1)?.seq??0};
@@ -183,9 +200,10 @@ export class PriceAlertService {
   const binding=crossed.some(a=>a.telegram)?this.telegramDestination():null;
   const target=typeof binding==='object'&&binding!==null?{...binding}:binding;
   const batch=crossed.map(alert=>({alert,eventId:randomUUID()}));
-  await this.saveCrossing(trade,up,batch,Date.now(),target);
- });}
- private async saveCrossing(trade:Crossing['trade'],up:boolean,batch:{alert:PriceAlert;eventId:string}[],
+  // Return the completion to the caller without making later trades wait.
+  return {saved:this.saveCrossing(trade,up,batch,Date.now(),target)};
+ }).then(result=>result?.saved);}
+ private saveCrossing(trade:Crossing['trade'],up:boolean,batch:{alert:PriceAlert;eventId:string}[],
    now:number,target:TelegramDestination,savedKey?:string){
   const persist=async()=>{
    const client=await this.pool.connect();
@@ -238,7 +256,11 @@ export class PriceAlertService {
     catch(error){console.error('Не удалось обновить состояние уровня',error);}
    }
   };
-  const retry=async()=>{if(this.retries.has(retry))await finish(await persist());};
+  const retry=async()=>{
+   if(!this.retries.has(retry))return;
+   await journal();
+   await finish(await persist());
+  };
   // Journal a crossing once, before waiting for a connection or a row lock.
   // A stale journal is reconciled by alert version and the same event IDs.
   const journal=async()=>{
@@ -250,15 +272,19 @@ export class PriceAlertService {
      levels:batch.map(({alert,eventId})=>({id:alert.id,version:alert.version,eventId}))});
    if(stored)savedKey=key;
   };
-  await journal();
-  const result=await persist().catch(async()=>{
-   await journal();
-   return persist();
-  }).catch(error=>{
-   for(const {alert} of batch)this.reserved.add(alert.id);
-   this.retries.add(retry);
-   throw error;
+  for(const {alert} of batch)this.reserved.add(alert.id);
+  const staged=this.journals.then(journal);
+  this.journals=staged.catch(()=>{});
+  return this.writeInOrder(async()=>{
+   await staged;
+   const result=await persist().catch(async()=>{
+    await journal();
+    return persist();
+   }).catch(error=>{
+    this.retries.add(retry);
+    throw error;
+   });
+   await finish(result);
   });
-  await finish(result);
  }
 }
