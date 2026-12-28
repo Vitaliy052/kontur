@@ -15,10 +15,27 @@ it('subscribes price-only instruments on revision and reports missing alerts wit
  const subscribe=vi.fn<Adapter['subscribe']>(()=>{let done!:(reason:string)=>void;return {ready:Promise.resolve(),done:new Promise<string>(r=>done=r),close:()=>done('closed')};});
  const adapter:Adapter={exchange:'binance',loadUniverse:async()=>[item],loadHistory:async()=>[],loadFunding:async()=>new Map(),subscribe};
  const engine={settings:{version:1,value:settings},workspaceRevision:0,priceAlerts:{revision:1,instrumentIds:()=>ids},readiness:()=>({}),status:(_exchange:string,s:SourceState)=>status.push(s),metrics:{queue(){}},drop(){},observe:async()=>{},seedLive:async()=>{},setScanning:vi.fn(),announceSeed(){},repairRange:()=>null,reset(){},resetLiquidations:async()=>{},store:{workspace:async()=>({value:{pins:[]}}),saveInstruments:async()=>{},saveBars:async()=>{},groupGap:async()=>{}}} as unknown as Engine;
+ const catalogue=vi.spyOn(adapter,'loadUniverse'),save=vi.spyOn(engine.store,'saveInstruments');
+ const workspace=vi.spyOn(engine.store,'workspace');
  const task=supervise(adapter,engine,stop.signal);
  try{
  await vi.advanceTimersByTimeAsync(0);expect(subscribe).not.toHaveBeenCalled();expect(status.at(-1)?.unavailableIds).toContain(ids[0]);
  ids=[item.id];engine.priceAlerts!.revision++;await vi.advanceTimersByTimeAsync(2100);expect(subscribe).toHaveBeenCalledOnce();expect(subscribe.mock.calls[0][0]).toEqual([item.symbol]);expect(engine.setScanning).toHaveBeenCalledWith(item.id,false);
+ ids.push('bybit:usdt-perp:ETHUSDT');
+ engine.priceAlerts!.revision++;await vi.advanceTimersByTimeAsync(2100);
+ expect(catalogue).toHaveBeenCalledOnce();
+ expect(save).toHaveBeenCalledOnce();
+ expect(workspace).toHaveBeenCalledOnce();
+ // Alert changes must not postpone periodic market refresh.
+ await vi.advanceTimersByTimeAsync(296000);
+ expect(catalogue).toHaveBeenCalledTimes(2);
+ expect(save).toHaveBeenCalledTimes(2);
+ ids.push('binance:usdt-perp:NEWUSDT');
+ engine.priceAlerts!.revision++;await vi.advanceTimersByTimeAsync(2100);
+ expect(catalogue).toHaveBeenCalledTimes(3);
+ expect(status.at(-1)?.unavailableIds).toContain(ids.at(-1));
+ engine.priceAlerts!.revision++;await vi.advanceTimersByTimeAsync(2100);
+ expect(catalogue).toHaveBeenCalledTimes(3);
  settings.exchanges=[];engine.settings.version++;await vi.advanceTimersByTimeAsync(2100);expect(status.at(-1)?.state).toBe('off');
  engine.priceAlerts!.revision++;await vi.advanceTimersByTimeAsync(2100);expect(subscribe).toHaveBeenCalledOnce();
  }finally{stop.abort();await task;vi.useRealTimers();}

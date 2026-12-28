@@ -90,6 +90,8 @@ async function run(adapter:Adapter,engine:Engine,outer:AbortSignal,diagnostic:Di
   let active=0;
   let revision=-1,workspaceRevision=-1,priceAlertRevision=-1,refreshAt=0,retryAt=0;
   let catalogueIssue:string|undefined;
+  let catalogue:{universe:Instrument[];pins:string[];known:Set<string>}|undefined;
+  let previousAlerts=new Set<string>();
   let idle:SourceState['state']='connecting';
 
   function report() {
@@ -160,7 +162,7 @@ async function run(adapter:Adapter,engine:Engine,outer:AbortSignal,diagnostic:Di
     while(!outer.aborted) {
       if(!engine.settings.value.exchanges.includes(exchange)) {
         reconcile([],new Set());
-        idle='off';catalogueIssue=undefined;refreshAt=0;retryAt=0;
+        idle='off';catalogue=undefined;catalogueIssue=undefined;refreshAt=0;retryAt=0;
       } else if(Date.now()>=retryAt&&(Date.now()>=refreshAt||engine.settings.version!==revision||engine.workspaceRevision!==workspaceRevision||(engine.priceAlerts?.revision??0)!==priceAlertRevision)) {
         idle='connecting';
         if(!groups.size) report();
@@ -168,20 +170,31 @@ async function run(adapter:Adapter,engine:Engine,outer:AbortSignal,diagnostic:Di
         const requestedWorkspace=engine.workspaceRevision;
         const requestedAlerts=engine.priceAlerts?.revision??0;
         try {
-          const universe=await adapter.loadUniverse(outer,(discarded,total)=>{
-            log?.warn({exchange,discarded,total},'Отфильтрованы строки каталога биржи');
-          });
-          checkCatalogue(universe.length,active);
-          const workspace=await engine.store.workspace();
-          await engine.store.saveInstruments(exchange,universe);
-          if(outer.aborted) break;
+          // A level edit on either venue changes the shared revision. Reuse
+          // this venue's fresh catalogue unless a new symbol needs discovery.
+          const requestedIds=new Set(engine.priceAlerts?.instrumentIds()??[]);
+          const known=catalogue?.known;
+          const reuse=known&&Date.now()<refreshAt&&requestedRevision===revision&&requestedWorkspace===workspaceRevision&&
+            ![...requestedIds].some(id=>id.startsWith(exchange+':')&&!previousAlerts.has(id)&&!known.has(id));
+          if(!catalogue||!reuse){
+            const universe=await adapter.loadUniverse(outer,(discarded,total)=>{
+              log?.warn({exchange,discarded,total},'Отфильтрованы строки каталога биржи');
+            });
+            checkCatalogue(universe.length,active);
+            const workspace=await engine.store.workspace();
+            await engine.store.saveInstruments(exchange,universe);
+            if(outer.aborted) break;
+            catalogue={universe,pins:workspace.value.pins,known:new Set(universe.map(item=>item.id))};
+          }
+          const {universe,pins}=catalogue;
           active=universe.length;
           const settings=engine.settings.value;
           const filtered=universe.filter(item=>eligible(item,settings)&&(diagnostic?.symbol===undefined||item.symbol===diagnostic.symbol))
             .sort((a,b)=>Number(b.turnover24h)-Number(a.turnover24h));
           const scanned=diagnostic?.cap===undefined?filtered:filtered.slice(0,diagnostic.cap);
-          const chartOnly=diagnostic||!settings.exchanges.includes(exchange)?[]:universe.filter(item=>workspace.value.pins.includes(item.id));
-          const alertIds=new Set(engine.priceAlerts?.instrumentIds()??[]);
+          const chartOnly=diagnostic||!settings.exchanges.includes(exchange)?[]:universe.filter(item=>pins.includes(item.id));
+          // Include levels edited while the network request was in flight.
+          const alertIds=reuse?requestedIds:new Set(engine.priceAlerts?.instrumentIds()??[]);
           const alertOnly=diagnostic?[]:universe.filter(item=>alertIds.has(item.id));
           const guardOnly=diagnostic||!(settings.btcGuard??defaultBtcGuard).enabled?[]:universe.filter(item=>item.symbol==='BTCUSDT');
           const pinned=exchange==='binance'&&!diagnostic&&settings.density?.enabled
@@ -195,7 +208,8 @@ async function run(adapter:Adapter,engine:Engine,outer:AbortSignal,diagnostic:Di
           revision=requestedRevision;
           workspaceRevision=requestedWorkspace;
           priceAlertRevision=requestedAlerts;
-          refreshAt=Date.now()+refreshMs;
+          previousAlerts=requestedIds;
+          if(!reuse)refreshAt=Date.now()+refreshMs;
         } catch(error) {
           if(outer.aborted) break;
           idle='recovering';
