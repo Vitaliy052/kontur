@@ -9,6 +9,45 @@ import type {Candidate} from '../../packages/contracts/src/wire.ts';
 const candidate:Candidate={instrumentId:instrument,marketAt:epoch,receivedAt:epoch+1,ruleId:'volume',
   episodeKey:'first',settingsVersion:1,evidence:{turnover:'400000'}};
 
+it('lets Bybit commit while a Binance pump write waits for a table lock',async()=>{
+  const {pool}=await testDatabase('pump_lock');
+  const lock=await pool.connect(),store=new Store(pool);
+  const other='bybit:usdt-perp:OTHERUSDT';
+  const writes:Promise<unknown>[]=[];
+  try{
+    await lock.query('BEGIN');
+    await lock.query('LOCK TABLE pump_episodes IN SHARE MODE');
+    const pump=store.commit({...candidate,ruleId:'pump'},[],0,undefined,
+      {price:'130',p0:'100',config:scenario('pump').value.pump});
+    writes.push(pump);
+    await expect.poll(async()=>Number((await pool.query(
+      "SELECT count(*) FROM pg_locks WHERE relation='pump_episodes'::regclass AND NOT granted")).rows[0].count)).toBe(1);
+    const independent=store.commit({...candidate,instrumentId:other},[],0);
+    writes.push(independent);
+    await expect.poll(()=>store.feedCursor(),{timeout:1500}).toBe(1);
+    expect(await independent).toMatchObject({instrumentId:other,seq:1});
+    await lock.query('COMMIT');
+    expect(await pump).toMatchObject({instrumentId:instrument,seq:2});
+    expect(await store.feed(0,10)).toEqual([await independent,await pump]);
+  }finally{lock.release(true);await Promise.allSettled(writes);await pool.end();}
+},10000);
+
+it('rolls back the pump and detector state when the final signal insert fails',async()=>{
+  const {pool}=await testDatabase('pump_rollback');
+  const store=new Store(pool);
+  const input={...candidate,ruleId:'pump' as const};
+  const pump={price:'130',p0:'100',config:scenario('pump').value.pump};
+  try{
+    await expect(store.commit({...input,settingsVersion:999},[],0,undefined,pump)).rejects.toMatchObject({code:'23503'});
+    expect(await store.feedCursor()).toBe(0);
+    expect(await store.openPumps()).toEqual([]);
+    expect(await store.activeRules(instrument)).toEqual([]);
+    const signal=await store.commit(input,[],0,undefined,pump);
+    expect(signal?.seq).toBe(1);
+    expect(await store.openPumps()).toMatchObject([{id:signal?.id}]);
+  }finally{await pool.end();}
+});
+
 it('recovers the exact committed signal after a lost reply and continues tracking its pump',async()=>{
   const {pool}=await testDatabase('lost_signal');
   const published:string[]=[];

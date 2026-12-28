@@ -168,18 +168,24 @@ export class Store {
       const {rows:[count]}=await client.query('SELECT count(*) FROM signals WHERE instrument_id=$1 AND rule_id=$2 AND market_at BETWEEN $3 AND $4',
         [c.instrumentId,c.ruleId,c.marketAt-86400000,c.marketAt]);
       id??=randomUUID();
-      const context=JSON.stringify(ctx),panelContext=JSON.stringify(panels);
-      const {rows:[counter]}=await client.query('UPDATE feed_counter SET seq=seq+1 RETURNING seq');
-      const signal:Signal={...c,id,seq:Number(counter.seq),createdAt:Date.now(),previousAt,count24h:Number(count.count)+1};
-      await client.query('INSERT INTO signals(id,seq,instrument_id,rule_id,episode_key,market_at,settings_version,value,context,panel_context) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
-        [signal.id,signal.seq,c.instrumentId,c.ruleId,c.episodeKey,c.marketAt,c.settingsVersion,signal,context,panelContext]);
+      // Keep instrument-specific work outside the shared counter lock. Since
+      // migration 007, a pump and its signal can be inserted in either order
+      // within the same transaction. Both roll back if publication fails.
       if(pump) {
-        const episode=createPump(signal.id,c.instrumentId,c.marketAt,pump.p0,pump.price,pump.config);
-        await client.query('INSERT INTO pump_episodes(id,instrument_id,opened_at,value) VALUES($1,$2,$3,$4)',[signal.id,c.instrumentId,c.marketAt,episode]);
+        const episode=createPump(id,c.instrumentId,c.marketAt,pump.p0,pump.price,pump.config);
+        await client.query('INSERT INTO pump_episodes(id,instrument_id,opened_at,value) VALUES($1,$2,$3,$4)',[id,c.instrumentId,c.marketAt,episode]);
       }
       await client.query('UPDATE detector_state SET last_at=$3,last_episode=$4,active=true WHERE instrument_id=$1 AND rule_id=$2',
         [c.instrumentId,c.ruleId,c.marketAt,c.episodeKey]);
-      return signal;
+      const value={...c,id,createdAt:Date.now(),previousAt,count24h:Number(count.count)+1};
+      // Assign the cursor and append the event in the last statement before
+      // COMMIT. A plain sequence would expose holes and out-of-order commits.
+      const {rows:[saved]}=await client.query(`WITH counter AS (UPDATE feed_counter SET seq=seq+1 RETURNING seq)
+        INSERT INTO signals(id,seq,instrument_id,rule_id,episode_key,market_at,settings_version,value,context,panel_context)
+        SELECT $1,seq,$2,$3,$4,$5,$6,$7::jsonb||jsonb_build_object('seq',seq),$8::jsonb,$9::jsonb
+        FROM counter RETURNING seq`,
+        [id,c.instrumentId,c.ruleId,c.episodeKey,c.marketAt,c.settingsVersion,value,JSON.stringify(ctx),JSON.stringify(panels)]);
+      return {...value,seq:Number(saved.seq)};
     },this.marketPool(candidate.instrumentId));
     try{return await attempt();}
     catch(error){
