@@ -1,6 +1,6 @@
 import {setTimeout as sleep} from 'node:timers/promises';
-import {bucket} from '../../../../packages/contracts/src/market.ts';
-import type {Instrument,SourceState,Trade} from '../../../../packages/contracts/src/market.ts';
+import {bucket,intervalMs} from '../../../../packages/contracts/src/market.ts';
+import type {Bar,Instrument,SourceState,Trade} from '../../../../packages/contracts/src/market.ts';
 import type {Adapter,MarketObservation} from '../exchanges/adapter.ts';
 import {manageStream} from '../exchanges/handover.ts';
 import {checkCatalogue,eligible} from './universe.ts';
@@ -469,8 +469,19 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
         if(signal.aborted||!group.desired.has(item.id)) return;
         const depth=Math.max(engine.settings.value.chartDepth,engine.settings.value.volume.bars+1,Math.ceil(engine.settings.value.pump.windowSec/180)+20);
         const before=bucket(observedAt);
+        // Always refresh the newest 99 candles. Reuse an older prefix only
+        // when every 3m slot contains a final exchange candle (revision 0).
+        // A Binance request below 100 candles costs one weight instead of two.
+        let prefix:Bar[]=[];
+        if(depth>99&&engine.store.bars){
+          const end=before-99*intervalMs,count=depth-99;
+          const saved=await engine.store.bars(item.id,end,count).catch(()=>[]);
+          if(signal.aborted||!group.desired.has(item.id))return;
+          if(saved.length===count&&saved.every((bar,i)=>bar.openAt===end-(count-i)*intervalMs&&
+            bar.final&&bar.quality==='complete'&&bar.revision===0))prefix=saved;
+        }
         let history;
-        try{history=await adapter.loadHistory(item.symbol,before,depth,signal);}
+        try{history=await adapter.loadHistory(item.symbol,before,depth-prefix.length,signal);}
         catch(error){
           if(signal.aborted||!group.desired.has(item.id))return;
           log?.warn({exchange,symbol:item.symbol,err:error},'Повтор загрузки истории инструмента');
@@ -487,12 +498,14 @@ async function superviseGroup(adapter:Adapter,engine:Engine,group:Group,scan:()=
         if(signal.aborted||!group.desired.has(item.id)) return;
         await engine.store.saveBars(item.id,history);
         if(signal.aborted||!group.desired.has(item.id)) return;
-        await engine.seedLive(item.id,history,observedAt);
+        await engine.seedLive(item.id,prefix.length?prefix.concat(history):history,observedAt);
         if(signal.aborted) return;
         if(!group.desired.has(item.id)) {engine.drop(item.id);return;}
         engine.setScanning(item.id,scan().has(item.id));
         const bufferedMessages=loading.get(item.id)??[];
-        const cut=Date.now()-Math.floor(maxLag/3);
+        // Use the same receipt deadline as the live queue. The pump checks
+        // it again before each observation, including after a slow write.
+        const cut=Date.now()-maxLag;
         const fresh=bufferedMessages.filter(event=>event.receivedAt>=cut);
         if(fresh.length<bufferedMessages.length)engine.metrics.drop(exchange,bufferedMessages.length-fresh.length);
         const overflow=skipped.get(item.id);

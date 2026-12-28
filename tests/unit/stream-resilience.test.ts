@@ -431,6 +431,47 @@ it('checks watched trades during a blocked calculation and preserves their basel
   }finally{gate.resolve(true);stop.abort();await task;engine.clearOutput();}
 },15000);
 
+it.each(['binance','bybit'] as const)('keeps fresh %s trades across a ten second history load',async exchange=>{
+  vi.useFakeTimers();
+  const {engine,adapter,stop,connections,items,store}=fixture();
+  const item={...items[0],exchange,id:exchange+':usdt-perp:SOLUSDT'};
+  const gate=Promise.withResolvers<[]>(),observe=vi.spyOn(engine,'observe').mockResolvedValue(true);
+  const task=supervise({...adapter,exchange,loadUniverse:async()=>[item],loadHistory:()=>gate.promise},engine,stop.signal);
+  try{
+    await vi.advanceTimersByTimeAsync(0);
+    connections[0].send({kind:'trade',instrumentId:item.id,eventAt:Date.now(),receivedAt:Date.now(),
+      price:'1',qtyBase:'1',quoteTurnover:'1',source:exchange==='binance'?'aggTrade':'publicTrade',quality:'complete',tradeId:'warm'});
+    await vi.advanceTimersByTimeAsync(10000);
+    gate.resolve([]);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(observe).toHaveBeenCalledOnce();
+    expect(store.gap).not.toHaveBeenCalled();
+    expect(engine.metrics.snapshot()[exchange].queue).toMatchObject({dropped:0,depth:0});
+  }finally{gate.resolve([]);stop.abort();await task;engine.clearOutput();}
+});
+
+it('requests only recent candles when the older prefix is contiguous and authoritative',async()=>{
+  vi.useFakeTimers();
+  const {engine,adapter,stop,items,store}=fixture();
+  const bar={open:'1',high:'1',low:'1',close:'1',turnover:'1',quality:'complete' as const,revision:0,final:true};
+  const bars=(end:number,count:number)=>Array.from({length:count},(_,i)=>({...bar,openAt:end-180000*(count-i)}));
+  Object.assign(store,{bars:async(id:string,before:number,count:number)=>{
+    const rows=bars(before,count);
+    if(id===items[1].id)rows[0].openAt-=180000;
+    return rows;
+  }});
+  const history=vi.fn<Adapter['loadHistory']>(async(_symbol,before,count)=>bars(before,count));
+  const seed=vi.spyOn(engine,'seedLive');
+  const task=supervise({...adapter,loadHistory:history},engine,stop.signal);
+  try{
+    await vi.advanceTimersByTimeAsync(1);
+    expect(history.mock.calls.map(([symbol,,count])=>[symbol,count])).toEqual([['SOLUSDT',99],['OPUSDT',200]]);
+    expect(store.saveBars.mock.calls.map(([,rows])=>rows.length)).toEqual([99,200]);
+    for(const [,rows,at] of seed.mock.calls)expect(rows).toEqual(bars(Math.floor(at/180000)*180000,200));
+    expect(seed).toHaveBeenCalledTimes(2);
+  }finally{stop.abort();await task;engine.clearOutput();}
+});
+
 it('retries one broken history without restarting the healthy subscription',async()=>{
   vi.useFakeTimers();
   const {engine,adapter,stop,store,connections,items}=fixture();
