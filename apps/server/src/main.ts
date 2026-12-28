@@ -1,4 +1,5 @@
 import {access} from 'node:fs/promises';
+import {watchLocalStop} from './local-stop.ts';
 import {getDefaultAutoSelectFamilyAttemptTimeout,setDefaultAutoSelectFamilyAttemptTimeout} from 'node:net';
 import {fileURLToPath} from 'node:url';
 import {setTimeout as sleep} from 'node:timers/promises';
@@ -207,3 +208,5 @@ async function shutdown(reason:unknown=gracefulMarketStop) {
 lease.on('error',err=>{app.log.error({err},'Потеря блокировки сканера');void shutdown(err);});
 process.once('SIGINT',()=>void shutdown());
 process.once('SIGTERM',()=>void shutdown());
+
+if(local)watchLocalStop(process.argv.slice(2),()=>void shutdown());

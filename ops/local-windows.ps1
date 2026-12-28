@@ -36,7 +36,8 @@ function Get-LocalApp {
     if (-not $saved -or -not $saved.PSObject.Properties['id'] -or -not $saved.PSObject.Properties['started']) { return $null }
     $process = Get-Process -Id $saved.id -ErrorAction SilentlyContinue
     if ($process -and $process.ProcessName -eq 'node' -and $process.StartTime.ToUniversalTime().Ticks.ToString() -eq $saved.started) {
-        return $process
+        $stopId = if ($saved.PSObject.Properties['stopId']) { $saved.stopId } else { $null }
+        return [pscustomobject]@{ Process=$process; StopId=$stopId }
     }
     return $null
 }
@@ -89,7 +90,22 @@ try {
 
     if ($Action -eq 'Stop') {
         $app = Get-LocalApp
-        if ($app) { Stop-Process -Id $app.Id }
+        if ($app) {
+            if ($null -eq $app.StopId) {
+                # Older launchers have no graceful shutdown channel.
+                Write-Warning 'Запущена прежняя версия без штатной остановки. Применяется прежний способ завершения.'
+                Stop-Process -InputObject $app.Process
+                if (-not $app.Process.WaitForExit(10000)) { throw 'Прежний процесс ещё работает. База оставлена запущенной.' }
+            } else {
+                if ($app.StopId -cnotmatch '^[a-f0-9]{32}$') { throw 'Некорректный идентификатор остановки.' }
+                $request = Join-Path $local ('kontur-stop-' + $app.StopId)
+                [IO.File]::Open($request, [IO.FileMode]::OpenOrCreate).Dispose()
+                if (-not $app.Process.WaitForExit(60000)) {
+                    throw 'Контур ещё завершает работу. База оставлена запущенной. Повтори команду остановки позже.'
+                }
+                Remove-Item -LiteralPath $request -ErrorAction SilentlyContinue
+            }
+        }
         if ($dbRunning) {
             & $pgCtl -D '.pg/kontur-local-data' stop -m fast -w -t 20
             if ($LASTEXITCODE -ne 0) { throw 'Не удалось остановить локальную PostgreSQL' }
@@ -186,12 +202,13 @@ try {
         Write-Output 'Миграции применены. Скринер не запускался.'
         return
     }
+    $stopId = [Guid]::NewGuid().ToString('N')
     $appStart = @{
-        FilePath=$node; ArgumentList=@('--env-file=.env', 'apps/server/src/main.ts'); WorkingDirectory=$root; WindowStyle='Hidden'; PassThru=$true
+        FilePath=$node; ArgumentList=@('--env-file=.env', 'apps/server/src/main.ts', "--local-stop=$stopId"); WorkingDirectory=$root; WindowStyle='Hidden'; PassThru=$true
         RedirectStandardOutput=(Join-Path $local 'kontur-app.out.log'); RedirectStandardError=(Join-Path $local 'kontur-app.err.log')
     }
     $app = Start-Process @appStart
-    @{id=$app.Id; started=$app.StartTime.ToUniversalTime().Ticks.ToString()} | ConvertTo-Json -Compress | Set-Content -LiteralPath $appMarker -Encoding utf8
+    @{id=$app.Id; stopId=$stopId; started=$app.StartTime.ToUniversalTime().Ticks.ToString()} | ConvertTo-Json -Compress | Set-Content -LiteralPath $appMarker -Encoding utf8
     $startupDeadline = [DateTime]::UtcNow.AddSeconds(60)
     while ([DateTime]::UtcNow -lt $startupDeadline) {
         if ($app.HasExited) { throw 'Контур завершился при запуске. См. .pg/kontur-app.err.log.' }
