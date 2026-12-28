@@ -35,11 +35,13 @@ export class PriceAlertService {
  private retryAt=0;
  private retryDelay=1000;
  private pool:Pool;
+ private readonly crossingPool:Pool;
  private callbacks:{event?:(event:PriceAlertEvent)=>void;change?:(alertId?:string)=>void};
  private telegramDestination:()=>TelegramDestination;
  private recovery?:AlertRecovery;
  constructor(pool:Pool,callbacks:{event?:(event:PriceAlertEvent)=>void;change?:(alertId?:string)=>void}={},
-   telegramDestination:()=>TelegramDestination=()=>null,recovery?:AlertRecovery){
+   telegramDestination:()=>TelegramDestination=()=>null,recovery?:AlertRecovery,crossingPool=pool){
+  this.crossingPool=crossingPool;
   this.recovery=recovery;
   this.pool=pool;this.callbacks=callbacks;this.telegramDestination=telegramDestination;
  }
@@ -206,7 +208,7 @@ export class PriceAlertService {
  private saveCrossing(trade:Crossing['trade'],up:boolean,batch:{alert:PriceAlert;eventId:string}[],
    now:number,target:TelegramDestination,savedKey?:string){
   const persist=async()=>{
-   const client=await this.pool.connect();
+   const client=await this.crossingPool.connect();
    const updates=new Map<string,PriceAlert|undefined>();
    const events:PriceAlertEvent[]=[];
    try {

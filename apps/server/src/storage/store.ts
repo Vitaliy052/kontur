@@ -1,5 +1,6 @@
 import {randomUUID,createHash} from 'node:crypto';
 import type {Pool,PoolClient} from 'pg';
+import type {WriterPools} from './pools.ts';
 import type {Session} from '../api/app.ts';
 import {checkCatalogue} from '../market/universe.ts';
 import type {Bar,Exchange,Instrument} from '../../../../packages/contracts/src/market.ts';
@@ -24,7 +25,13 @@ export class Store {
   private chartReads=new Map<string,Promise<unknown>>();
   private chartReadVersion=0;
   readonly chartReadStats={builds:0,joins:0,panelsBuilds:0,gapsBuilds:0};
-  constructor(pool:Pool) {this.pool=pool;}
+  private readonly writers?:WriterPools;
+  constructor(pool:Pool,writers?:WriterPools) {this.pool=pool;this.writers=writers;}
+  get crossingPool(){return this.writers?.crossings??this.pool;}
+  private marketPool(id:string){
+    if(!this.writers)return this.pool;
+    return id.startsWith('binance:')?this.writers.binance:this.writers.bybit;
+  }
   private async publicChartRead<T>(key:string,load:()=>Promise<T>):Promise<T> {
     if(process.env.SHARED_CHART_HISTORY==='0')return load();
     const versioned=this.chartReadVersion+'|'+key;
@@ -51,8 +58,8 @@ export class Store {
     return entry.value;
   }
 
-  async transaction<T>(run:(client:PoolClient)=>Promise<T>):Promise<T> {
-    const client=await this.pool.connect();
+  async transaction<T>(run:(client:PoolClient)=>Promise<T>,pool=this.pool):Promise<T> {
+    const client=await pool.connect();
     try {
       await client.query('BEGIN');
       const result=await run(client);
@@ -150,7 +157,7 @@ export class Store {
       await client.query('UPDATE detector_state SET last_at=$3,last_episode=$4,active=true WHERE instrument_id=$1 AND rule_id=$2',
         [c.instrumentId,c.ruleId,c.marketAt,c.episodeKey]);
       return signal;
-    });
+    },this.marketPool(candidate.instrumentId));
   }
   async feed(afterSeq:number,limit:number):Promise<Signal[]> {
     const {rows}=await this.pool.query('SELECT value FROM signals WHERE seq>$1 ORDER BY seq LIMIT $2',[afterSeq,limit]);
@@ -275,7 +282,7 @@ export class Store {
     return rows.map(row=>row.rule_id);
   }
   async setActive(id:string,rule:RuleId,value:boolean) {
-    await this.pool.query(`INSERT INTO detector_state(instrument_id,rule_id,active) VALUES($1,$2,$3)
+    await this.marketPool(id).query(`INSERT INTO detector_state(instrument_id,rule_id,active) VALUES($1,$2,$3)
       ON CONFLICT(instrument_id,rule_id) DO UPDATE SET active=excluded.active`,[id,rule,value]);
   }
   private async liquidationPoints(id:string,from:number,before:number):Promise<LiqPoint[]> {
@@ -348,10 +355,10 @@ export class Store {
     return rows.map(x=>x.value);
   }
   async savePump(episode:PumpEpisode) {
-    await this.pool.query('UPDATE pump_episodes SET value=$2,closed_at=$3 WHERE id=$1 AND closed_at IS NULL',[episode.id,episode,episode.closedAt]);
+    await this.marketPool(episode.instrumentId).query('UPDATE pump_episodes SET value=$2,closed_at=$3 WHERE id=$1 AND closed_at IS NULL',[episode.id,episode,episode.closedAt]);
   }
   async pumpCooldown(id:string) {
-    const {rows:[row]}=await this.pool.query('SELECT value FROM pump_episodes WHERE instrument_id=$1 ORDER BY opened_at DESC LIMIT 1',[id]);
+    const {rows:[row]}=await this.marketPool(id).query('SELECT value FROM pump_episodes WHERE instrument_id=$1 ORDER BY opened_at DESC LIMIT 1',[id]);
     return (row?.value?.coolUntil??0) as number;
   }
   async pruneSignals(now:number) {

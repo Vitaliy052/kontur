@@ -13,7 +13,7 @@ export async function installPriceAlertServices(app:ReturnType<typeof createApp>
   const priceAlerts=new PriceAlertService(pool,{
     event(event){telegram.notifyDelivery();app.publishPriceAlert(event);},
     change:app.publishPriceAlertChange,
-  },()=>telegram.destinationBinding(),recovery);
+  },()=>telegram.destinationBinding(),recovery,engine.store.crossingPool);
   await priceAlerts.recover();
   engine.priceAlerts=priceAlerts;
   registerPriceAlertRoutes(app,priceAlerts);

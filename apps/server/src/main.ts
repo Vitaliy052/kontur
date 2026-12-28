@@ -3,7 +3,7 @@ import {watchLocalStop} from './local-stop.ts';
 import {getDefaultAutoSelectFamilyAttemptTimeout,setDefaultAutoSelectFamilyAttemptTimeout} from 'node:net';
 import {fileURLToPath} from 'node:url';
 import {setTimeout as sleep} from 'node:timers/promises';
-import {Pool} from 'pg';
+import {databasePools} from './storage/pools.ts';
 import {registerStatic} from './api/static.ts';
 import {registerPlaybook} from './api/playbook.ts';
 import {createApp} from './api/app.ts';
@@ -58,8 +58,9 @@ if((cap!==undefined&&(!Number.isInteger(cap)||cap<1||!local))||(symbol!==undefin
   throw Error('Диагностические ограничения Binance доступны на локальном стенде');
 }
 
-const pool=new Pool({connectionString:database,max:12,connectionTimeoutMillis:5000,query_timeout:12000});
-const store=new Store(pool);
+const pools=databasePools(database);
+const pool=pools.general;
+const store=new Store(pool,pools.writers);
 const lease=await pool.connect();
 const {rows:[lock]}=await lease.query('SELECT pg_try_advisory_lock(38482058) AS locked');
 if(!lock.locked) throw Error('Другой сканер уже использует БД');
@@ -109,7 +110,7 @@ const app=createApp({origin,ownerHash,secureCookie,trustedProxyIp:process.env.TR
   },
   feed:(...args)=>store.feed(...args),feedCursor:()=>store.feedCursor(),
 }});
-pool.on('error',err=>app.log.error({err},'Ошибка PostgreSQL'));
+for(const db of pools.all)db.on('error',err=>app.log.error({err},'Ошибка PostgreSQL'));
 lease.on('notification',event=>{
   if(event.channel==='kontur_sessions_revoked') app.revokeAllSessions();
 });
@@ -202,7 +203,7 @@ async function shutdown(reason:unknown=gracefulMarketStop) {
   await trace?.close();
   await app.close();
   lease.release(true);
-  await pool.end();
+  await pools.close();
   app.log.warn({event:'stopped'},'Контур остановлен');
 }
 lease.on('error',err=>{app.log.error({err},'Потеря блокировки сканера');void shutdown(err);});
