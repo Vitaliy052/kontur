@@ -20,6 +20,14 @@ export type NatrReading={id:string;before:number;value:number};
 type Baseline={id:string;rule:RuleId;active:boolean};
 type CommitSettings=(effectiveAt:number,baselines:Baseline[])=>Promise<SettingsVersion>;
 
+function retryableSignalError(error:unknown){
+  if(!(error instanceof Error))return false;
+  const code=(error as NodeJS.ErrnoException).code;
+  if(code)return ['40001','40P01','55P03','08003','08006','08007','57P01','ECONNRESET','EPIPE','ETIMEDOUT'].includes(code);
+  // pg may reject a disconnected client or timed-out query without SQLSTATE.
+  return /^(Connection terminated|Query read timeout|timeout exceeded when trying to connect)/i.test(error.message);
+}
+
 export class Store {
   readonly pool:Pool;
   private marketReads=new Map<string,{expires:number;value:Promise<unknown>}>();
@@ -65,15 +73,16 @@ export class Store {
 
   async transaction<T>(run:(client:PoolClient)=>Promise<T>,pool=this.pool):Promise<T> {
     const client=await pool.connect();
+    let discard=false;
     try {
       await client.query('BEGIN');
       const result=await run(client);
       await client.query('COMMIT');
       return result;
     } catch(error) {
-      await client.query('ROLLBACK').catch(()=>{});
+      await client.query('ROLLBACK').catch(()=>{discard=true;});
       throw error;
-    } finally {client.release();}
+    } finally {client.release(discard);}
   }
   async getSession(token:string):Promise<Session|null> {
     const {rows}=await this.pool.query('SELECT expires_at,csrf FROM sessions WHERE token_hash=$1 AND expires_at>$2',[token,Date.now()]);
@@ -137,10 +146,17 @@ export class Store {
   }
   async commit(candidate:Candidate,ctx:Bar[],cooldownSec:number,panels:{oi:OiPoint[];liq:LiqPoint[]}={oi:[],liq:[]},
       pump?:{p0:string;price:string;config:Settings['pump']}):Promise<Signal|null> {
-    return this.transaction(async client=>{
+    let id:string|undefined;
+    const attempt=()=>this.transaction(async client=>{
       const c=candidate;
       await client.query('INSERT INTO detector_state(instrument_id,rule_id) VALUES($1,$2) ON CONFLICT DO NOTHING',[c.instrumentId,c.ruleId]);
       const {rows:[state]}=await client.query('SELECT last_at,last_episode FROM detector_state WHERE instrument_id=$1 AND rule_id=$2 FOR UPDATE',[c.instrumentId,c.ruleId]);
+      // Waiting for the detector row also waits for the first transaction
+      // to finish. Only our UUID can prove a lost COMMIT reply was a success.
+      if(id){
+        const {rows:[saved]}=await client.query('SELECT value FROM signals WHERE id=$1',[id]);
+        if(saved)return saved.value as Signal;
+      }
       const previousAt=state.last_at===null?null:Number(state.last_at);
       if(state.last_episode===c.episodeKey || (previousAt!==null && c.marketAt<previousAt+cooldownSec*1000)) return null;
       if(pump) {
@@ -151,10 +167,12 @@ export class Store {
       if(duplicate.rowCount) return null;
       const {rows:[count]}=await client.query('SELECT count(*) FROM signals WHERE instrument_id=$1 AND rule_id=$2 AND market_at BETWEEN $3 AND $4',
         [c.instrumentId,c.ruleId,c.marketAt-86400000,c.marketAt]);
+      id??=randomUUID();
+      const context=JSON.stringify(ctx),panelContext=JSON.stringify(panels);
       const {rows:[counter]}=await client.query('UPDATE feed_counter SET seq=seq+1 RETURNING seq');
-      const signal:Signal={...c,id:randomUUID(),seq:Number(counter.seq),createdAt:Date.now(),previousAt,count24h:Number(count.count)+1};
+      const signal:Signal={...c,id,seq:Number(counter.seq),createdAt:Date.now(),previousAt,count24h:Number(count.count)+1};
       await client.query('INSERT INTO signals(id,seq,instrument_id,rule_id,episode_key,market_at,settings_version,value,context,panel_context) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
-        [signal.id,signal.seq,c.instrumentId,c.ruleId,c.episodeKey,c.marketAt,c.settingsVersion,signal,JSON.stringify(ctx),panels]);
+        [signal.id,signal.seq,c.instrumentId,c.ruleId,c.episodeKey,c.marketAt,c.settingsVersion,signal,context,panelContext]);
       if(pump) {
         const episode=createPump(signal.id,c.instrumentId,c.marketAt,pump.p0,pump.price,pump.config);
         await client.query('INSERT INTO pump_episodes(id,instrument_id,opened_at,value) VALUES($1,$2,$3,$4)',[signal.id,c.instrumentId,c.marketAt,episode]);
@@ -163,6 +181,11 @@ export class Store {
         [c.instrumentId,c.ruleId,c.marketAt,c.episodeKey]);
       return signal;
     },this.marketPool(candidate.instrumentId));
+    try{return await attempt();}
+    catch(error){
+      if(!retryableSignalError(error))throw error;
+      return attempt();
+    }
   }
   async feed(afterSeq:number,limit:number):Promise<Signal[]> {
     const {rows}=await this.pool.query('SELECT value FROM signals WHERE seq>$1 ORDER BY seq LIMIT $2',[afterSeq,limit]);
