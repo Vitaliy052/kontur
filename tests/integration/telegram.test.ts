@@ -1,5 +1,6 @@
 import {vi,afterEach,beforeAll,afterAll,expect,it} from 'vitest';
 import {randomUUID,createHash} from 'node:crypto';
+import {mkdir,readdir,writeFile} from 'node:fs/promises';
 import type {Pool} from 'pg';
 import {testDatabase} from '../../tools/replay/test-database.ts';
 import {TelegramService} from '../../apps/server/src/telegram/service.ts';
@@ -137,6 +138,22 @@ it('records a positive reply before the first database confirmation, then remove
   await expect.poll(()=>recovery.pending()).toEqual([]);
   expect(api.sends).toHaveLength(1);
 });
+it('honours a flushed receipt after interruption before rename and sends only the next event',async()=>{
+  const {api}=await paired();
+  running[0].stop.abort();await running[0].task;
+  const root='output/receipt-stage-'+randomUUID();
+  await mkdir(root);
+  const id=await event(),next=await event();
+  await writeFile(root+'/receipt-'+id+'.json.'+randomUUID()+'.tmp',JSON.stringify({id,at:777}),{flush:true});
+  const restarted=new TelegramService(pool,token,{fetch:api.request,recovery:new AlertRecovery(root)});
+  await restarted.initialize();
+  start(restarted);
+  await expect.poll(async()=>(await delivery(next)).telegram_status).toBe('sent');
+  expect(api.sends.map(s=>String(s.text).includes(next))).toEqual([true]);
+  expect(Number((await delivery(id)).telegram_sent_at)).toBe(777);
+  expect(await readdir(root)).toEqual([]);
+});
+
 it('restores a confirmed receipt across a process restart after a PostgreSQL failure',async()=>{
   const recovery=new AlertRecovery('output/receipt-'+randomUUID());
   const {service,api}=await paired(recovery);

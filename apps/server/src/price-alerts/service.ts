@@ -85,7 +85,7 @@ export class PriceAlertService {
   this.alerts=new Map(result.rows.map(r=>{const a=alertFrom(r);return [a.id,a];}));
   this.baselines.clear();this.unprimed.clear();this.index();
   if(!this.recovery)return;
-  for(const record of await this.recovery.pending()){
+  for(const record of await this.recovery.pending({interrupted:true})){
    if(!('levels' in record))continue;
    const key=record.levels[0].eventId;
    const batch=record.levels.flatMap(({id,version,eventId})=>{

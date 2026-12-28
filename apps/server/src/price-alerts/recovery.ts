@@ -23,6 +23,12 @@ export function localRecovery(connection:string){
 
 export class AlertRecovery{
   private directory:string;
+  private staged=new Map<string,Set<string>>();
+  private remember(path:string,tmp:string){
+    let files=this.staged.get(path);
+    if(!files)this.staged.set(path,files=new Set());
+    files.add(tmp);
+  }
   constructor(directory:string){this.directory=directory;}
   // A receipt can arrive before cleanup of its crossing has finished.
   private path(key:string,confirmation:boolean){
@@ -35,8 +41,13 @@ export class AlertRecovery{
       const tmp=path+'.'+randomUUID()+'.tmp';
       try{
         await writeFile(tmp,JSON.stringify(value),{flag:'wx',flush:true,mode:0o600});
-        await rename(tmp,path);
       }catch(error){await unlink(tmp).catch(()=>{});throw error;}
+      // A flushed file is already recoverable even if Windows delays rename.
+      try{await rename(tmp,path);}
+      catch(error){
+        this.remember(path,tmp);
+        console.warn('Событие сохранено во временном файле',error);
+      }
       return true;
     }catch(error){
       console.error('Не удалось записать резервную копию события',error);
@@ -44,27 +55,42 @@ export class AlertRecovery{
     }
   }
   async remove(key:string,confirmation=false){
-    try{await unlink(this.path(key,confirmation));}
-    catch(error){if((error as NodeJS.ErrnoException).code!=='ENOENT')console.error('Не удалось убрать обработанное событие',error);}
+    const path=this.path(key,confirmation);
+    const files=this.staged.get(path);
+    this.staged.delete(path);
+    for(const file of [...files??[],path]){
+      try{await unlink(file);}
+      catch(error){if((error as NodeJS.ErrnoException).code!=='ENOENT')console.error('Не удалось убрать обработанное событие',error);}
+    }
   }
-  async pending(){
+  async pending({interrupted=false}={}){
     const records:(Crossing|(z.infer<typeof receipt>&{legacy?:boolean}))[]=[];
+    const seen=new Set<string>();
     const files=await readdir(this.directory).catch(error=>{
       if(error.code==='ENOENT')return [];
       throw error;
     });
+    // Only the startup owner scans interrupted writes. A concurrent reader
+    // must not consume a file which is still being flushed by save().
     for(const file of files.sort()){
-      if(!file.endsWith('.json'))continue;
+      const tmp=interrupted&&file.match(/^(.+\.json)\.([\da-f-]+)\.tmp$/);
+      if(tmp&&!id.safeParse(tmp[2]).success)continue;
+      if(!tmp&&!file.endsWith('.json'))continue;
+      const name=tmp?tmp[1]:file;
       try{
         const data=JSON.parse(await readFile(join(this.directory,file),'utf8'));
         const value=z.union([crossing,receipt]).parse(data);
-        const key='levels' in value?value.levels[0].eventId:value.id;
-        if(!('levels' in value)&&file===key+'.json'){
-          records.push({...value,legacy:true});
-          continue;
-        }
-        if(join(this.directory,file)!==this.path(key,!('levels' in value)))throw Error('Несовпадение номера события');
-        records.push(value);
+        const confirmation=!('levels' in value);
+        const key=confirmation?value.id:value.levels[0].eventId;
+        const legacy=confirmation&&name===key+'.json';
+        const path=this.path(key,confirmation&&!legacy);
+        if(join(this.directory,name)!==path)throw Error('Несовпадение номера события');
+        if(tmp)this.remember(path,join(this.directory,file));
+        // A final file sorts before its temporary copies. A crossing and
+        // a receipt may legitimately share the same event UUID.
+        if(seen.has(path))continue;
+        seen.add(path);
+        records.push(legacy?{...value,legacy:true}:value);
       }catch{
         console.error('Не удалось прочитать резервное событие',file);
       }

@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest';
-import {writeFile} from 'node:fs/promises';
+import {mkdir,readdir,writeFile} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
 import {AlertRecovery} from '../../apps/server/src/price-alerts/recovery.ts';
 import {PriceAlertService} from '../../apps/server/src/price-alerts/service.ts';
@@ -179,6 +179,30 @@ it('journals later crossings on both venues while a previous level is locked, th
   await pool.end();
  }
 },15000);
+
+it('recovers complete interrupted journal writes once and rejects incomplete or mismatched files',async()=>{
+ const {pool}=await testDatabase('interrupted_crossing');
+ const root='output/price-stage-'+randomUUID();
+ await mkdir(root);
+ try{
+  const alert=await new PriceAlertService(pool).create({instrumentId,price:'100'});
+  const eventId=randomUUID();
+  const data=JSON.stringify({trade:{instrumentId,price:'102',eventAt:2},up:true,now:3,generation:null,
+   levels:[{id:alert.id,version:1,eventId}]});
+  const tmp=(id:string)=>id+'.json.'+randomUUID()+'.tmp';
+  const broken=tmp(eventId),wrong=tmp(randomUUID());
+  await writeFile(root+'/'+broken,data.slice(0,-1));
+  await writeFile(root+'/'+wrong,data);
+  for(let i=0;i<2;i++)await writeFile(root+'/'+tmp(eventId),data);
+  const seen:string[]=[];
+  const restart=()=>new PriceAlertService(pool,{event:e=>seen.push(e.id)},()=>null,new AlertRecovery(root)).recover();
+  await restart();
+  await restart();
+  expect(seen).toEqual([eventId]);
+  expect((await pool.query('SELECT id FROM price_alert_events')).rows).toEqual([{id:eventId}]);
+  expect((await readdir(root)).sort()).toEqual([broken,wrong].sort());
+ }finally{await pool.end();}
+});
 
 it('journals only actual crossings before a blocked UPDATE and never erases a simultaneous receipt',async()=>{
  const {pool}=await testDatabase('price_journal');

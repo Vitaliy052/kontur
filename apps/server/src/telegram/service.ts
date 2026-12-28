@@ -67,7 +67,7 @@ export class TelegramService {
       }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
     });
     if(this.recovery){
-      for(const record of await this.recovery.pending()){
+      for(const record of await this.recovery.pending({interrupted:true})){
         if(!('levels' in record))this.receipts.push({...record,saved:true});
       }
       try{while(this.receipts.length)await this.confirmDelivery();}
