@@ -1,6 +1,7 @@
 import {randomUUID,createHash} from 'node:crypto';
 import type {Pool,PoolClient} from 'pg';
 import type {WriterPools} from './pools.ts';
+import {BarWriter} from './bar-writer.ts';
 import type {Session} from '../api/app.ts';
 import {checkCatalogue} from '../market/universe.ts';
 import type {Bar,Exchange,Instrument} from '../../../../packages/contracts/src/market.ts';
@@ -26,7 +27,11 @@ export class Store {
   private chartReadVersion=0;
   readonly chartReadStats={builds:0,joins:0,panelsBuilds:0,gapsBuilds:0};
   private readonly writers?:WriterPools;
-  constructor(pool:Pool,writers?:WriterPools) {this.pool=pool;this.writers=writers;}
+  private readonly barWriters:Record<Exchange,BarWriter>;
+  constructor(pool:Pool,writers?:WriterPools) {
+    this.pool=pool;this.writers=writers;
+    this.barWriters={binance:new BarWriter(pool),bybit:new BarWriter(pool)};
+  }
   get crossingPool(){return this.writers?.crossings??this.pool;}
   private marketPool(id:string){
     if(!this.writers)return this.pool;
@@ -195,21 +200,10 @@ export class Store {
     });
     return row&&{...row};
   }
-  private barWrites=Promise.resolve();
   async saveBars(instrumentId:string,bars:Bar[],retry=false) {
-    if(!bars.length) return;
-    // Serialize the immutable payload with repairs and warm-up. Retry a
-    // failed live upsert before any newer correction can overtake it.
-    const payload=JSON.stringify(bars);
-    const write=()=>this.pool.query(`INSERT INTO bars(instrument_id,open_at,value)
-      SELECT $1,(value->>'openAt')::bigint,value FROM jsonb_array_elements($2::jsonb) AS elements(value)
-      ON CONFLICT(instrument_id,open_at) DO UPDATE SET value=excluded.value
-      WHERE excluded.value->>'quality'='complete' OR bars.value->>'quality'='partial' OR
-      (excluded.value->>'quality'='corrected' AND (excluded.value->>'revision')::integer>(bars.value->>'revision')::integer)`,[instrumentId,payload]);
-    const work=this.barWrites.then(write);
-    const saved=retry?work.catch(write):work;
-    this.barWrites=saved.then(()=>{},()=>{});
-    await saved;
+    if(!bars.length)return;
+    const writer=this.barWriters[instrumentId.startsWith('binance:')?'binance':'bybit'];
+    await writer.save(instrumentId,bars,retry);
     for(const key of this.marketReads.keys())if(key.startsWith(`bars|${instrumentId}|`))this.marketReads.delete(key);
   }
   async markers(instrumentId:string,since:number,until:number):Promise<Signal[]> {
